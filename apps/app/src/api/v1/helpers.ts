@@ -21,6 +21,11 @@ export function maskPlain(value: string): string {
   return value.length <= 4 ? "••••" : `••••${value.slice(-4)}`;
 }
 
+/** Online song ids are opaque keys — never URLs, never client-controlled hosts. */
+export function isValidExternalId(value: string): boolean {
+  return /^[A-Za-z0-9_-]{1,80}$/.test(value);
+}
+
 /** A share without a timestamp is legacy and must fail closed. */
 export function isPublicShareValid(updatedAt: Date | null, now: Date): boolean {
   if (!updatedAt) return false;
