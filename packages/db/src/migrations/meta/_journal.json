@@ -281,6 +281,13 @@
       "when": 1795830911229,
       "tag": "0039_user_api_preference",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1795860278497,
+      "tag": "0040_wave3_schedule_rehearsal",
+      "breakpoints": true
     }
   ]
 }

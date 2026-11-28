@@ -37,6 +37,10 @@ export function scopeForRequest(method: string, path: string): string | null {
   if (root === "people") return write ? "people:write" : "people:read";
   if (root === "departments") return write ? "departments:write" : "departments:read";
   if (root === "availability") return write ? "availability:write" : "availability:read";
+  if (root === "events" || root === "calendar") return write ? "events:write" : "events:read";
+  if (root === "schedules") return write ? "schedules:write" : "schedules:read";
+  if (root === "plans" || root === "share") return write ? "plans:write" : "plans:read";
+  if (root === "rehearsals") return write ? "rehearsals:write" : "rehearsals:read";
 
   for (const module of MODULE_KEYS) {
     if (MODULE_ALIASES[module].some((alias) => segments.includes(alias))) {

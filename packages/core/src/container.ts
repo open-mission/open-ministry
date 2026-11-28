@@ -22,6 +22,14 @@ import { createInMemoryDepartmentRepository } from "./modules/departments/reposi
 import type { DepartmentRepositoryPort } from "./modules/departments/ports";
 import { createInMemoryAvailabilityRepository } from "./modules/availability/repository";
 import type { AvailabilityRepositoryPort } from "./modules/availability/ports";
+import { createInMemoryEventRepository } from "./modules/events/repository";
+import type { EventRepositoryPort } from "./modules/events/ports";
+import { createInMemoryScheduleRepository } from "./modules/schedules/repository";
+import type { ScheduleRepositoryPort } from "./modules/schedules/ports";
+import { createInMemoryPlanRepository } from "./modules/plans/repository";
+import type { JobPort, PlanRepositoryPort } from "./modules/plans/ports";
+import { createInMemoryAttendanceRepository } from "./modules/rehearsals/repository";
+import type { AttendanceRepositoryPort } from "./modules/rehearsals/ports";
 import type {
   ImpersonationPort,
   ImpersonationTarget,
@@ -39,6 +47,11 @@ export interface AppDeps {
   readonly people: PeopleRepositoryPort;
   readonly departments: DepartmentRepositoryPort;
   readonly availability: AvailabilityRepositoryPort;
+  readonly events: EventRepositoryPort;
+  readonly schedules: ScheduleRepositoryPort;
+  readonly plans: PlanRepositoryPort;
+  readonly attendance: AttendanceRepositoryPort;
+  readonly jobs: JobPort;
   readonly impersonation: ImpersonationPort;
   readonly clock: ClockPort;
   readonly audit: AuditPort;
@@ -87,6 +100,15 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
     people: overrides.people ?? createInMemoryPeopleRepository(clock),
     departments: overrides.departments ?? createInMemoryDepartmentRepository(clock),
     availability: overrides.availability ?? createInMemoryAvailabilityRepository(clock),
+    events: overrides.events ?? createInMemoryEventRepository(),
+    schedules: overrides.schedules ?? createInMemoryScheduleRepository(clock),
+    plans: overrides.plans ?? createInMemoryPlanRepository(clock),
+    attendance: overrides.attendance ?? createInMemoryAttendanceRepository(clock),
+    jobs: overrides.jobs ?? {
+      async enqueuePlanPdf() {
+        return { jobId: `job-${crypto.randomUUID()}` };
+      },
+    },
     impersonation: overrides.impersonation ?? createInMemoryImpersonation(clock),
     clock,
     audit: overrides.audit ?? collectAuditEvents().port,

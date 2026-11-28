@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 
 import {
   escapeLikePattern,
+  isPublicShareValid,
+  sanitizePublicItem,
   isBootstrapTargetEmail,
   maskPlain,
   maskStoredSecret,
@@ -47,6 +49,14 @@ describe("Next adapter security helpers", () => {
   it("escapes LIKE wildcards in people search", () => {
     expect(escapeLikePattern("100%_\\x")).toBe("100\\%\\_\\\\x");
     expect(escapeLikePattern("maria")).toBe("maria");
+  });
+
+  it("fails closed on shares without a timestamp and strips internal notes", () => {
+    const now = new Date("2026-12-10T00:00:00.000Z");
+    expect(isPublicShareValid(null, now)).toBe(false);
+    expect(isPublicShareValid(new Date("2025-01-01T00:00:00.000Z"), now)).toBe(false);
+    expect(isPublicShareValid(new Date("2026-12-01T00:00:00.000Z"), now)).toBe(true);
+    expect(sanitizePublicItem({ title: "Musica", description: "nota de palco" }).description).toBeNull();
   });
 
   it("shares the rate-limit store across independently created deps", async () => {

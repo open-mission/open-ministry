@@ -1,4 +1,4 @@
-import { InMemoryRateLimiter } from "@openministry/core";
+import { InMemoryRateLimiter, PUBLIC_SHARE_MAX_AGE_DAYS } from "@openministry/core";
 
 import { isBootstrapSuperAdminEmail } from "../../lib/platform/super-admin-emails";
 
@@ -19,6 +19,18 @@ export function normalizeInvitationStatus(status: string): "pending" | "accepted
 
 export function maskPlain(value: string): string {
   return value.length <= 4 ? "••••" : `••••${value.slice(-4)}`;
+}
+
+/** A share without a timestamp is legacy and must fail closed. */
+export function isPublicShareValid(updatedAt: Date | null, now: Date): boolean {
+  if (!updatedAt) return false;
+  const expires = new Date(updatedAt.getTime() + PUBLIC_SHARE_MAX_AGE_DAYS * 24 * 60 * 60 * 1000);
+  return expires.getTime() >= now.getTime();
+}
+
+/** Stage/technical notes are never part of the anonymous /share payload. */
+export function sanitizePublicItem<T extends { description: string | null }>(item: T): T {
+  return { ...item, description: null };
 }
 
 /** Prevents `%` and `_` in user search input from becoming SQL LIKE wildcards. */

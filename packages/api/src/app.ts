@@ -9,6 +9,10 @@ import { registerMeRoutes } from "./routes/me";
 import { registerPeopleRoutes } from "./routes/people";
 import { registerDepartmentRoutes } from "./routes/departments";
 import { registerAvailabilityRoutes } from "./routes/availability";
+import { registerEventRoutes } from "./routes/events";
+import { registerScheduleRoutes } from "./routes/schedules";
+import { registerPlanRoutes } from "./routes/plans";
+import { registerRehearsalRoutes } from "./routes/rehearsals";
 import { registerPermissionRoutes } from "./routes/permissions";
 import { registerPlatformRoutes } from "./routes/platform";
 import { registerSettingsRoutes } from "./routes/settings";
@@ -70,6 +74,10 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
   registerPeopleRoutes(app, deps, options);
   registerDepartmentRoutes(app, deps, options);
   registerAvailabilityRoutes(app, deps, options);
+  registerEventRoutes(app, deps, options);
+  registerScheduleRoutes(app, deps, options);
+  registerPlanRoutes(app, deps, options);
+  registerRehearsalRoutes(app, deps, options);
 
   app.doc31("/openapi.json", (c) => ({
     openapi: "3.1.0",

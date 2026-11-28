@@ -1,8 +1,9 @@
 import "server-only";
 
 import { auth } from "@/lib/auth";
-import { getRedisClient } from "@/lib/queue";
-import type { ImpersonationPort, RateLimitPort } from "@openministry/core";
+import { getAppBaseUrl } from "@/lib/app-url";
+import { getQStashClient, getRedisClient, isQStashConfigured } from "@/lib/queue";
+import type { ImpersonationPort, JobPort, RateLimitPort } from "@openministry/core";
 
 import { sharedFallbackLimiter } from "../helpers";
 
@@ -27,6 +28,25 @@ export function createSharedRateLimitPort(): RateLimitPort {
         console.error("[api] rate limit storage unavailable; failing closed", error);
         return { allowed: false, remaining: 0, retryAfterSeconds: 60 };
       }
+    },
+  };
+}
+
+/** PDF generation is queued in the host; core only knows the abstract JobPort. */
+export function createPlanPdfJobPort(): JobPort {
+  return {
+    async enqueuePlanPdf({ eventId, organizationId }) {
+      const qstash = isQStashConfigured() ? getQStashClient() : null;
+      if (!qstash) {
+        console.warn("[api] QStash not configured; PDF job acknowledged without queueing.");
+        return { jobId: `pdf-${crypto.randomUUID()}` };
+      }
+      const baseUrl = getAppBaseUrl();
+      const result = await qstash.publishJSON({
+        url: `${baseUrl}/api/jobs/plan-pdf`,
+        body: { eventId, organizationId },
+      });
+      return { jobId: result.messageId ?? `pdf-${crypto.randomUUID()}` };
     },
   };
 }
