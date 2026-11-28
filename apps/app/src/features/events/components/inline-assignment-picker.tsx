@@ -4,7 +4,9 @@ import { useMemo, useState, useTransition } from "react";
 import { AlertTriangleIcon, Loader2Icon, PlusIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { saveScheduleAssignmentAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { assignSchedulePersonV1 } from "@/lib/api-v1/worship-endpoints";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -93,37 +95,40 @@ export function InlineAssignmentPicker({
     setConfirming(null);
 
     startTransition(async () => {
-      const formData = new FormData();
-      formData.set("eventId", eventId);
-      formData.set("departmentId", departmentId);
-      formData.set("functionId", functionId);
-      formData.set("personId", member.id);
+      try {
+        const res = await assignSchedulePersonV1({
+          eventId,
+          departmentId,
+          functionId,
+          personId: member.id,
+        });
 
-      const result = await saveScheduleAssignmentAction(undefined, formData);
-
-      if (result?.success && result.assignment) {
         onAdded({
-          id: result.assignment.id,
-          departmentId: result.assignment.departmentId,
-          functionId: result.assignment.functionId,
-          personId: result.assignment.personId,
+          id: res.data.id,
+          departmentId: res.data.departmentId,
+          functionId: res.data.functionId,
+          personId: res.data.personId,
           person: {
-            name: result.assignment.person.name,
-            email: result.assignment.person.email ?? null,
-            image: result.assignment.person.image ?? null,
+            name: member.name,
+            email: member.email ?? null,
+            image: member.image ?? null,
             birthday: null,
             userId: null,
           },
-          function: { name: result.assignment.function.name },
+          function: { name: functionName },
         });
         toast.success("Pessoa escalada.");
         setOpen(false);
         setTerm("");
-      } else {
-        toast.error(result?.error ?? "Não foi possível escalar.");
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível escalar.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => assign(member),
+        });
+      } finally {
+        setPendingPersonId(null);
       }
-
-      setPendingPersonId(null);
     });
   };
 

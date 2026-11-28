@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Trash2Icon } from "lucide-react";
 import { toast } from "sonner";
 
-import { deleteEventAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { deleteEventV1 } from "@/lib/api-v1/worship-endpoints";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -62,15 +64,18 @@ export function DeleteEventButton({
 
   function handleDelete() {
     startTransition(async () => {
-      const result = await deleteEventAction(eventId, scope);
-
-      if (result.ok) {
+      try {
+        await deleteEventV1(eventId, scope);
         toast.success("Evento excluído.");
         router.push("/calendar");
-        return;
+        router.refresh();
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível excluir o evento.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleDelete(),
+        });
       }
-
-      toast.error(result.error ?? "Não foi possível excluir o evento.");
     });
   }
 
