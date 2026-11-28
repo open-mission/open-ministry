@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  escapeLikePattern,
   isBootstrapTargetEmail,
   maskPlain,
   maskStoredSecret,
@@ -41,6 +42,11 @@ describe("Next adapter security helpers", () => {
     expect(maskStoredSecret(null, () => "plain")).toBe("••••");
     expect(maskStoredSecret("cipher", () => "super-secret-webhook")).toBe("••••hook");
     expect(maskStoredSecret("cipher", () => "abc")).toBe("••••");
+  });
+
+  it("escapes LIKE wildcards in people search", () => {
+    expect(escapeLikePattern("100%_\\x")).toBe("100\\%\\_\\\\x");
+    expect(escapeLikePattern("maria")).toBe("maria");
   });
 
   it("shares the rate-limit store across independently created deps", async () => {

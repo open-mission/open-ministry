@@ -21,6 +21,11 @@ export function maskPlain(value: string): string {
   return value.length <= 4 ? "••••" : `••••${value.slice(-4)}`;
 }
 
+/** Prevents `%` and `_` in user search input from becoming SQL LIKE wildcards. */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 /** Bootstrap operators are protected from impersonation even before their role is persisted. */
 export const isBootstrapTargetEmail = isBootstrapSuperAdminEmail;
 

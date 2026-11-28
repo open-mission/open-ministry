@@ -50,6 +50,9 @@ export const tags = [
   { name: "Identity", description: "Session, active organization, invitations and onboarding" },
   { name: "Permissions", description: "RBAC catalog and effective permissions" },
   { name: "Settings", description: "Church profile, user preferences and active modules" },
+  { name: "People", description: "People directory, ministerial profile and restricted pastoral care" },
+  { name: "Departments", description: "Ministries, leadership, rehearsals toggle and experience levels" },
+  { name: "Availability", description: "Weekly grid, date exceptions and aggregated scheduling view" },
   { name: "Platform", description: "Super admin: organizations, plans, integrations and impersonation" },
   { name: "System", description: "Health and specification" },
 ];

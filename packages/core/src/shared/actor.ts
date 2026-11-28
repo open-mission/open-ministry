@@ -13,6 +13,8 @@ export interface ActorContext {
   /** Must come from a verified Better Auth session before trusting `email` for invitations. */
   readonly emailVerified?: boolean;
   readonly organizationId: string | null;
+  /** Ficha de pessoa vinculada ao usuário na igreja ativa, quando houver. */
+  readonly personId?: string | null;
   readonly role: OrganizationRole;
   readonly departmentIds: readonly string[];
   readonly ledDepartmentIds: readonly string[];

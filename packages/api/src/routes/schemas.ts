@@ -131,4 +131,72 @@ export const healthSchema = z
   .object({ data: z.object({ status: z.literal("ok"), service: z.string(), version: z.string() }) })
   .openapi("Health");
 
+export const personSchema = z
+  .object({
+    id: z.string(),
+    organizationId: z.string(),
+    userId: z.string().nullable(),
+    name: z.string(),
+    email: z.string().nullable(),
+    phone: z.string().nullable(),
+    birthday: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .openapi("Person");
+
+export const moodSchema = z
+  .object({
+    id: z.string(),
+    personId: z.string(),
+    date: z.string(),
+    score: z.number().int(),
+    needsPrayer: z.boolean(),
+    needsTalk: z.boolean(),
+    notes: z.string().nullable(),
+  })
+  .openapi("Mood");
+
+export const departmentViewSchema = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    hasRehearsals: z.boolean(),
+    isLeader: z.boolean(),
+    isMember: z.boolean(),
+  })
+  .openapi("DepartmentView");
+
+export const weeklyDaySchema = z
+  .object({
+    dayOfWeek: z.number().int(),
+    periods: z.array(z.enum(["morning", "afternoon", "evening"])),
+    notes: z.string().nullable(),
+    informed: z.boolean(),
+    updatedAt: z.iso.datetime().nullable(),
+  })
+  .openapi("WeeklyDay");
+
+export const unavailabilitySchema = z
+  .object({
+    id: z.string(),
+    personId: z.string(),
+    date: z.string(),
+    reason: z.string().nullable(),
+    allDay: z.boolean(),
+    periods: z.array(z.enum(["morning", "afternoon", "evening"])),
+  })
+  .openapi("Unavailability");
+
+export const aggregateEntrySchema = z
+  .object({
+    personId: z.string(),
+    personName: z.string(),
+    date: z.string(),
+    isBlocked: z.boolean(),
+    reason: z.string().nullable(),
+  })
+  .openapi("AvailabilityEntry");
+
 export { errorResponseSchema };

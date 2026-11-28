@@ -16,6 +16,12 @@ import type {
 import { createInMemoryPermissionRepository } from "./modules/permissions/repository";
 import type { PermissionRepositoryPort } from "./modules/permissions/ports";
 import { createInMemoryPlatformRepository } from "./modules/platform/repository";
+import { createInMemoryPeopleRepository } from "./modules/people/repository";
+import type { PeopleRepositoryPort } from "./modules/people/ports";
+import { createInMemoryDepartmentRepository } from "./modules/departments/repository";
+import type { DepartmentRepositoryPort } from "./modules/departments/ports";
+import { createInMemoryAvailabilityRepository } from "./modules/availability/repository";
+import type { AvailabilityRepositoryPort } from "./modules/availability/ports";
 import type {
   ImpersonationPort,
   ImpersonationTarget,
@@ -30,6 +36,9 @@ export interface AppDeps {
   readonly organizations: OrganizationRepositoryPort;
   readonly permissions: PermissionRepositoryPort;
   readonly platform: PlatformRepositoryPort;
+  readonly people: PeopleRepositoryPort;
+  readonly departments: DepartmentRepositoryPort;
+  readonly availability: AvailabilityRepositoryPort;
   readonly impersonation: ImpersonationPort;
   readonly clock: ClockPort;
   readonly audit: AuditPort;
@@ -75,6 +84,9 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
       overrides.organizations ?? createInMemoryOrganizationRepository(clock, seed.organizations),
     permissions: overrides.permissions ?? createInMemoryPermissionRepository(clock),
     platform: overrides.platform ?? createInMemoryPlatformRepository(clock, seed.platform),
+    people: overrides.people ?? createInMemoryPeopleRepository(clock),
+    departments: overrides.departments ?? createInMemoryDepartmentRepository(clock),
+    availability: overrides.availability ?? createInMemoryAvailabilityRepository(clock),
     impersonation: overrides.impersonation ?? createInMemoryImpersonation(clock),
     clock,
     audit: overrides.audit ?? collectAuditEvents().port,
