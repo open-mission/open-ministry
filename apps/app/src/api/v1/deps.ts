@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -26,6 +26,9 @@ import {
   createDrizzleOrganizationRepository,
   createDrizzlePermissionRepository,
   createDrizzlePlatformRepository,
+  createDrizzlePeopleRepository,
+  createDrizzleDepartmentRepository,
+  createDrizzleAvailabilityRepository,
 } from "./adapters/drizzle";
 import { toChurchRole } from "./helpers";
 import {
@@ -72,6 +75,40 @@ export async function createV1Context(request: Request): Promise<{
   const activeOrganizationId = selectedMembership?.organizationId ?? null;
   const churchRole: ActorContext["role"] = toChurchRole(selectedMembership?.role);
 
+  // Ministerial identity: person record plus department/leadership memberships.
+  let personId: string | null = null;
+  let departmentIds: readonly string[] = [];
+  let ledDepartmentIds: readonly string[] = [];
+  if (activeOrganizationId) {
+    const person = await db.query.person.findFirst({
+      where: and(
+        eq(schema.person.organizationId, activeOrganizationId),
+        eq(schema.person.userId, userId),
+      ),
+    });
+    personId = person?.id ?? null;
+    if (person) {
+      const memberships = await db
+        .select({
+          departmentId: schema.departmentMember.departmentId,
+          isLeader: schema.departmentMember.isLeader,
+        })
+        .from(schema.departmentMember)
+        .innerJoin(
+          schema.department,
+          eq(schema.department.id, schema.departmentMember.departmentId),
+        )
+        .where(
+          and(
+            eq(schema.department.organizationId, activeOrganizationId),
+            eq(schema.departmentMember.personId, person.id),
+          ),
+        );
+      departmentIds = memberships.map((item) => item.departmentId);
+      ledDepartmentIds = memberships.filter((item) => item.isLeader).map((item) => item.departmentId);
+    }
+  }
+
   const isBootstrapped =
     Boolean(session.user.emailVerified) && isBootstrapSuperAdminEmail(session.user.email);
   const platformRole: PlatformRole =
@@ -102,7 +139,10 @@ export async function createV1Context(request: Request): Promise<{
       email: session.user.email,
       emailVerified: Boolean(session.user.emailVerified),
       organizationId: activeOrganizationId,
+      personId,
       role: churchRole,
+      departmentIds,
+      ledDepartmentIds,
       scopes: [
         ...scopesForChurchRole(churchRole),
         ...(platformRole === "super_admin" ? scopesForPlatformRole(platformRole) : []),
@@ -124,6 +164,9 @@ export async function createV1Context(request: Request): Promise<{
     auth: createDrizzleAuthRepository(clock, session.session.id),
     organizations: createDrizzleOrganizationRepository(),
     permissions: createDrizzlePermissionRepository(),
+    people: createDrizzlePeopleRepository(),
+    departments: createDrizzleDepartmentRepository(),
+    availability: createDrizzleAvailabilityRepository(),
     platform:
       platformRole === "super_admin" || operatorLookupNeeded
         ? createDrizzlePlatformRepository(activeOrganizationId, userId)
