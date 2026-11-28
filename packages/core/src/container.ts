@@ -32,6 +32,22 @@ import { createInMemoryAttendanceRepository } from "./modules/rehearsals/reposit
 import type { AttendanceRepositoryPort } from "./modules/rehearsals/ports";
 import { createInMemorySongRepository } from "./modules/songs/repository";
 import type { LyricsSearchPort, SongRepositoryPort } from "./modules/songs/ports";
+import { createInMemoryCommunicationRepository } from "./modules/communication/repository";
+import type {
+  CommunicationRepositoryPort,
+  MailerPort,
+  PushPort,
+  WhatsappPort,
+  WorkflowPort,
+} from "./modules/communication/ports";
+import { createInMemoryTaskRepository } from "./modules/tasks/repository";
+import type { TaskRepositoryPort } from "./modules/tasks/ports";
+import { createInMemoryYouVersionPort } from "./modules/bible/repository";
+import type { YouVersionPort } from "./modules/bible/ports";
+import { createInMemoryJobRepository } from "./modules/jobs/repository";
+import type { JobRepositoryPort } from "./modules/jobs/ports";
+import { createInMemoryMediaRepository } from "./modules/media/repository";
+import type { StoragePort } from "./modules/media/ports";
 import type {
   ImpersonationPort,
   ImpersonationTarget,
@@ -55,7 +71,16 @@ export interface AppDeps {
   readonly attendance: AttendanceRepositoryPort;
   readonly songs: SongRepositoryPort;
   readonly lyrics: LyricsSearchPort;
-  readonly jobs: JobPort;
+  readonly communication: CommunicationRepositoryPort;
+  readonly tasks: TaskRepositoryPort;
+  readonly youVersion: YouVersionPort;
+  readonly jobs: JobRepositoryPort;
+  readonly storage: StoragePort;
+  readonly mailer: MailerPort;
+  readonly whatsapp: WhatsappPort;
+  readonly push: PushPort;
+  readonly workflow: WorkflowPort;
+  readonly pdfJobs: JobPort;
   readonly impersonation: ImpersonationPort;
   readonly clock: ClockPort;
   readonly audit: AuditPort;
@@ -117,7 +142,16 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
         return null;
       },
     },
-    jobs: overrides.jobs ?? {
+    communication: overrides.communication ?? createInMemoryCommunicationRepository(clock),
+    tasks: overrides.tasks ?? createInMemoryTaskRepository(clock),
+    youVersion: overrides.youVersion ?? createInMemoryYouVersionPort(),
+    jobs: overrides.jobs ?? createInMemoryJobRepository(clock),
+    storage: overrides.storage ?? createInMemoryMediaRepository(clock),
+    mailer: overrides.mailer ?? { async send() {} },
+    whatsapp: overrides.whatsapp ?? { async send() {} },
+    push: overrides.push ?? { async send() {} },
+    workflow: overrides.workflow ?? { async trigger() {} },
+    pdfJobs: overrides.pdfJobs ?? {
       async enqueuePlanPdf() {
         return { jobId: `job-${crypto.randomUUID()}` };
       },

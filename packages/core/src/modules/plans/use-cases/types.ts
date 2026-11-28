@@ -8,7 +8,7 @@ export interface PlanDeps {
   readonly plans: PlanRepositoryPort;
   readonly events: EventRepositoryPort;
   readonly permissions: PermissionRepositoryPort;
-  readonly jobs: JobPort;
+  readonly pdfJobs: JobPort;
   readonly clock: ClockPort;
   readonly audit: AuditPort;
 }
