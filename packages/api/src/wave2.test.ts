@@ -142,6 +142,37 @@ describe("Wave 2 HTTP contracts", () => {
     expect(allowed.status).toBe(200);
   });
 
+  it("does not treat force=false as true when deleting a person", async () => {
+    const { app, deps, set } = setup();
+    await seed(deps);
+    const people = await deps.people.list("org-1", { page: 1, limit: 20 });
+    const person = people.items[0];
+    await deps.people.setLink("org-1", person.id, "u9");
+    set(admin);
+    const plain = await app.request(`/people/${person.id}`);
+    expect(plain.status).toBe(200);
+    await expect(plain.json()).resolves.toBeDefined();
+    const withoutForce = await app.request(`/people/${person.id}`, { method: "DELETE" });
+    expect(withoutForce.status).toBe(409);
+    const falseForce = await app.request(`/people/${person.id}?force=false`, { method: "DELETE" });
+    expect(falseForce.status).toBe(409);
+    const withForce = await app.request(`/people/${person.id}?force=true`, { method: "DELETE" });
+    expect(withForce.status).toBe(200);
+  });
+
+  it("returns 400 for an invalid aggregate date range and hides PII in the directory", async () => {
+    const { app, deps, set } = setup();
+    await seed(deps);
+    set(admin);
+    const invalid = await app.request("/availability/team?from=2026-06-30&to=2026-06-01");
+    expect(invalid.status).toBe(400);
+    expect(((await invalid.json()) as any).error.code).toBe("VALIDATION_ERROR");
+    set(volunteer);
+    const directory = await app.request("/people");
+    const body = (await directory.json()) as any;
+    expect(body.data.every((p: any) => p.email === null && p.phone === null && p.userId === null)).toBe(true);
+  });
+
   it("exposes the new routes and scopes in the generated spec", async () => {
     const { app } = setup();
     const spec = (await (await app.request("/openapi.json")).json()) as any;

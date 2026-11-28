@@ -137,7 +137,7 @@ export function registerPeopleRoutes(
       responses: { 200: { description: "Deleted", content: jsonContent(data(z.object({ id: z.string() }))) }, ...errorResponses },
     }),
     async (c) => {
-      const force = z.coerce.boolean().parse(c.req.query("force") ?? "false");
+      const force = c.req.query("force") === "true";
       return c.json({ data: await deletePerson(deps, c.get("identity").actor, c.req.param("id"), force) });
     },
   );
