@@ -53,6 +53,10 @@ export const tags = [
   { name: "People", description: "People directory, ministerial profile and restricted pastoral care" },
   { name: "Departments", description: "Ministries, leadership, rehearsals toggle and experience levels" },
   { name: "Availability", description: "Weekly grid, date exceptions and aggregated scheduling view" },
+  { name: "Events", description: "Events, services, calendar window and recurrence handling" },
+  { name: "Schedules", description: "Volunteer assignments, one-touch responses and substitutions" },
+  { name: "Plans", description: "Worship plan builder, templates, public share and PDF jobs" },
+  { name: "Rehearsals", description: "Department rehearsals and attendance" },
   { name: "Platform", description: "Super admin: organizations, plans, integrations and impersonation" },
   { name: "System", description: "Health and specification" },
 ];

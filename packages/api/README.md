@@ -89,6 +89,34 @@ relacionais sem essa coluna (`department_member`, `department_member_function`,
 `person_availability`, `person_unavailability`, `person_mood`) são sempre
 alcançadas por join com a tabela pai do tenant.
 
+## Onda 3 — Cultos, Escalas, Cronograma e Ensaios
+
+| Método | Rota | Escopo | Regra |
+| :--- | :--- | :--- | :--- |
+| GET/POST | `/events` | `events:read`/`events:write` | Janela `from`/`to`, módulo `agenda` ativo; criação só admin/líder do departamento |
+| GET | `/calendar/events` | `events:read` | Mesmo filtro de janela da agenda |
+| GET/PATCH/DELETE | `/events/{id}` | `events:read`/`events:write` | `?scope=single\|series`: pontual vira `isOverride`; série atualiza/apaga todas |
+| GET | `/schedules?eventId=` | `schedules:read` | Alocações + resposta + substituição do evento |
+| GET | `/schedules/month?from=&to=` | `schedules:read` | Grade mensal para montagem de escalas |
+| POST/DELETE | `/schedules/assignments` · `/schedules/assignments/{id}` | `schedules:write` | Só admin/líder; bloqueia pessoa indisponível na data |
+| POST | `/schedules/assignments/{id}/response` | `schedules:write` | Confirma/recusa em 1 toque: titular ou liderança |
+| POST/PATCH | `/schedules/assignments/{id}/substitution` · `/schedules/substitutions/{id}` | `schedules:write` | Pedido/resposta; aceite substitui o alocado |
+| GET | `/plans/{eventId}` | `plans:read` | Itens com horários calculados (seções não avançam o relógio) |
+| POST/PATCH/DELETE | `/plans/{eventId}/items`, `/plans/items/{id}`, `/plans/{eventId}/order` | `plans:write` | Builder; exige módulo `schedules` ativo e liderança/admin |
+| GET/POST/DELETE | `/plans/templates`, `/plans/{eventId}/template`, `/plans/templates/{id}` | `plans:read|write` | Templates reutilizáveis por igreja |
+| GET/POST | `/plans/{eventId}/export`, `/plans/{eventId}/import` | `plans:read|write` | JSON v1; import sem vínculo de pessoas |
+| POST | `/plans/{eventId}/share`, `/plans/{eventId}/pdf` | `plans:write` | Token público (renovação/revogação) e job PDF via `JobPort` |
+| GET | `/share/plans/{token}` | público | Só campos litúrgicos; token ativo e com até 365 dias |
+| GET/POST/DELETE | `/rehearsals`, `/rehearsals/{id}` | `rehearsals:read|write` | Exige módulo ativo na igreja **e** no departamento |
+| GET/POST | `/rehearsals/{id}/attendance` | `rehearsals:read|write` | Presença (marcação só líder/admin) |
+
+Todas as queries usam `organizationId`; tabelas sem a coluna (`event_plan_item`,
+`schedule`, `schedule_assignment`, `event_department`, `rehearsal_song`) são
+alcançadas por join com `event`. As tabelas novas
+(`schedule_assignment_response`, `schedule_substitution_request`,
+`rehearsal_attendance`) estão na migration `0040_wave3_schedule_rehearsal.sql`
+com RLS por `current_user_org_ids()`.
+
 ## Estado da ponte Next
 
 Adaptadores Drizzle reais em `apps/app/src/api/v1/adapters/drizzle.ts` persistem
