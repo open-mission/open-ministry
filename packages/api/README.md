@@ -61,6 +61,34 @@ Sucesso: `{ "data": T, "meta"?: PageMeta }`. Erro:
 | POST | `/platform/impersonation` | Super Admin com `manage-operators` ou admin de igreja só para `member`; cookie `HttpOnly`, sem token no JSON; rate limit 5/min |
 | POST | `/platform/impersonation/stop` | Sessão impersonada |
 
+## Onda 2 — Base Ministerial
+
+| Método | Rota | Escopo Bearer/API Key | Regra |
+| :--- | :--- | :--- | :--- |
+| GET | `/people` | `people:read` | Busca, departamento, vínculo com conta, mês de aniversário |
+| POST | `/people` | `people:write` | Admin; aceita pré-cadastro sem conta |
+| GET | `/people/{id}` | `people:read` | Ficha ministerial; campos privados só para admin/líder/titular |
+| PATCH | `/people/{id}` | `people:write` | Admin; conta vinculada só atualiza telefone/aniversário |
+| DELETE | `/people/{id}?force=` | `people:write` | Admin; exige `force` para desvincular |
+| POST | `/people/{id}/link` | `people:write` | Admin; impede duplo vínculo |
+| GET | `/people/mood/overview` | `people:read` | Só líderes/admins; reasons e care restritos |
+| GET/POST | `/people/{id}/mood`, `/people/mood` | `people:read`/`people:write` | Cuidado pastoral: líder, admin ou o próprio membro |
+| GET/POST | `/departments` | `departments:read`/`departments:write` | Toggle de ensaios = `department_module(rehearsals)` |
+| PATCH/DELETE | `/departments/{id}` | `departments:write` | Admin ou líder; exclusão só admin |
+| POST/DELETE | `/departments/{id}/members` | `departments:write` | Líder define membro; `isLeader` só admin |
+| PATCH | `/departments/{id}/leader` | `departments:write` | Somente admin |
+| PATCH | `/departments/{id}/modules/{moduleKey}` | `departments:write` | Requer módulo ativo na igreja; bloqueia impersonação |
+| PATCH | `/departments/{id}/members/{personId}/experience` | `departments:write` | Níveis privados: só líder/admin |
+| GET/PUT | `/availability/weekly` | `availability:read`/`availability:write` | Grade de 7 dias; upsert em lote |
+| GET/POST | `/availability/unavailability` | `availability:read`/`availability:write` | Exceções por data; razões privadas |
+| DELETE | `/availability/unavailability/{id}` | `availability:write` | Isolado por organizationId + personId |
+| GET | `/availability/team` | `availability:read` | Agregado para escalas; líder nunca vê a razão |
+
+Todas as queries Drizzle dos três domínios filtram por `organizationId`; tabelas
+relacionais sem essa coluna (`department_member`, `department_member_function`,
+`person_availability`, `person_unavailability`, `person_mood`) são sempre
+alcançadas por join com a tabela pai do tenant.
+
 ## Estado da ponte Next
 
 Adaptadores Drizzle reais em `apps/app/src/api/v1/adapters/drizzle.ts` persistem

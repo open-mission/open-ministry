@@ -6,6 +6,9 @@ import { corsMiddleware, securityHeadersMiddleware } from "./middleware/security
 import { dualSecurity, jsonContent, tags } from "./http/openapi";
 import { registerIdentityRoutes } from "./routes/identity";
 import { registerMeRoutes } from "./routes/me";
+import { registerPeopleRoutes } from "./routes/people";
+import { registerDepartmentRoutes } from "./routes/departments";
+import { registerAvailabilityRoutes } from "./routes/availability";
 import { registerPermissionRoutes } from "./routes/permissions";
 import { registerPlatformRoutes } from "./routes/platform";
 import { registerSettingsRoutes } from "./routes/settings";
@@ -64,6 +67,9 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
   registerPermissionRoutes(app, deps, options);
   registerSettingsRoutes(app, deps, options);
   registerPlatformRoutes(app, deps, options, options.hidePlatformRoutes === true);
+  registerPeopleRoutes(app, deps, options);
+  registerDepartmentRoutes(app, deps, options);
+  registerAvailabilityRoutes(app, deps, options);
 
   app.doc31("/openapi.json", (c) => ({
     openapi: "3.1.0",
