@@ -1,14 +1,15 @@
 import "server-only";
 
-import { and, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import type { Page } from "@openministry/core";
+
+import { escapeLikePattern } from "../../helpers";
+import { createPeopleMoodRepository } from "./people-moods";
 import type {
   AssignmentSummary,
-  MoodInput,
-  MoodRecord,
   PeopleRepositoryPort,
   PersonInput,
   PersonRecord,
@@ -26,7 +27,7 @@ export function createDrizzlePeopleRepository(): PeopleRepositoryPort {
     async list(organizationId, filter) {
       const conditions = [eq(schema.person.organizationId, organizationId)];
       if (filter.search) {
-        const term = `%${filter.search}%`;
+        const term = `%${escapeLikePattern(filter.search)}%`;
         conditions.push(
           or(ilike(schema.person.name, term), ilike(schema.person.email, term))!,
         );
@@ -47,6 +48,12 @@ export function createDrizzlePeopleRepository(): PeopleRepositoryPort {
               eq(schema.departmentMember.departmentId, filter.departmentId),
             ),
           );
+        if (memberIds.length === 0) {
+          return {
+            items: [],
+            meta: { page: filter.page, limit: filter.limit, total: 0, totalPages: 1, hasNext: false },
+          };
+        }
         conditions.push(inArray(schema.person.id, memberIds.map((row) => row.personId)));
       }
       if (filter.birthdayMonth) {
@@ -139,6 +146,9 @@ export function createDrizzlePeopleRepository(): PeopleRepositoryPort {
         .where(and(eq(schema.person.organizationId, organizationId), eq(schema.person.id, personId)));
     },
     async setLink(organizationId, personId, userId) {
+      if (userId && !(await this.hasOrganizationMembership(organizationId, userId))) {
+        throw new Error("User is not a member of this organization.");
+      }
       await db
         .update(schema.person)
         .set({ userId })
@@ -157,6 +167,30 @@ export function createDrizzlePeopleRepository(): PeopleRepositoryPort {
         );
       return rows.map((row) => row.departmentId);
     },
+    async listPersonIdsByDepartments(organizationId, departmentIds) {
+      if (!departmentIds.length) return [];
+      const rows = await db
+        .select({ personId: schema.departmentMember.personId })
+        .from(schema.departmentMember)
+        .innerJoin(schema.department, eq(schema.department.id, schema.departmentMember.departmentId))
+        .where(
+          and(
+            eq(schema.department.organizationId, organizationId),
+            inArray(schema.departmentMember.departmentId, [...departmentIds]),
+          ),
+        );
+      return [...new Set(rows.map((row) => row.personId))];
+    },
+    async hasOrganizationMembership(organizationId, userId) {
+      const rows = await db
+        .select({ id: schema.member.id })
+        .from(schema.member)
+        .where(
+          and(eq(schema.member.organizationId, organizationId), eq(schema.member.userId, userId)),
+        )
+        .limit(1);
+      return Boolean(rows[0]);
+    },
     async listAssignments(organizationId, personId): Promise<readonly AssignmentSummary[]> {
       const rows = await db
         .select({
@@ -174,64 +208,6 @@ export function createDrizzlePeopleRepository(): PeopleRepositoryPort {
         .limit(20);
       return rows.map((row) => ({ ...row, status: "assigned" }));
     },
-    async listMoods(organizationId, personId, limit) {
-      return db
-        .select()
-        .from(schema.personMood)
-        .where(
-          and(eq(schema.personMood.organizationId, organizationId), eq(schema.personMood.personId, personId)),
-        )
-        .orderBy(desc(schema.personMood.date))
-        .limit(limit);
-    },
-    async listOrganizationMoods(organizationId, since) {
-      return db
-        .select()
-        .from(schema.personMood)
-        .where(
-          and(eq(schema.personMood.organizationId, organizationId), gte(schema.personMood.date, since)),
-        )
-        .orderBy(desc(schema.personMood.date))
-        .limit(500);
-    },
-    async upsertMood(organizationId, personId, userId, date, input: MoodInput) {
-      const id = crypto.randomUUID();
-      await db
-        .insert(schema.personMood)
-        .values({
-          id,
-          organizationId,
-          personId,
-          userId,
-          date,
-          score: input.score,
-          needsPrayer: input.needsPrayer,
-          needsTalk: input.needsTalk,
-          notes: input.notes ?? null,
-        })
-        .onConflictDoUpdate({
-          target: [schema.personMood.organizationId, schema.personMood.personId, schema.personMood.date],
-          set: {
-            score: input.score,
-            needsPrayer: input.needsPrayer,
-            needsTalk: input.needsTalk,
-            notes: input.notes ?? null,
-            userId,
-          },
-        });
-      const rows = await db
-        .select()
-        .from(schema.personMood)
-        .where(
-          and(
-            eq(schema.personMood.organizationId, organizationId),
-            eq(schema.personMood.personId, personId),
-            eq(schema.personMood.date, date),
-          ),
-        )
-        .limit(1);
-      if (!rows[0]) throw new Error("Failed to save mood.");
-      return rows[0] as MoodRecord;
-    },
+    ...createPeopleMoodRepository(),
   };
 }

@@ -127,6 +127,7 @@ export function createDrizzleAvailabilityRepository(): AvailabilityRepositoryPor
         );
     },
     async findByDate(organizationId, from, to, personIds) {
+      if (personIds !== undefined && personIds.length === 0) return [];
       return db
         .select()
         .from(schema.personUnavailability)
