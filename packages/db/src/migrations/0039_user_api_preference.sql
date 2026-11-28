@@ -8,3 +8,12 @@ CREATE TABLE "user_api_preference" (
 );
 --> statement-breakpoint
 ALTER TABLE "user_api_preference" ADD CONSTRAINT "user_api_preference_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;
+--> statement-breakpoint
+ALTER TABLE "user_api_preference" ENABLE ROW LEVEL SECURITY;
+--> statement-breakpoint
+CREATE POLICY "user_api_preference_owner_policy" ON "user_api_preference"
+  FOR ALL TO app_authenticated
+  USING ("user_id" = NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')
+  WITH CHECK ("user_id" = NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub');
+--> statement-breakpoint
+GRANT SELECT, INSERT, UPDATE, DELETE ON "user_api_preference" TO app_authenticated;
