@@ -12,4 +12,5 @@ export * from "./jobs";
 export * from "./permissions";
 export * from "./rehearsals";
 export * from "./tasks";
+export * from "./wave3";
 
