@@ -1,6 +1,6 @@
 import { notFoundError } from "../../../shared/errors";
 import type { ActorContext } from "../../../shared/actor";
-import { accessibleMusicDepartments, assertMusicModule } from "../policy";
+import { accessibleMusicDepartments, assertCanReadSongs, assertMusicModule } from "../policy";
 import { parseSongSections } from "../chords";
 import type { SongRecord } from "../ports";
 import type { SongDeps } from "./types";
@@ -61,6 +61,7 @@ async function toStage(deps: SongDeps, actor: ActorContext, organizationId: stri
 
 export async function getStageSong(deps: SongDeps, actor: ActorContext, songId: string): Promise<StageSong> {
   const organizationId = await assertMusicModule(deps, actor);
+  await assertCanReadSongs(deps, actor, organizationId);
   const song = await deps.songs.findById(organizationId, songId);
   if (!song) throw notFoundError("Song");
   return toStage(deps, actor, organizationId, song);
@@ -68,6 +69,7 @@ export async function getStageSong(deps: SongDeps, actor: ActorContext, songId: 
 
 export async function getOfflineSongs(deps: SongDeps, actor: ActorContext, limit = 100): Promise<readonly StageSong[]> {
   const organizationId = await assertMusicModule(deps, actor);
+  await assertCanReadSongs(deps, actor, organizationId);
   const page = Math.min(Math.max(limit, 1), 100);
   const result = await deps.songs.list(organizationId, { sort: "sortOrder", page: 1, limit: page });
   return Promise.all(result.items.map((song) => toStage(deps, actor, organizationId, song)));

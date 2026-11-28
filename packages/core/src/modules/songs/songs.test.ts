@@ -15,13 +15,21 @@ import {
   transposeChord,
   transposeChordPro,
 } from "./chords";
-import { createSong, deleteSong, listSongs, updateSong } from "./use-cases/catalog";
+import {
+  createSong,
+  deleteSong,
+  getSong,
+  listSongs,
+  updateSong,
+} from "./use-cases/catalog";
+import { getOfflineSongs, getStageSong } from "./use-cases/stage";
+import { transposeSong } from "./use-cases/online";
+import { songSchema } from "./schemas";
 import {
   getArrangements,
   saveFormation,
   saveSectionNotes,
 } from "./use-cases/arrangements";
-import { getStageSong } from "./use-cases/stage";
 
 const now = new Date("2026-12-10T10:00:00.000Z");
 const admin = createActorContext({
@@ -144,6 +152,62 @@ describe("songs policy and security", () => {
     expect(stage.notes.refrao).toBe("nota de palco");
     expect(JSON.stringify(stage)).not.toContain("createdById");
     expect(JSON.stringify(stage)).not.toContain("organizationId");
+  });
+});
+
+describe("wave 4 audit regressions", () => {
+  it("blocks readers outside music departments on stage offline arrangements and transpose", async () => {
+    const deps = setup();
+    await seedMusic(deps);
+    const created = await createSong(deps, admin, songInput);
+    const outsider = createActorContext({
+      ...member,
+      userId: "u9",
+      personId: "person-9",
+      departmentIds: [],
+    });
+    await expect(getStageSong(deps, outsider, created.id)).rejects.toThrow("not part of a department");
+    await expect(getOfflineSongs(deps, outsider)).rejects.toThrow("not part of a department");
+    await expect(getArrangements(deps, outsider, created.id)).rejects.toThrow("not part of a department");
+    await expect(
+      transposeSong(deps, outsider, created.id, { tone: "A" }),
+    ).rejects.toThrow("not part of a department");
+  });
+
+  it("clears formation with an empty function list", async () => {
+    const deps = setup();
+    await seedMusic(deps);
+    const created = await createSong(deps, admin, songInput);
+    await saveFormation(deps, leader, created.id, {
+      departmentId: "dept-1",
+      functionIds: ["fn-1"],
+    });
+    await saveFormation(deps, leader, created.id, {
+      departmentId: "dept-1",
+      functionIds: [],
+    });
+    const arrangements = await getArrangements(deps, leader, created.id);
+    expect(arrangements.find((item) => item.departmentId === "dept-1")?.selectedFunctionIds).toEqual([]);
+  });
+
+  it("rejects dangerous URL schemes and oversized tag lists", () => {
+    const base = { title: "Musica", tags: [] };
+    expect(() => songSchema.parse({ ...base, youtubeUrl: "javascript:alert(1)" })).toThrow();
+    expect(() => songSchema.parse({ ...base, spotifyUrl: "data:text/html,x" })).toThrow();
+    expect(songSchema.parse({ ...base, youtubeUrl: "https://youtu.be/abc" }).youtubeUrl).toBe(
+      "https://youtu.be/abc",
+    );
+    expect(() =>
+      songSchema.parse({ ...base, tags: Array.from({ length: 31 }, (_, i) => `tag-${i}`) }),
+    ).toThrow();
+  });
+
+  it("returns 404 semantics for a missing song", async () => {
+    const deps = setup();
+    await seedMusic(deps);
+    await expect(getSong(deps, admin, "missing-song")).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    });
   });
 });
 

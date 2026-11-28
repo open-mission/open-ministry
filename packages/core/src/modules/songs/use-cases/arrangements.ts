@@ -2,6 +2,7 @@ import { forbiddenError, notFoundError } from "../../../shared/errors";
 import type { ActorContext } from "../../../shared/actor";
 import {
   accessibleMusicDepartments,
+  assertCanReadSongs,
   assertCanWriteArrangement,
   assertMusicModule,
 } from "../policy";
@@ -23,6 +24,7 @@ async function assertWritableDepartment(
 
 export async function getArrangements(deps: SongDeps, actor: ActorContext, songId: string) {
   const organizationId = await assertMusicModule(deps, actor);
+  await assertCanReadSongs(deps, actor, organizationId);
   if (!(await deps.songs.findById(organizationId, songId))) throw notFoundError("Song");
   const departmentIds = await accessibleMusicDepartments(deps, actor, organizationId);
   const [notes, formation] = await Promise.all([

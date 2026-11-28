@@ -3,6 +3,7 @@ import { requireNotImpersonating, type ActorContext } from "../../../shared/acto
 import {
   accessibleMusicDepartments,
   assertCanCreateSong,
+  assertCanReadSongs,
   assertMusicModule,
 } from "../policy";
 import {
@@ -45,6 +46,7 @@ export async function importOnlineSong(deps: SongDeps, actor: ActorContext, inpu
 
 export async function transposeSong(deps: SongDeps, actor: ActorContext, songId: string, input: unknown) {
   const organizationId = await assertMusicModule(deps, actor);
+  await assertCanReadSongs(deps, actor, organizationId);
   const song = await deps.songs.findById(organizationId, songId);
   if (!song) throw notFoundError("Song");
   const parsed = transposeSchema.parse(input);

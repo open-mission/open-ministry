@@ -1,5 +1,15 @@
 import { z } from "zod";
 
+/** Only http(s) links — blocks javascript:, data: and other dangerous schemes. */
+export const httpUrlSchema = z.string().trim().max(500).refine((value) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}, "Only http(s) URLs are allowed.");
+
 export const songSchema = z.object({
   title: z.string().trim().min(1).max(160),
   artist: z.string().trim().max(120).optional(),
@@ -9,11 +19,11 @@ export const songSchema = z.object({
   timeSignature: z.string().trim().max(10).optional(),
   lyrics: z.string().max(20000).optional(),
   chords: z.string().max(30000).optional(),
-  youtubeUrl: z.string().url().max(500).optional(),
-  youtubeMusicUrl: z.string().url().max(500).optional(),
-  spotifyUrl: z.string().url().max(500).optional(),
+  youtubeUrl: httpUrlSchema.optional(),
+  youtubeMusicUrl: httpUrlSchema.optional(),
+  spotifyUrl: httpUrlSchema.optional(),
   collection: z.string().trim().max(100).optional(),
-  tags: z.array(z.string().trim().min(1).max(40)).default([]),
+  tags: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
 });
 
 export const listSongsSchema = z.object({

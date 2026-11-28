@@ -1,4 +1,5 @@
 import { parsePagination } from "../../../shared/pagination";
+import { notFoundError } from "../../../shared/errors";
 import type { ActorContext } from "../../../shared/actor";
 import {
   accessibleMusicDepartments,
@@ -28,7 +29,7 @@ export async function getSong(deps: SongDeps, actor: ActorContext, songId: strin
   const organizationId = await assertMusicModule(deps, actor);
   await assertCanReadSongs(deps, actor, organizationId);
   const song = await deps.songs.findById(organizationId, songId);
-  if (!song) return null;
+  if (!song) throw notFoundError("Song");
   return song;
 }
 
