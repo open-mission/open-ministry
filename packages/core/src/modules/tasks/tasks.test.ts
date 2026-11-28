@@ -76,6 +76,24 @@ describe("tasks policy and module gate", () => {
       code: "FORBIDDEN",
     });
     await expect(deleteTask(deps, admin, assigned.id)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      setTaskStatus(deps, admin, assigned.id, { status: "completed" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      setTaskStatus(deps, bob, assigned.id, { status: "completed" }),
+    ).resolves.toMatchObject({ status: "completed" });
+  });
+
+  it("denies admins changing the status of another user's personal task", async () => {
+    const { deps } = setup();
+    await enable(deps);
+    const personal = await createTask(deps, alice, { title: "Private", visibility: "personal" });
+    await expect(
+      setTaskStatus(deps, admin, personal.id, { status: "completed" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await setTaskStatus(deps, alice, personal.id, { status: "in_progress" })).status).toBe(
+      "in_progress",
+    );
   });
 
   it("rejects unsafe URLs and department tasks without a department", () => {
@@ -157,6 +175,38 @@ describe("tasks IDOR boundaries", () => {
     expect((await setTaskStatus(deps, admin, orgTask.id, { status: "completed" })).status).toBe(
       "completed",
     );
+  });
+
+  it("blocks visibility and department escalation through task updates", async () => {
+    const { deps } = setup();
+    await enable(deps);
+    const personal = await createTask(deps, alice, { title: "Private", visibility: "personal" });
+    await expect(
+      updateTask(deps, alice, personal.id, { visibility: "organization" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      updateTask(deps, alice, personal.id, { visibility: "department", departmentId: "dept-2" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await updateTask(deps, alice, personal.id, { title: "Renamed" })).title).toBe("Renamed");
+    expect((await getTask(deps, alice, personal.id)).visibility).toBe("personal");
+  });
+
+  it("denies reordering tasks the actor cannot manage", async () => {
+    const { deps } = setup();
+    await enable(deps);
+    const personal = await createTask(deps, alice, { title: "Private", visibility: "personal" });
+    const own = await createTask(deps, bob, { title: "Bob's task" });
+    const originalOrder = own.sortOrder;
+    await expect(
+      reorderTasks(deps, bob, { orderedIds: [personal.id, own.id] }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await getTask(deps, bob, own.id)).sortOrder).toBe(originalOrder);
+    await expect(
+      reorderTasks(deps, admin, { orderedIds: [personal.id] }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(
+      reorderTasks(deps, alice, { orderedIds: [personal.id] }),
+    ).resolves.toMatchObject({ orderedIds: [personal.id] });
   });
 
   it("blocks impersonation on reads and mutations", async () => {

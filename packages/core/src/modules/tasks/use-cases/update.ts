@@ -1,6 +1,6 @@
 import { notFoundError } from "../../../shared/errors";
 import type { ActorContext } from "../../../shared/actor";
-import { assertCanManageTask, assertTaskModule } from "../policy";
+import { assertCanCreateTask, assertCanManageTask, assertTaskModule } from "../policy";
 import { taskSchema, updateTaskSchema } from "../schemas";
 import type { TaskDeps } from "./types";
 
@@ -16,6 +16,9 @@ export async function updateTask(
   assertCanManageTask(actor, current);
   const patch = updateTaskSchema.parse(input);
   const merged = taskSchema.parse({ ...current, ...patch });
+  if (merged.visibility !== current.visibility || merged.departmentId !== current.departmentId) {
+    assertCanCreateTask(actor, merged);
+  }
   const task = await deps.tasks.update(organizationId, taskId, merged);
   await deps.tasks.createAudit(organizationId, {
     taskId,

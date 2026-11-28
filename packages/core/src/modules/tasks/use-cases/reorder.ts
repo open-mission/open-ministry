@@ -1,6 +1,6 @@
 import { notFoundError } from "../../../shared/errors";
 import type { ActorContext } from "../../../shared/actor";
-import { assertCanReorder, assertTaskModule } from "../policy";
+import { assertCanManageTask, assertCanReorder, assertTaskModule } from "../policy";
 import { reorderTasksSchema } from "../schemas";
 import type { TaskDeps } from "./types";
 
@@ -9,7 +9,9 @@ export async function reorderTasks(deps: TaskDeps, actor: ActorContext, input: u
   assertCanReorder(actor);
   const { orderedIds } = reorderTasksSchema.parse(input);
   for (const id of orderedIds) {
-    if (!(await deps.tasks.findById(organizationId, id))) throw notFoundError("Task");
+    const task = await deps.tasks.findById(organizationId, id);
+    if (!task) throw notFoundError("Task");
+    assertCanManageTask(actor, task);
   }
   await deps.tasks.reorder(organizationId, orderedIds);
   await deps.tasks.createAudit(organizationId, {

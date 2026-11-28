@@ -105,6 +105,10 @@ export function assertCanPin(actor: ActorContext, task: TaskRecord): void {
 
 export function assertCanSetStatus(actor: ActorContext, task: TaskRecord): void {
   requireNotImpersonating(actor);
+  if (task.visibility === "personal") {
+    if (isTaskAssigneeOrCreator(actor, task)) return;
+    throw forbiddenError("Only the owner or assignee can change the status of a personal task.");
+  }
   if (isOrganizationAdmin(actor) || isTaskAssigneeOrCreator(actor, task)) return;
   if (task.visibility === "department") {
     if (leadsTaskDepartment(actor, task)) return;
