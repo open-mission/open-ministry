@@ -39,6 +39,7 @@ export interface DepartmentRepositoryPort {
   setLeader(organizationId: string, departmentId: string, personId: string, isLeader: boolean): Promise<void>;
   listModules(organizationId: string, departmentId: string): Promise<readonly DepartmentModuleRecord[]>;
   setModule(organizationId: string, departmentId: string, moduleKey: string, enabled: boolean): Promise<void>;
+  listFunctions(organizationId: string, departmentId: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
   listExperiences(organizationId: string, departmentId: string): Promise<readonly ExperienceRecord[]>;
   setExperience(organizationId: string, departmentId: string, personId: string, functionId: string, level: ExperienceRecord["level"]): Promise<void>;
 }

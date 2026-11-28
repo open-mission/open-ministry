@@ -17,3 +17,4 @@ export * from "./modules/events";
 export * from "./modules/schedules";
 export * from "./modules/plans";
 export * from "./modules/rehearsals";
+export * from "./modules/songs";

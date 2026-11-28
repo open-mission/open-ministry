@@ -30,6 +30,8 @@ import { createInMemoryPlanRepository } from "./modules/plans/repository";
 import type { JobPort, PlanRepositoryPort } from "./modules/plans/ports";
 import { createInMemoryAttendanceRepository } from "./modules/rehearsals/repository";
 import type { AttendanceRepositoryPort } from "./modules/rehearsals/ports";
+import { createInMemorySongRepository } from "./modules/songs/repository";
+import type { LyricsSearchPort, SongRepositoryPort } from "./modules/songs/ports";
 import type {
   ImpersonationPort,
   ImpersonationTarget,
@@ -51,6 +53,8 @@ export interface AppDeps {
   readonly schedules: ScheduleRepositoryPort;
   readonly plans: PlanRepositoryPort;
   readonly attendance: AttendanceRepositoryPort;
+  readonly songs: SongRepositoryPort;
+  readonly lyrics: LyricsSearchPort;
   readonly jobs: JobPort;
   readonly impersonation: ImpersonationPort;
   readonly clock: ClockPort;
@@ -104,6 +108,15 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
     schedules: overrides.schedules ?? createInMemoryScheduleRepository(clock),
     plans: overrides.plans ?? createInMemoryPlanRepository(clock),
     attendance: overrides.attendance ?? createInMemoryAttendanceRepository(clock),
+    songs: overrides.songs ?? createInMemorySongRepository(clock),
+    lyrics: overrides.lyrics ?? {
+      async search() {
+        return [];
+      },
+      async getDetails() {
+        return null;
+      },
+    },
     jobs: overrides.jobs ?? {
       async enqueuePlanPdf() {
         return { jobId: `job-${crypto.randomUUID()}` };

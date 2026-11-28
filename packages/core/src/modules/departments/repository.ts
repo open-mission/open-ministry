@@ -9,7 +9,11 @@ import type {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
-export function createInMemoryDepartmentRepository(clock: ClockPort): DepartmentRepositoryPort {
+export function createInMemoryDepartmentRepository(
+  clock: ClockPort,
+  seed: { functions?: Readonly<Record<string, readonly { id: string; name: string }[]>> } = {},
+): DepartmentRepositoryPort {
+  const functions = seed.functions ?? {};
   const departments: Mutable<DepartmentRecord>[] = [];
   const members: Mutable<DepartmentMemberRecord>[] = [];
   const modules = new Map<string, Set<string>>();
@@ -99,6 +103,10 @@ export function createInMemoryDepartmentRepository(clock: ClockPort): Department
       if (enabled) set.add(moduleKey);
       else set.delete(moduleKey);
       modules.set(departmentId, set);
+    },
+    async listFunctions(organizationId, departmentId) {
+      if (!find(organizationId, departmentId)) return [];
+      return [...(functions[departmentId] ?? [])];
     },
     async listExperiences(organizationId, departmentId) {
       if (!find(organizationId, departmentId)) return [];
