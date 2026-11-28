@@ -244,17 +244,19 @@ export function createDrizzleSongRepository(): SongRepositoryPort {
     async saveFormation(organizationId, songId, departmentId, functionIds) {
       await assertSong(organizationId, songId);
       await assertDepartment(organizationId, departmentId);
-      const rows = await db
-        .select({ id: schema.departmentFunction.id })
-        .from(schema.departmentFunction)
-        .where(
-          and(
-            eq(schema.departmentFunction.departmentId, departmentId),
-            inArray(schema.departmentFunction.id, [...functionIds]),
-          ),
-        );
-      if (rows.length !== new Set(functionIds).size) {
-        throw validationError("Function does not belong to this department.");
+      if (functionIds.length > 0) {
+        const rows = await db
+          .select({ id: schema.departmentFunction.id })
+          .from(schema.departmentFunction)
+          .where(
+            and(
+              eq(schema.departmentFunction.departmentId, departmentId),
+              inArray(schema.departmentFunction.id, [...functionIds]),
+            ),
+          );
+        if (rows.length !== new Set(functionIds).size) {
+          throw validationError("Function does not belong to this department.");
+        }
       }
       await db
         .delete(schema.songFormationFunction)
