@@ -1,11 +1,12 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { ShieldAlertIcon } from "lucide-react";
-
 import { SongsListView } from "@/components/songs/songs-list-view";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { can } from "@/lib/permissions/service";
 import { listSongCollections, listSongs } from "@/lib/songs";
@@ -35,19 +36,17 @@ async function SongsContent() {
 
   if (!hasAccess) {
     return (
-      <div className="mx-auto flex w-full max-w-4xl flex-col items-center justify-center gap-4 py-16 text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-          <ShieldAlertIcon className="size-7" />
-        </span>
-        <div className="space-y-1.5">
-          <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Módulo de Música não ativado
-          </h1>
-          <p className="max-w-md text-sm text-muted-foreground">
-            O módulo de Repertório Musical não está liberado para sua igreja ou
-            departamento.
-          </p>
-        </div>
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-center py-12">
+        <ErrorState
+          variant="forbidden"
+          title="Módulo de Música não ativado"
+          description="O módulo de Repertório Musical não está liberado para sua igreja ou departamento. Peça acesso à liderança se precisar consultar cifras e letras."
+          primaryAction={
+            <Button asChild className="min-h-11">
+              <Link href="/">Voltar ao Início</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -72,18 +71,5 @@ async function SongsContent() {
 }
 
 function SongsSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6" aria-hidden>
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-9 w-32" />
-      </div>
-      <Skeleton className="h-24 w-full rounded-2xl" />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <Skeleton key={i} className="h-44 rounded-2xl" />
-        ))}
-      </div>
-    </div>
-  );
+  return <PageSkeleton variant="list" label="Carregando músicas" />;
 }

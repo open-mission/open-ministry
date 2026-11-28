@@ -4,11 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { getSongArrangementsAction } from "@/features/songs/actions/songs.actions";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import {
-  getSongArrangementsAction,
-  saveSongFormationAction,
-  saveSongSectionNotesAction,
-} from "@/features/songs/actions/songs.actions";
+  saveSongFormationV1,
+  saveSongSectionNotesV1,
+} from "@/lib/api-v1/songs-endpoints";
 import {
   filterAccessibleDepartments,
   getLoadedDepartments,
@@ -98,16 +100,12 @@ export function useSongArrangements(
 
       setSavingKey(`notes:${departmentId}`);
       try {
-        const result = await saveSongSectionNotesAction(
-          songId,
+        await saveSongSectionNotesV1(songId, {
           departmentId,
-          notes,
-        );
-
-        if (!result.ok) {
-          toast.error(result.error);
-          return false;
-        }
+          notes: Object.entries(notes)
+            .filter(([, note]) => note.trim().length > 0)
+            .map(([sectionKey, note]) => ({ sectionKey, note: note.trim() })),
+        });
 
         setDepartments((current) =>
           current.map((department) =>
@@ -119,8 +117,11 @@ export function useSongArrangements(
         toast.success("Notas por seção salvas.");
         router.refresh();
         return true;
-      } catch {
-        toast.error("Não foi possível salvar as notas.");
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível salvar as notas.",
+          description: getApiV1ErrorMessage(error),
+        });
         return false;
       } finally {
         setSavingKey(null);
@@ -135,16 +136,10 @@ export function useSongArrangements(
 
       setSavingKey(`formation:${departmentId}`);
       try {
-        const result = await saveSongFormationAction(
-          songId,
+        await saveSongFormationV1(songId, {
           departmentId,
           functionIds,
-        );
-
-        if (!result.ok) {
-          toast.error(result.error);
-          return false;
-        }
+        });
 
         setDepartments((current) =>
           current.map((department) =>
@@ -156,8 +151,11 @@ export function useSongArrangements(
         toast.success("Formação da banda salva.");
         router.refresh();
         return true;
-      } catch {
-        toast.error("Não foi possível salvar a formação da banda.");
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível salvar a formação da banda.",
+          description: getApiV1ErrorMessage(error),
+        });
         return false;
       } finally {
         setSavingKey(null);
