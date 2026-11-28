@@ -40,11 +40,17 @@ export type ApiScope = (typeof API_SCOPES)[number];
 export const isApiScope = (scope: string): scope is ApiScope =>
   (API_SCOPES as readonly string[]).includes(scope);
 
+export const scopesForPlatformRole = (role: PlatformRole): readonly ApiScope[] =>
+  role === "super_admin" ? ["platform:admin"] : [];
+
 export const requiredScopeForAction = (module: ModuleKey, action: string): ApiScope =>
   action === "read" ? `${module}:read` : `${module}:write`;
 
+/** Platform scopes are never granted by a church role, not even owner/admin. */
 export function scopesForChurchRole(role: "owner" | "admin" | "member"): readonly ApiScope[] {
-  if (role === "owner" || role === "admin") return API_SCOPES;
+  if (role === "owner" || role === "admin") {
+    return API_SCOPES.filter((scope) => scope !== "platform:admin");
+  }
   return [
     ...MODULE_KEYS.map((module) => `${module}:read` as const),
     "me:read",

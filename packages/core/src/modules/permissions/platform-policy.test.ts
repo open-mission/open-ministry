@@ -27,8 +27,8 @@ describe("API scopes", () => {
     expect(API_SCOPES).toContain("platform:admin");
   });
 
-  it("gives full scopes to owners/admins and read-only scopes to members", () => {
-    expect(scopesForChurchRole("owner")).toEqual(API_SCOPES);
+  it("gives church scopes to owners/admins, never platform scopes, and read-only scopes to members", () => {
+    expect(scopesForChurchRole("owner")).toEqual(API_SCOPES.filter((scope) => scope !== "platform:admin"));
     const memberScopes = scopesForChurchRole("member");
     expect(memberScopes).toContain("music:read");
     expect(memberScopes).not.toContain("platform:admin");

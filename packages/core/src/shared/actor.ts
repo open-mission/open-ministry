@@ -10,6 +10,8 @@ export type AuthType = (typeof AUTH_TYPES)[number];
 export interface ActorContext {
   readonly userId: string;
   readonly email: string | null;
+  /** Must come from a verified Better Auth session before trusting `email` for invitations. */
+  readonly emailVerified?: boolean;
   readonly organizationId: string | null;
   readonly role: OrganizationRole;
   readonly departmentIds: readonly string[];
@@ -63,6 +65,14 @@ export function requireSameOrganization(actor: ActorContext, organizationId: str
 }
 
 export const isImpersonating = (actor: ActorContext): boolean => Boolean(actor.impersonatorId);
+
+export function requireVerifiedEmail(actor: ActorContext): string {
+  if (!actor.email || actor.emailVerified !== true) {
+    throw unauthenticatedError("A verified email is required for this operation.");
+  }
+  if (isImpersonating(actor)) throw forbiddenError("Operation unavailable during impersonation.");
+  return actor.email.toLowerCase();
+}
 
 export function requireNotImpersonating(actor: ActorContext): void {
   if (isImpersonating(actor)) throw forbiddenError("Operation unavailable during impersonation.");

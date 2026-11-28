@@ -12,11 +12,6 @@ export const createInvitationSchema = z.object({
   role: invitationRoleSchema,
 });
 
-export const acceptInvitationSchema = z.object({
-  invitationId: z.string().min(1),
-  email: z.email().transform((value) => value.toLowerCase()),
-});
-
 export const switchOrganizationSchema = z.object({
   organizationId: z.string().min(1),
 });
@@ -38,5 +33,4 @@ export const onboardingProfileSchema = z.object({
 });
 
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
-export type AcceptInvitationInput = z.infer<typeof acceptInvitationSchema>;
 export type OnboardingProfileInput = z.infer<typeof onboardingProfileSchema>;

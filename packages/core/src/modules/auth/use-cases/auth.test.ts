@@ -19,6 +19,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const admin = createActorContext({
   userId: "admin-1",
   email: "admin@church.test",
+  emailVerified: true,
   organizationId: "org-1",
   role: "admin",
   requestId: "r1",
@@ -99,30 +100,37 @@ describe("createInvitation", () => {
 });
 
 describe("acceptInvitation", () => {
-  it("rejects a different recipient email", async () => {
+  it("rejects a session whose verified email differs from the invitation", async () => {
+    const { deps } = setup({ invitations: [invitation()] });
+    const attacker = createActorContext({ ...member, email: "other@church.test" });
+    await expect(acceptInvitation(deps, attacker, "inv-1")).rejects.toThrow(
+      "different email address",
+    );
+  });
+
+  it("rejects unverified emails and impersonated sessions", async () => {
     const { deps } = setup({ invitations: [invitation()] });
     await expect(
-      acceptInvitation(deps, member, { invitationId: "inv-1", email: "other@church.test" }),
-    ).rejects.toThrow("different email address");
+      acceptInvitation(deps, createActorContext({ ...member, emailVerified: false }), "inv-1"),
+    ).rejects.toThrow("verified email is required");
+    await expect(
+      acceptInvitation(deps, createActorContext({ ...member, impersonatorId: "operator-1" }), "inv-1"),
+    ).rejects.toThrow("Operation unavailable during impersonation");
   });
 
   it("rejects an expired invitation", async () => {
     const { deps } = setup({
       invitations: [invitation({ expiresAt: new Date(now.getTime() - 1000) })],
     });
-    await expect(
-      acceptInvitation(deps, member, { invitationId: "inv-1", email: "member@church.test" }),
-    ).rejects.toThrow("expired");
+    await expect(acceptInvitation(deps, member, "inv-1")).rejects.toThrow("expired");
   });
 
-  it("adds the membership, activates the organization and marks the invitation accepted", async () => {
+  it("adds the membership using only session identity", async () => {
     const { deps, events } = setup({ invitations: [invitation()] });
-    const result = await acceptInvitation(deps, member, {
-      invitationId: "inv-1",
-      email: "MEMBER@church.test",
-    });
+    const mixedCase = createActorContext({ ...member, email: "MEMBER@church.test" });
+    const result = await acceptInvitation(deps, mixedCase, "inv-1");
     expect(result).toEqual({ organizationId: "org-1", role: "member" });
-    expect((await deps.auth.getActiveOrganizationId("member-1"))).toBe("org-1");
+    expect(await deps.auth.getActiveOrganizationId("member-1")).toBe("org-1");
     expect((await deps.auth.findInvitation("inv-1"))?.status).toBe("accepted");
     expect((await deps.auth.listMemberships("member-1"))[0].role).toBe("member");
     expect(events.map((event) => event.action)).toContain("invitation.accepted");
@@ -136,9 +144,7 @@ describe("acceptInvitation", () => {
       userId: "member-1",
       role: "member",
     });
-    await expect(
-      acceptInvitation(deps, member, { invitationId: "inv-1", email: "member@church.test" }),
-    ).rejects.toThrow("already a member");
+    await expect(acceptInvitation(deps, member, "inv-1")).rejects.toThrow("already a member");
   });
 });
 
@@ -160,7 +166,8 @@ describe("getMe", () => {
     const view = await getMe(deps, admin);
     expect(view.context.organizationId).toBe("org-1");
     expect(view.context.role).toBe("admin");
-    expect(view.context.scopes).toContain("platform:admin");
+    expect(view.context.scopes).toContain("music:read");
+    expect(view.context.scopes).not.toContain("platform:admin");
     expect(view.organizations).toHaveLength(1);
     expect(view.isImpersonating).toBe(false);
   });

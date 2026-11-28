@@ -13,6 +13,7 @@ export async function createInvitation(
   input: CreateInvitationInput,
 ): Promise<InvitationRecord> {
   const organizationId = assertCanInvite(actor);
+  const normalizedEmail = input.email.toLowerCase();
   if (input.organizationId !== organizationId) {
     throw conflictError("Invitation organization must match the active organization.");
   }
@@ -21,13 +22,13 @@ export async function createInvitation(
     throw conflictError("You are not a member of the active organization.");
   }
   const existing = await deps.auth.listInvitations(organizationId);
-  if (existing.some((item) => item.email === input.email && item.status === "pending")) {
+  if (existing.some((item) => item.email.toLowerCase() === normalizedEmail && item.status === "pending")) {
     throw conflictError("A pending invitation already exists for this email.");
   }
   const expiresAt = new Date(deps.clock.now().getTime() + INVITATION_TTL_DAYS * DAY_MS);
   const invitation = await deps.auth.createInvitation({
     ...input,
-    email: input.email.toLowerCase(),
+    email: normalizedEmail,
     inviterId: actor.userId,
     expiresAt,
   });

@@ -1,5 +1,5 @@
 import { notFoundError } from "../../../shared/errors";
-import type { ActorContext } from "../../../shared/actor";
+import { requireVerifiedEmail, type ActorContext } from "../../../shared/actor";
 import { assertInvitationAcceptable } from "../policy";
 import { roleFromInvitation } from "../repository";
 import type { AuthDeps } from "./types";
@@ -9,18 +9,20 @@ export interface AcceptedInvitation {
   readonly role: "member" | "admin";
 }
 
+/** The recipient is never taken from the request body — only from the verified session. */
 export async function acceptInvitation(
   deps: AuthDeps,
   actor: ActorContext,
-  input: { invitationId: string; email: string },
+  invitationId: string,
 ): Promise<AcceptedInvitation> {
-  const invitation = await deps.auth.findInvitation(input.invitationId);
+  const email = requireVerifiedEmail(actor);
+  const invitation = await deps.auth.findInvitation(invitationId);
   if (!invitation) throw notFoundError("Invitation");
   const memberships = await deps.auth.listMemberships(actor.userId);
   const isAlreadyMember = memberships.some(
     (item) => item.organizationId === invitation.organizationId,
   );
-  assertInvitationAcceptable(invitation, input.email, deps.clock.now(), isAlreadyMember);
+  assertInvitationAcceptable(invitation, email, deps.clock.now(), isAlreadyMember);
 
   await deps.auth.addMembership({
     organizationId: invitation.organizationId,
