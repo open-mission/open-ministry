@@ -1,4 +1,3 @@
-import type { ModuleKey } from "./catalog";
 import { buildDefaultPermissionPolicy } from "./defaults";
 import type { DepartmentPermissionGrant, PermissionRepositoryPort } from "./ports";
 import type { GrantDepartmentPermissionInput, SetRolePermissionInput } from "./schemas";
@@ -8,7 +7,7 @@ import type { ClockPort } from "../../shared/clock";
 /** Default in-memory adapter; a Drizzle adapter can replace it without touching use cases. */
 export function createInMemoryPermissionRepository(clock: ClockPort): PermissionRepositoryPort {
   const policies = new Map<string, FullPermissionPolicy>();
-  const modules = new Map<string, Set<ModuleKey>>();
+  const modules = new Map<string, Set<string>>();
   const grants: DepartmentPermissionGrant[] = [];
 
   const policyFor = (organizationId: string): FullPermissionPolicy => {
@@ -19,10 +18,10 @@ export function createInMemoryPermissionRepository(clock: ClockPort): Permission
     }
     return policy;
   };
-  const moduleKeyFor = (organizationId: string): Set<ModuleKey> => {
+  const moduleKeyFor = (organizationId: string): Set<string> => {
     let enabled = modules.get(organizationId);
     if (!enabled) {
-      enabled = new Set<ModuleKey>();
+      enabled = new Set<string>();
       modules.set(organizationId, enabled);
     }
     return enabled;

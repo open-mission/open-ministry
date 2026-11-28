@@ -6,7 +6,29 @@ import {
 } from "./catalog";
 import { buildDefaultPermissionPolicy, getPolicyActionEnabled, type FullPermissionPolicy } from "./defaults";
 import type { PermissionSnapshotInput } from "./schemas";
-import { isDepartmentLeader, isOrganizationAdmin, type ActorContext } from "../../shared/actor";
+import {
+  isDepartmentLeader,
+  isImpersonating,
+  isOrganizationAdmin,
+  requireOrganizationId,
+  type ActorContext,
+} from "../../shared/actor";
+import { forbiddenError, impersonationActiveError } from "../../shared/errors";
+import type { PermissionRepositoryPort } from "./ports";
+
+/** Church-level module barrier; impersonated sessions can never toggle or use gated modules. */
+export async function assertModuleEnabled(
+  permissions: PermissionRepositoryPort,
+  actor: ActorContext,
+  moduleKey: string,
+): Promise<string> {
+  const organizationId = requireOrganizationId(actor);
+  if (isImpersonating(actor)) throw impersonationActiveError();
+  if (!(await permissions.isModuleEnabled(organizationId, moduleKey))) {
+    throw forbiddenError(`Module ${moduleKey} is disabled for this organization.`);
+  }
+  return organizationId;
+}
 
 export interface PermissionScope {
   departmentId?: string;

@@ -15,8 +15,8 @@ export interface DepartmentPermissionGrant {
 export interface PermissionRepositoryPort {
   getPolicy(organizationId: string): Promise<FullPermissionPolicy>;
   setRolePermission(input: SetRolePermissionInput): Promise<void>;
-  isModuleEnabled(organizationId: string, moduleKey: ModuleKey): Promise<boolean>;
-  setModuleEnabled(organizationId: string, moduleKey: ModuleKey, enabled: boolean): Promise<void>;
+  isModuleEnabled(organizationId: string, moduleKey: string): Promise<boolean>;
+  setModuleEnabled(organizationId: string, moduleKey: string, enabled: boolean): Promise<void>;
   listActiveGrants(filter: {
     organizationId: string;
     departmentId?: string;

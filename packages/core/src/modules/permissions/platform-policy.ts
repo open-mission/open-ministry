@@ -28,9 +28,18 @@ export function canUsePlatformStatement(role: PlatformRole, statement: PlatformS
 
 export const canImpersonate = (role: PlatformRole): boolean => role === "super_admin" || role === "admin";
 
+/** Ministerial domains introduced in Wave 2 — API scopes only, RBAC catalog stays untouched. */
+export const MINISTERIAL_MODULE_KEYS = ["people", "departments", "availability"] as const;
+export type MinisterialModuleKey = (typeof MINISTERIAL_MODULE_KEYS)[number];
+export type ApiModuleKey = ModuleKey | MinisterialModuleKey;
+export const API_MODULE_KEYS: readonly ApiModuleKey[] = [
+  ...MODULE_KEYS,
+  ...MINISTERIAL_MODULE_KEYS,
+];
+
 /** API scopes for Bearer/MCP callers. RBAC is always evaluated in addition to scopes. */
 export const API_SCOPES = [
-  ...MODULE_KEYS.flatMap((module) => [`${module}:read`, `${module}:write`] as const),
+  ...API_MODULE_KEYS.flatMap((module) => [`${module}:read`, `${module}:write`] as const),
   "me:read",
   "profile:write",
   "platform:admin",
@@ -43,7 +52,7 @@ export const isApiScope = (scope: string): scope is ApiScope =>
 export const scopesForPlatformRole = (role: PlatformRole): readonly ApiScope[] =>
   role === "super_admin" ? ["platform:admin"] : [];
 
-export const requiredScopeForAction = (module: ModuleKey, action: string): ApiScope =>
+export const requiredScopeForAction = (module: ApiModuleKey, action: string): ApiScope =>
   action === "read" ? `${module}:read` : `${module}:write`;
 
 /** Platform scopes are never granted by a church role, not even owner/admin. */
@@ -52,10 +61,11 @@ export function scopesForChurchRole(role: "owner" | "admin" | "member"): readonl
     return API_SCOPES.filter((scope) => scope !== "platform:admin");
   }
   return [
-    ...MODULE_KEYS.map((module) => `${module}:read` as const),
+    ...API_MODULE_KEYS.map((module) => `${module}:read` as const),
     "me:read",
     "profile:write",
     "tasks:write",
     "schedules:write",
+    "availability:write",
   ];
 }
