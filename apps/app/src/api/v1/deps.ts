@@ -33,7 +33,9 @@ import {
   createDrizzleScheduleRepository,
   createDrizzlePlanRepository,
   createDrizzleAttendanceRepository,
+  createDrizzleSongRepository,
 } from "./adapters/drizzle";
+import { createLyricsSearchAdapter } from "./adapters/lyrics";
 import { toChurchRole } from "./helpers";
 import {
   createBetterAuthImpersonationPort,
@@ -183,6 +185,8 @@ export async function createV1Context(request: Request): Promise<{
     schedules: createDrizzleScheduleRepository(),
     plans: createDrizzlePlanRepository(),
     attendance: createDrizzleAttendanceRepository(),
+    songs: createDrizzleSongRepository(),
+    lyrics: createLyricsSearchAdapter(),
     jobs: createPlanPdfJobPort(),
     platform:
       platformRole === "super_admin" || operatorLookupNeeded

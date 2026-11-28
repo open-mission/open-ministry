@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   escapeLikePattern,
+  isValidExternalId,
   isPublicShareValid,
   sanitizePublicItem,
   isBootstrapTargetEmail,
@@ -49,6 +50,12 @@ describe("Next adapter security helpers", () => {
   it("escapes LIKE wildcards in people search", () => {
     expect(escapeLikePattern("100%_\\x")).toBe("100\\%\\_\\\\x");
     expect(escapeLikePattern("maria")).toBe("maria");
+  });
+
+  it("rejects URLs as external song ids (SSRF guard)", () => {
+    expect(isValidExternalId("abc-123")).toBe(true);
+    expect(isValidExternalId("https://evil.test/x")).toBe(false);
+    expect(isValidExternalId("../etc/passwd")).toBe(false);
   });
 
   it("fails closed on shares without a timestamp and strips internal notes", () => {

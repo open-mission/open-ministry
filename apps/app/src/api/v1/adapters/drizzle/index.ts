@@ -10,3 +10,4 @@ export { createDrizzleEventRepository } from "./events";
 export { createDrizzleScheduleRepository } from "./schedules";
 export { createDrizzlePlanRepository } from "./plans";
 export { createDrizzleAttendanceRepository } from "./attendance";
+export { createDrizzleSongRepository } from "./songs";

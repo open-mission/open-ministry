@@ -170,6 +170,13 @@ export function createDrizzleDepartmentRepository(): DepartmentRepositoryPort {
           .where(and(eq(schema.departmentModule.departmentId, departmentId), eq(schema.departmentModule.moduleKey, moduleKey)));
       }
     },
+    async listFunctions(organizationId, departmentId) {
+      await assertDepartment(organizationId, departmentId);
+      return db
+        .select({ id: schema.departmentFunction.id, name: schema.departmentFunction.name })
+        .from(schema.departmentFunction)
+        .where(eq(schema.departmentFunction.departmentId, departmentId));
+    },
     async listExperiences(organizationId, departmentId): Promise<readonly ExperienceRecord[]> {
       await assertDepartment(organizationId, departmentId);
       const rows = await db
