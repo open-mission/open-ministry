@@ -32,7 +32,8 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { getTaskAuditHistoryAction } from "../actions/tasks.actions";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { listTaskAuditV1 } from "@/lib/api-v1/operations-endpoints";
 import {
   formatAuditActionInfo,
   formatAuditChangeLine,
@@ -97,19 +98,46 @@ export function TaskAuditHistoryDialog({
 
     let cancelled = false;
 
-    getTaskAuditHistoryAction(task.id).then((res) => {
-      if (cancelled) return;
-      setFetchResult({
-        taskId: task.id,
-        error: res.ok ? null : res.error,
-        logs: res.ok ? (res.data as AuditLogItem[]) : [],
+    listTaskAuditV1(task.id, { limit: 50 })
+      .then((res) => {
+        if (cancelled) return;
+        const mapped: AuditLogItem[] = (res.data ?? []).map((entry) => ({
+          id: entry.id,
+          taskId: entry.taskId,
+          action: entry.action,
+          details: entry.details,
+          createdAt: entry.createdAt,
+          actor: entry.actorId
+            ? {
+                id: entry.actorId,
+                name: lookups.peopleByUserId?.[entry.actorId] ?? null,
+                email: null,
+                image: null,
+              }
+            : null,
+        }));
+        setFetchResult({
+          taskId: task.id,
+          error: null,
+          logs: mapped,
+        });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setFetchResult({
+          taskId: task.id,
+          error: getApiV1ErrorMessage(
+            err,
+            "Não foi possível carregar o histórico da tarefa.",
+          ),
+          logs: [],
+        });
       });
-    });
 
     return () => {
       cancelled = true;
     };
-  }, [open, task]);
+  }, [open, task, lookups.peopleByUserId]);
 
   const hasCurrentResult = Boolean(task && fetchResult?.taskId === task.id);
   const loading = Boolean(open && task && !hasCurrentResult);

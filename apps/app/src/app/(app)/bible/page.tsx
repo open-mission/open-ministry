@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { BibleView } from "@/components/bible/bible-view";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { requireOrganizationContext } from "@/lib/organizations";
 import {
   getCachedVerseOfTheDay,
@@ -46,14 +46,5 @@ async function BibleContent({
 }
 
 function BibleSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8" aria-hidden>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-9 w-48" />
-        <Skeleton className="h-4 w-96" />
-      </div>
-      <Skeleton className="h-12 w-full rounded-xl" />
-      <Skeleton className="h-96 w-full rounded-2xl" />
-    </div>
-  );
+  return <PageSkeleton variant="detail" label="Carregando Bíblia Sagrada" />;
 }

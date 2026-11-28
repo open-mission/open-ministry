@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { PageInfo } from "@/components/app/page-info";
 import { JobsConsole } from "@/components/jobs/jobs-console";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { isUserLeaderInAnyDepartment } from "@/lib/departments";
 import { listBackgroundJobs } from "@/lib/jobs/service";
 import { requireOrganizationContext } from "@/lib/organizations";
@@ -61,16 +61,5 @@ async function JobsContent() {
 }
 
 function JobsSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-4 w-96" />
-      </div>
-      <div className="space-y-3">
-        <Skeleton className="h-20 w-full rounded-xl" />
-        <Skeleton className="h-20 w-full rounded-xl" />
-      </div>
-    </div>
-  );
+  return <PageSkeleton variant="list" label="Carregando tarefas em segundo plano" />;
 }
