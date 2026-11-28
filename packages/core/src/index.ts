@@ -13,3 +13,7 @@ export * from "./modules/platform";
 export * from "./modules/people";
 export * from "./modules/departments";
 export * from "./modules/availability";
+export * from "./modules/events";
+export * from "./modules/schedules";
+export * from "./modules/plans";
+export * from "./modules/rehearsals";

@@ -28,8 +28,14 @@ export function canUsePlatformStatement(role: PlatformRole, statement: PlatformS
 
 export const canImpersonate = (role: PlatformRole): boolean => role === "super_admin" || role === "admin";
 
-/** Ministerial domains introduced in Wave 2 — API scopes only, RBAC catalog stays untouched. */
-export const MINISTERIAL_MODULE_KEYS = ["people", "departments", "availability"] as const;
+/** Domains outside the legacy RBAC catalog — API scopes only, catalog stays untouched. */
+export const MINISTERIAL_MODULE_KEYS = [
+  "people",
+  "departments",
+  "availability",
+  "events",
+  "plans",
+] as const;
 export type MinisterialModuleKey = (typeof MINISTERIAL_MODULE_KEYS)[number];
 export type ApiModuleKey = ModuleKey | MinisterialModuleKey;
 export const API_MODULE_KEYS: readonly ApiModuleKey[] = [
