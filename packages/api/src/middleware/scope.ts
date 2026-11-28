@@ -41,6 +41,7 @@ export function scopeForRequest(method: string, path: string): string | null {
   if (root === "schedules") return write ? "schedules:write" : "schedules:read";
   if (root === "plans" || root === "share") return write ? "plans:write" : "plans:read";
   if (root === "rehearsals") return write ? "rehearsals:write" : "rehearsals:read";
+  if (root === "songs") return write ? "music:write" : "music:read";
 
   for (const module of MODULE_KEYS) {
     if (MODULE_ALIASES[module].some((alias) => segments.includes(alias))) {

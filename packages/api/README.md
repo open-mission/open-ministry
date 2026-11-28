@@ -117,6 +117,30 @@ alcançadas por join com `event`. As tabelas novas
 `rehearsal_attendance`) estão na migration `0040_wave3_schedule_rehearsal.sql`
 com RLS por `current_user_org_ids()`.
 
+## Onda 4 — Louvor & Repertório (`songs`)
+
+| Método | Rota | Escopo | Regra |
+| :--- | :--- | :--- | :--- |
+| GET | `/songs` | `music:read` | Busca por `search`/`tone`/`tag`/`collection`, ordenação por `title`/`sortOrder` |
+| GET | `/songs/collections` | `music:read` | Coleções distintas da igreja |
+| GET | `/songs/{id}` | `music:read` | Detalhe do catálogo |
+| POST | `/songs` | `music:write` | Admin ou líder de departamento com módulo `music` ativo |
+| PATCH/DELETE | `/songs/{id}` | `music:write` | Admin (política `updateSong`/`deleteSong` da igreja) |
+| PUT | `/songs/order` | `music:write` | Reordenação por `sortOrder` |
+| GET | `/songs/search-online` | `music:write` | Busca via `LyricsSearchPort` (Vagalume/LRCLIB no adapter); sem URL do cliente |
+| POST | `/songs/import-online` | `music:write` | Importa resultado validado para o catálogo |
+| POST | `/songs/{id}/transpose` | `music:read` | Transposição por `tone` ou `semitones` (cifras puras, sem Next) |
+| GET | `/songs/{id}/arrangements` | `music:read` | Notas/formação só dos departamentos acessíveis |
+| POST | `/songs/{id}/notes` | `music:write` | Notas de seção: líder do departamento ou admin |
+| POST | `/songs/{id}/formation` | `music:write` | Formação: líder/admin; `functionId` precisa pertencer ao departamento |
+| GET | `/songs/{id}/stage` | `music:read` | Payload leve do Modo Palco (seções, notas, formação, `version`) |
+| GET | `/songs/offline` | `music:read` | Catálogo offline-friendly com `updatedAt`/`version` para cache |
+
+Todas as consultas e vínculos (`songSectionNote`, `songFormationFunction`) filtram
+por `organizationId`; o adaptador usa `escapeLikePattern` no `ilike` e short-circuit
+em `inArray([])`. Nenhuma migration nova: o schema existente em `packages/db`
+já cobre catálogo, notas e formação.
+
 ## Estado da ponte Next
 
 Adaptadores Drizzle reais em `apps/app/src/api/v1/adapters/drizzle.ts` persistem

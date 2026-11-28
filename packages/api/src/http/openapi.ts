@@ -57,6 +57,7 @@ export const tags = [
   { name: "Schedules", description: "Volunteer assignments, one-touch responses and substitutions" },
   { name: "Plans", description: "Worship plan builder, templates, public share and PDF jobs" },
   { name: "Rehearsals", description: "Department rehearsals and attendance" },
+  { name: "Songs", description: "Worship catalog, chords, arrangements and stage/offline payloads" },
   { name: "Platform", description: "Super admin: organizations, plans, integrations and impersonation" },
   { name: "System", description: "Health and specification" },
 ];
