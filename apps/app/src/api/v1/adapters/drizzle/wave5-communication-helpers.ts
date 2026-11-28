@@ -1,6 +1,9 @@
 import "server-only";
 
-import { and, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  eq,
+} from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -9,29 +12,18 @@ import {
   channelsSchema,
   deliveryChannelSchema,
   deliveryStatusSchema,
-  notFoundError,
-  paginate,
-  systemClock,
-  type AnnouncementData,
   type AnnouncementRecord,
   type AnnouncementTarget,
   type ChannelsInput,
-  type ClockPort,
-  type CommunicationRepositoryPort,
   type DeliveryChannel,
   type DeliveryLogPatch,
   type DeliveryLogRecord,
   type DeliveryStatus,
-  type MessageTemplateData,
   type MessageTemplateRecord,
   type NewDeliveryLog,
-  type NewNotification,
   type NotificationRecord,
   type Page,
-  type RecipientRecord,
 } from "@openministry/core";
-
-import { escapeLikePattern } from "../../helpers";
 
 /**
  * Wave 5 communication adapter.
