@@ -1,16 +1,20 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
 
-import { SparklesIcon, UsersIcon } from "lucide-react";
+import { CakeIcon, SparklesIcon, UsersIcon } from "lucide-react";
 
+import { BirthdaysTabPanel } from "@/components/birthdays/birthdays-tab-panel";
 import { FelicitometroDashboard } from "@/components/felicitometro/felicitometro-dashboard";
 import { PendingInvitations } from "@/components/members/pending-invitations";
 import { CreatePersonDialog } from "@/components/people/create-person-dialog";
 import { PeopleTable } from "@/components/people/people-table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getPersonMemberships } from "@/lib/agenda";
 import { getDepartmentTerminology, parseChurchMetadata } from "@/lib/church";
@@ -28,16 +32,25 @@ export const metadata: Metadata = {
   title: "Pessoas",
 };
 
-export default function MembersPage() {
+export default function MembersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   return (
     <Suspense fallback={<MembersSkeleton />}>
-      <MembersContent />
+      <MembersContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function MembersContent() {
+async function MembersContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   await connection();
+  const { tab } = await searchParams;
 
   const { organization, isAdmin, session } =
     await requireOrganizationContext();
@@ -127,6 +140,32 @@ async function MembersContent() {
   }
 
   const canViewFelicitometro = isAdmin || leaderDepartments.length > 0;
+
+  // Nunca expõe a aba ou qualquer dado pastoral do Felicitômetro a
+  // voluntários sem permissão de liderança.
+  if (!canViewFelicitometro && tab === "felicitometro") {
+    return (
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
+        <DomainSubtabs domain="pessoas" />
+        <ErrorState
+          variant="forbidden"
+          primaryAction={
+            <Button asChild>
+              <Link href="/members">Voltar para Pessoas</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+
+  const activeTab: "list" | "birthdays" | "felicitometro" =
+    tab === "birthdays"
+      ? "birthdays"
+      : tab === "felicitometro" && canViewFelicitometro
+        ? "felicitometro"
+        : "list";
+
   const moodOverview = isAdmin
     ? await moodOverviewPromise
     : canViewFelicitometro
@@ -202,52 +241,46 @@ async function MembersContent() {
         ) : null}
       </header>
 
-      {canViewFelicitometro && moodOverview ? (
-        <Tabs defaultValue="list" className="w-full space-y-6">
-          <TabsList className="grid grid-cols-2 max-w-xs h-11 bg-muted/60 p-1 rounded-xl">
-            <TabsTrigger value="list" className="h-full text-xs sm:text-sm font-medium gap-2">
-              <UsersIcon className="size-4" />
-              Pessoas ({people.length})
-            </TabsTrigger>
+      <Tabs defaultValue={activeTab} className="w-full space-y-6">
+        <TabsList
+          className={`grid h-11 max-w-md rounded-xl bg-muted/60 p-1 ${
+            canViewFelicitometro ? "grid-cols-3" : "grid-cols-2"
+          }`}
+        >
+          <TabsTrigger
+            value="list"
+            className="h-full gap-2 text-xs font-medium sm:text-sm"
+          >
+            <UsersIcon className="size-4" />
+            Pessoas ({people.length})
+          </TabsTrigger>
+          <TabsTrigger
+            value="birthdays"
+            className="h-full gap-2 text-xs font-medium sm:text-sm"
+          >
+            <CakeIcon className="size-4" />
+            Aniversariantes
+          </TabsTrigger>
+          {canViewFelicitometro ? (
             <TabsTrigger
               value="felicitometro"
-              className="h-full text-xs sm:text-sm font-medium gap-2 relative"
+              className="relative h-full gap-2 text-xs font-medium sm:text-sm"
             >
               <SparklesIcon className="size-4" />
               Felicitômetro
-              {moodOverview.prayerRequestsCount > 0 ||
-              moodOverview.talkRequestsCount > 0 ? (
+              {moodOverview &&
+              (moodOverview.prayerRequestsCount > 0 ||
+                moodOverview.talkRequestsCount > 0) ? (
                 <span
                   className="flex size-2 rounded-full bg-amber-500"
                   aria-label="Há novos pedidos de acolhimento"
                 />
               ) : null}
             </TabsTrigger>
-          </TabsList>
+          ) : null}
+        </TabsList>
 
-          <TabsContent value="list" className="space-y-8">
-            <PeopleTable
-              people={people}
-              roleByUserId={roleByUserId}
-              linkableMembers={linkableMembers}
-              isAdmin={isAdmin}
-              currentUserId={session.user.id}
-              terminology={terminology}
-              pendingInvitationEmails={pendingInvitationEmails}
-              careByPersonId={careByPersonId}
-            />
-
-            {isAdmin ? (
-              <PendingInvitations invitations={organization.invitations} />
-            ) : null}
-          </TabsContent>
-
-          <TabsContent value="felicitometro" className="space-y-6">
-            <FelicitometroDashboard overview={moodOverview} />
-          </TabsContent>
-        </Tabs>
-      ) : (
-        <>
+        <TabsContent value="list" className="space-y-8">
           <PeopleTable
             people={people}
             roleByUserId={roleByUserId}
@@ -262,21 +295,26 @@ async function MembersContent() {
           {isAdmin ? (
             <PendingInvitations invitations={organization.invitations} />
           ) : null}
-        </>
-      )}
+        </TabsContent>
+
+        <TabsContent value="birthdays" className="space-y-6">
+          <BirthdaysTabPanel
+            people={people}
+            isAdmin={isAdmin}
+            ownBirthday={session.user.birthday ?? null}
+          />
+        </TabsContent>
+
+        {canViewFelicitometro && moodOverview ? (
+          <TabsContent value="felicitometro" className="space-y-6">
+            <FelicitometroDashboard overview={moodOverview} />
+          </TabsContent>
+        ) : null}
+      </Tabs>
     </div>
   );
 }
 
 function MembersSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8" aria-hidden>
-      <div className="space-y-2">
-        <Skeleton className="h-9 w-64" />
-        <Skeleton className="h-4 w-96 max-w-full" />
-      </div>
-      <Skeleton className="h-80 rounded-xl" />
-      <Skeleton className="h-48 rounded-xl" />
-    </div>
-  );
+  return <PageSkeleton variant="list" />;
 }
