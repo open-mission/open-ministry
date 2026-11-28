@@ -8,9 +8,9 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { setActiveOrganizationAction } from "@/app/actions/organization";
 import { AuthFormSkeleton } from "@/components/auth/auth-form-skeleton";
 import { OnboardingForm } from "@/components/auth/onboarding-form";
+import { SwitchChurchButton } from "@/components/auth/switch-church-button";
 import { Button } from "@/components/ui/button";
 import { isExpired, roleLabel } from "@/lib/format";
 import {
@@ -115,32 +115,26 @@ function ChooseChurch({
 
       <div className="space-y-3">
         {memberships.map((membership) => (
-          <form
+          <div
             key={membership.id}
-            action={setActiveOrganizationAction}
-            className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/30 hover:bg-accent/30"
+            className="flex items-center gap-3 rounded-xl border bg-card p-3.5 transition-colors hover:border-primary/30 hover:bg-editorial-paper/60"
           >
-            <input
-              type="hidden"
-              name="organizationId"
-              value={membership.organizationId}
-            />
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-editorial-pine-soft text-primary">
               <ChurchIcon className="size-5" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">
+              <span className="block truncate text-sm font-semibold">
                 {membership.organization.name}
               </span>
               <span className="block text-xs text-muted-foreground">
                 {roleLabel(membership.role)}
               </span>
             </span>
-            <Button type="submit" variant="outline" size="sm">
-              Acessar
-              <ArrowRightIcon data-icon="inline-end" />
-            </Button>
-          </form>
+            <SwitchChurchButton
+              organizationId={membership.organizationId}
+              organizationName={membership.organization.name}
+            />
+          </div>
         ))}
       </div>
 

@@ -325,8 +325,8 @@ describe("Acessibilidade — alternância de visibilidade da senha", () => {
     expect(field).toContain('autoComplete="current-password"');
     expect(toggle).toContain('type="button"');
     expect(toggle).toContain('aria-label="Exibir senha"');
-    expect(toggle).toContain("h-10");
-    expect(toggle).toContain("w-10");
+    expect(toggle).toContain("h-11");
+    expect(toggle).toContain("w-11");
     // Alterna o rótulo em vez de anunciar "pressionado" (ARIA APG).
     expect(toggle).not.toContain("aria-pressed");
     expect(field).toContain('aria-hidden="true"');
@@ -341,8 +341,8 @@ describe("Acessibilidade — alternância de visibilidade da senha", () => {
     expect(field).toContain('autoComplete="new-password"');
     expect(toggle).toContain('type="button"');
     expect(toggle).toContain('aria-label="Exibir senha"');
-    expect(toggle).toContain("h-10");
-    expect(toggle).toContain("w-10");
+    expect(toggle).toContain("h-11");
+    expect(toggle).toContain("w-11");
   });
 });
 
