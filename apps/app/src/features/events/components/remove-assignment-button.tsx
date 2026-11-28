@@ -1,10 +1,13 @@
 "use client";
 
 import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { removeScheduleAssignmentAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { removeScheduleAssignmentV1 } from "@/lib/api-v1/worship-endpoints";
 
 export function RemoveAssignmentButton({
   assignmentId,
@@ -19,20 +22,24 @@ export function RemoveAssignmentButton({
   onRemove?: () => void;
   onRollback?: () => void;
 }) {
+  const router = useRouter();
   const [pending, startTransition] = useTransition();
 
   function handleRemove() {
     onRemove?.();
     startTransition(async () => {
-      const result = await removeScheduleAssignmentAction(assignmentId);
-
-      if (result.ok) {
+      try {
+        await removeScheduleAssignmentV1(assignmentId);
         toast.success("Pessoa removida da escala.");
-        return;
+        router.refresh();
+      } catch (error) {
+        onRollback?.();
+        toastActionError({
+          message: "Não foi possível remover da escala.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleRemove(),
+        });
       }
-
-      onRollback?.();
-      toast.error(result.error ?? "Não foi possível remover da escala.");
     });
   }
 

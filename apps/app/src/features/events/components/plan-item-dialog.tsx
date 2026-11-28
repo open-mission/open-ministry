@@ -5,11 +5,13 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { ClockIcon, FolderPlusIcon, Music2Icon, PlusIcon, UserIcon } from "lucide-react";
 
+import type { PlanItemFormState } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import {
-  createPlanItemAction,
-  updatePlanItemAction,
-  type PlanItemFormState,
-} from "@/app/actions/events";
+  createPlanItemV1,
+  updatePlanItemV1,
+} from "@/lib/api-v1/worship-endpoints";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -146,35 +148,43 @@ export function PlanItemDialog({
       : "5:00",
   );
 
-  const actionFn = mode === "edit" ? updatePlanItemAction : createPlanItemAction;
-
   const [state, formAction, isPending] = useActionState<
     PlanItemFormState,
     FormData
-  >(async (prevState, formData) => {
-    // Inject calculated duration seconds
-    if (!isHeader) {
-      const seconds = parseDurationToSeconds(durationInput);
-      formData.set("durationSeconds", seconds.toString());
-    } else {
-      formData.set("durationSeconds", "0");
+  >(async (_prevState, formData) => {
+    const title = String(formData.get("title") ?? "").trim();
+    if (!title) {
+      toast.error("Informe um título para o momento.");
+      return { error: "Informe um título para o momento." };
     }
 
-    if (responsibleType === "person") {
-      formData.set("personId", selectedPersonId);
-      formData.set("customResponsible", "");
-    } else {
-      formData.set("personId", "");
-    }
+    const durationSeconds = !isHeader ? parseDurationToSeconds(durationInput) : 0;
+    const descriptionRaw = String(formData.get("description") ?? "").trim();
+    const personId =
+      responsibleType === "person" && selectedPersonId ? selectedPersonId : null;
+    const customResponsibleRaw =
+      responsibleType === "custom"
+        ? String(formData.get("customResponsible") ?? "").trim()
+        : "";
+    const songId =
+      selectedSongId && selectedSongId !== "none" ? selectedSongId : null;
 
-    if (selectedSongId && selectedSongId !== "none") {
-      formData.set("songId", selectedSongId);
-    } else {
-      formData.set("songId", "");
-    }
+    const payload = {
+      type: (isHeader ? "header" : "item") as "header" | "item",
+      title,
+      description: descriptionRaw || undefined,
+      durationSeconds,
+      personId,
+      customResponsible: customResponsibleRaw || null,
+      songId,
+    };
 
-    const res = await actionFn(prevState, formData);
-    if (res?.success) {
+    try {
+      const saved =
+        mode === "edit" && initialItem?.id
+          ? await updatePlanItemV1(initialItem.id, payload)
+          : await createPlanItemV1(eventId, payload);
+
       toast.success(
         mode === "edit"
           ? "Item atualizado com sucesso."
@@ -184,22 +194,14 @@ export function PlanItemDialog({
       );
       if (onItemSaved) {
         onItemSaved({
-          id: initialItem?.id,
-          type: isHeader ? "header" : "item",
-          title: String(formData.get("title") ?? ""),
-          description: formData.get("description")
-            ? String(formData.get("description"))
-            : null,
-          durationSeconds: Number(formData.get("durationSeconds") ?? 0),
-          personId: formData.get("personId")
-            ? String(formData.get("personId"))
-            : null,
-          customResponsible: formData.get("customResponsible")
-            ? String(formData.get("customResponsible"))
-            : null,
-          songId: formData.get("songId")
-            ? String(formData.get("songId"))
-            : null,
+          id: saved.data.id ?? initialItem?.id,
+          type: payload.type,
+          title: payload.title,
+          description: descriptionRaw || null,
+          durationSeconds: payload.durationSeconds,
+          personId: payload.personId,
+          customResponsible: payload.customResponsible,
+          songId: payload.songId,
         });
       }
       setOpen(false);
@@ -209,10 +211,15 @@ export function PlanItemDialog({
         refreshTimer.current = null;
         startTransition(() => router.refresh());
       }, isMobile ? 550 : 220);
-    } else if (res?.error) {
-      toast.error(res.error);
+      return { success: true };
+    } catch (error) {
+      const message = getApiV1ErrorMessage(
+        error,
+        "Não foi possível salvar o item do cronograma.",
+      );
+      toastActionError({ message });
+      return { error: message };
     }
-    return res;
   }, undefined);
 
   const titleText =

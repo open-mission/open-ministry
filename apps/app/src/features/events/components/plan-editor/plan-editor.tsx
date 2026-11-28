@@ -5,7 +5,7 @@ import { DndContext, closestCenter } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { StandardEmptyState } from "@/components/ui/empty-state";
 import { SongQuickDrawer } from "@/components/songs/song-quick-drawer";
 import { PlanItemDialog } from "../plan-item-dialog";
 import {
@@ -71,19 +71,17 @@ export function PlanEditor(props: PlanEditorProps) {
 
       {/* Main List */}
       {computedItems.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary mb-3">
-              <ListOrderedIcon className="size-6" />
-            </div>
-            <p className="font-heading text-lg font-medium">
-              Cronograma em branco
-            </p>
-            <p className="max-w-md text-sm text-muted-foreground mt-1 mb-6">
-              Defina a ordem dos acontecimentos do culto: louvores, orações, mensagens, ofertas e responsáveis.
-            </p>
-
-            {canManage ? (
+        <StandardEmptyState
+          variant="first-time"
+          icon={<ListOrderedIcon className="size-6" aria-hidden="true" />}
+          title="Cronograma em branco"
+          description={
+            canManage
+              ? "Defina a ordem dos acontecimentos do culto: louvores, orações, mensagens, ofertas e responsáveis."
+              : "Aguardando a liderança publicar a programação deste culto ou evento."
+          }
+          primaryAction={
+            canManage ? (
               <div className="flex flex-wrap items-center justify-center gap-3">
                 <Button
                   onClick={() => setManageTemplatesOpen(true)}
@@ -114,13 +112,9 @@ export function PlanEditor(props: PlanEditorProps) {
                   }
                 />
               </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Aguardando a liderança publicar a programação.
-              </p>
-            )}
-          </CardContent>
-        </Card>
+            ) : undefined
+          }
+        />
       ) : (
         <>
           {/* Mobile Read-Only View */}
