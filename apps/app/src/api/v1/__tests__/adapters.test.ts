@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   escapeLikePattern,
+  isActiveBan,
   isValidExternalId,
   isPublicShareValid,
   sanitizePublicItem,
@@ -10,6 +11,7 @@ import {
   maskStoredSecret,
   sharedFallbackLimiter,
   toChurchRole,
+  selectClaimedMembership,
 } from "../helpers";
 
 describe("Next adapter security helpers", () => {
@@ -64,6 +66,30 @@ describe("Next adapter security helpers", () => {
     expect(isPublicShareValid(new Date("2025-01-01T00:00:00.000Z"), now)).toBe(false);
     expect(isPublicShareValid(new Date("2026-12-01T00:00:00.000Z"), now)).toBe(true);
     expect(sanitizePublicItem({ title: "Musica", description: "nota de palco" }).description).toBeNull();
+  });
+
+  it("rejects active bans and accepts only expired ones", () => {
+    const now = new Date("2026-11-28T12:00:00.000Z");
+    expect(isActiveBan(true, null, now)).toBe(true);
+    expect(isActiveBan(true, new Date("2026-12-01T00:00:00.000Z"), now)).toBe(true);
+    expect(isActiveBan(true, new Date("2026-11-27T00:00:00.000Z"), now)).toBe(false);
+    expect(isActiveBan(false, new Date("2026-12-01T00:00:00.000Z"), now)).toBe(false);
+  });
+
+  it("never falls back from a revoked org claim to another membership", () => {
+    const memberships = [{ organizationId: "org-A" }, { organizationId: "org-B" }];
+    expect(selectClaimedMembership(memberships, "org-B")?.organizationId).toBe("org-B");
+    expect(selectClaimedMembership(memberships, "org-revoked")).toBeUndefined();
+    expect(selectClaimedMembership([memberships[0]], null)?.organizationId).toBe("org-A");
+    expect(selectClaimedMembership(memberships, null)).toBeUndefined();
+  });
+
+  it("wires ban and org-claim guards into the Bearer adapter", async () => {
+    const source = await Bun.file(new URL("../adapters/bearer.ts", import.meta.url)).text();
+    expect(source).toContain('algorithms: ["EdDSA", "ES256", "RS256"]');
+    expect(source).toContain('requiredClaims: ["exp", "sub"]');
+    expect(source).toContain("isActiveBan(");
+    expect(source).toContain("selectClaimedMembership(");
   });
 
   it("shares the rate-limit store across independently created deps", async () => {

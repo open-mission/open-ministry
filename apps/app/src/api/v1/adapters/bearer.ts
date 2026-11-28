@@ -6,6 +6,8 @@ import { createLocalJWKSet, jwtVerify } from "jose";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 
+import { isActiveBan, selectClaimedMembership } from "../helpers";
+
 export interface BearerIdentity {
   readonly userId: string;
   readonly email: string;
@@ -44,6 +46,8 @@ export async function resolveBearerIdentity(request: Request): Promise<BearerIde
 
     const { payload } = await jwtVerify(token, createLocalJWKSet({ keys }), {
       audience: "openministry",
+      algorithms: ["EdDSA", "ES256", "RS256"],
+      requiredClaims: ["exp", "sub"],
     });
     const userId = typeof payload.sub === "string" ? payload.sub : null;
     if (!userId) return null;
@@ -51,7 +55,7 @@ export async function resolveBearerIdentity(request: Request): Promise<BearerIde
     const user = await db.query.user.findFirst({
       where: eq(schema.user.id, userId),
     });
-    if (!user) return null;
+    if (!user || isActiveBan(user.banned, user.banExpires)) return null;
 
     const memberships = await db.query.member.findMany({
       where: eq(schema.member.userId, userId),
@@ -59,9 +63,8 @@ export async function resolveBearerIdentity(request: Request): Promise<BearerIde
     });
     if (!memberships.length) return null;
     const claimedOrg = typeof payload.org_id === "string" ? payload.org_id : null;
-    const membership =
-      memberships.find((item) => item.organizationId === claimedOrg) ??
-      (memberships.length === 1 ? memberships[0] : undefined);
+    // A claimed organization is authoritative: never silently fall back to another tenant.
+    const membership = selectClaimedMembership(memberships, claimedOrg);
     if (!membership) return null;
     const organizationId = membership.organizationId;
 
