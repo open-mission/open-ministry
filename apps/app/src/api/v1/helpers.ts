@@ -21,6 +21,24 @@ export function maskPlain(value: string): string {
   return value.length <= 4 ? "••••" : `••••${value.slice(-4)}`;
 }
 
+/** Banned users lose Bearer access until an explicit expiry in the past. */
+export function isActiveBan(
+  banned: boolean | null,
+  banExpires: Date | null,
+  now: Date = new Date(),
+): boolean {
+  return Boolean(banned && (!banExpires || banExpires.getTime() > now.getTime()));
+}
+
+/** A JWT org claim never silently falls back to another active membership. */
+export function selectClaimedMembership<T extends { organizationId: string }>(
+  memberships: readonly T[],
+  claimedOrg: string | null,
+): T | undefined {
+  if (claimedOrg) return memberships.find((item) => item.organizationId === claimedOrg);
+  return memberships.length === 1 ? memberships[0] : undefined;
+}
+
 /** Online song ids are opaque keys — never URLs, never client-controlled hosts. */
 export function isValidExternalId(value: string): boolean {
   return /^[A-Za-z0-9_-]{1,80}$/.test(value);

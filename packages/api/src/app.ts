@@ -14,6 +14,11 @@ import { registerScheduleRoutes } from "./routes/schedules";
 import { registerPlanRoutes } from "./routes/plans";
 import { registerRehearsalRoutes } from "./routes/rehearsals";
 import { registerSongRoutes } from "./routes/songs";
+import { registerCommunicationRoutes } from "./routes/communication";
+import { registerTaskRoutes } from "./routes/tasks";
+import { registerBibleRoutes } from "./routes/bible";
+import { registerJobRoutes } from "./routes/jobs";
+import { registerMediaRoutes } from "./routes/media";
 import { registerPermissionRoutes } from "./routes/permissions";
 import { registerPlatformRoutes } from "./routes/platform";
 import { registerSettingsRoutes } from "./routes/settings";
@@ -80,6 +85,11 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
   registerPlanRoutes(app, deps, options);
   registerRehearsalRoutes(app, deps, options);
   registerSongRoutes(app, deps, options);
+  registerCommunicationRoutes(app, deps, options);
+  registerTaskRoutes(app, deps, options);
+  registerBibleRoutes(app, deps, options);
+  registerJobRoutes(app, deps, options);
+  registerMediaRoutes(app, deps, options);
 
   app.doc31("/openapi.json", (c) => ({
     openapi: "3.1.0",

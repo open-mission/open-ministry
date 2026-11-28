@@ -35,6 +35,11 @@ export const MINISTERIAL_MODULE_KEYS = [
   "availability",
   "events",
   "plans",
+  "communication",
+  "tasks",
+  "bible",
+  "jobs",
+  "media",
 ] as const;
 export type MinisterialModuleKey = (typeof MINISTERIAL_MODULE_KEYS)[number];
 export type ApiModuleKey = ModuleKey | MinisterialModuleKey;

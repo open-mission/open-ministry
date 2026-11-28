@@ -18,3 +18,8 @@ export * from "./modules/schedules";
 export * from "./modules/plans";
 export * from "./modules/rehearsals";
 export * from "./modules/songs";
+export * from "./modules/communication";
+export * from "./modules/tasks";
+export * from "./modules/bible";
+export * from "./modules/jobs";
+export * from "./modules/media";

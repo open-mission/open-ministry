@@ -30,5 +30,5 @@ export async function requestPlanPdf(deps: PlanDeps, actor: ActorContext, eventI
   const event = await deps.events.findById(organizationId, eventId);
   if (!event) throw notFoundError("Event");
   await assertCanManagePlan(deps.permissions, actor, event);
-  return deps.jobs.enqueuePlanPdf({ eventId, organizationId });
+  return deps.pdfJobs.enqueuePlanPdf({ eventId, organizationId });
 }

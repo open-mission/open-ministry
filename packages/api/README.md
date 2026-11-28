@@ -141,6 +141,32 @@ por `organizationId`; o adaptador usa `escapeLikePattern` no `ilike` e short-cir
 em `inArray([])`. Nenhuma migration nova: o schema existente em `packages/db`
 já cobre catálogo, notas e formação.
 
+## Onda 5 — Comunicação, Tarefas, Bíblia, Jobs & Mídia
+
+| Área | Rotas | Escopo |
+| :--- | :--- | :--- |
+| Comunicação | \`GET /notifications\`, \`GET /notifications/unread-count\`, \`POST /notifications/{id}/read\`, \`POST /notifications/read-all\` | \`communication:read\` / \`communication:write\` |
+| Comunicação | \`POST /announcements\`, \`GET/POST/DELETE /communication/templates\`, \`GET /communication/logs/whatsapp\`, \`GET /communication/logs/emails\`, \`POST /communication/whatsapp/{id}/retry\` | \`communication:read\` / \`communication:write\` |
+| Tarefas | \`GET/POST /tasks\`, \`GET/PATCH/DELETE /tasks/{id}\`, \`POST /tasks/{id}/status\`, \`POST /tasks/{id}/pin\`, \`PUT /tasks/order\`, \`GET /tasks/{id}/audit\` | \`tasks:read\` / \`tasks:write\` |
+| Bíblia | \`GET /bible/verse-of-the-day\` | \`bible:read\` |
+| Jobs | \`GET /jobs\`, \`GET/DELETE /jobs/{id}\` | \`jobs:read\` / \`jobs:write\` |
+| Mídia | \`GET /media\`, \`GET/DELETE /media/{id}\` | \`media:read\` / \`media:write\` |
+
+Tarefas \`personal\` são visíveis/editáveis apenas pelo criador/assignee (nem
+admin vê as pessoais de terceiros); \`department\` respeita \`individual\` vs
+\`shared\` e liderança; URLs aceitam só \`http:\`/\`https:\`. Disparos exigem
+módulo \`announcements\`, papéis de envio, \`requireNotImpersonating\` e rate limit.
+Ports injetados: \`MailerPort\`, \`WhatsappPort\`, \`PushPort\`, \`WorkflowPort\`,
+\`YouVersionPort\`, \`StoragePort\`, \`JobRepositoryPort\` e \`JobPort\` (PDF).
+
+**Bearer/API Key:** \`Authorization: Bearer <JWT>\` ou \`X-API-Key\` é verificado
+contra \`schema.jwks\` (audience \`openministry\`) e o vínculo ativo em
+\`schema.member\`; \`org_id\` do token nunca é confiado sem membership real.
+Escopos vêm do token; token sem escopo recebe 403 nas rotas protegidas.
+
+**Scalar:** \`/api/docs\` carrega o bundle local em \`/api/docs/scalar.js\` (sem
+CDN e sem afrouxar a CSP global), com \`persistAuth\` e fontes v1 + Better Auth.
+
 ## Estado da ponte Next
 
 Adaptadores Drizzle reais em `apps/app/src/api/v1/adapters/drizzle.ts` persistem
