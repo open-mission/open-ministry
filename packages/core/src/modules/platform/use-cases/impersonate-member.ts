@@ -2,14 +2,25 @@ import { notFoundError } from "../../../shared/errors";
 import { assertCanImpersonate, type PlatformActor } from "../policy";
 import type { PlatformDeps } from "./types";
 
-export interface ImpersonationResult {
-  readonly targetUserId: string;
-  readonly sessionToken: string;
-  readonly expiresAt: Date;
-  readonly activeOrganizationId: string | null;
+export interface ImpersonationCookie {
+  readonly name: string;
+  readonly value: string;
+  readonly httpOnly: true;
+  readonly secure: true;
+  readonly sameSite: "Lax";
+  readonly path: "/";
+  readonly expires: Date;
 }
 
-/** Audited impersonation: no nested sessions, no self-impersonation, no operator targets. */
+export interface ImpersonationResult {
+  readonly targetUserId: string;
+  readonly expiresAt: Date;
+  readonly activeOrganizationId: string | null;
+  /** For the host to serialize as a cookie — never include in a JSON body. */
+  readonly sessionCookie: ImpersonationCookie | null;
+}
+
+/** Audited impersonation: no nested sessions, no self/operator targets, no token in JSON. */
 export async function impersonateMember(
   deps: PlatformDeps,
   actor: PlatformActor,
@@ -39,8 +50,19 @@ export async function impersonateMember(
   });
   return {
     targetUserId,
-    sessionToken: session.sessionToken,
     expiresAt: session.expiresAt,
     activeOrganizationId: actor.organizationId,
+    sessionCookie:
+      session.cookieManagedByHost || !session.sessionToken
+        ? null
+        : {
+            name: "better-auth.session_token",
+            value: session.sessionToken,
+            httpOnly: true,
+            secure: true,
+            sameSite: "Lax",
+            path: "/",
+            expires: session.expiresAt,
+          },
   };
 }

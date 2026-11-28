@@ -14,14 +14,19 @@ const maskSecret = (value: string): string =>
 
 interface StoredWhatsappProvider extends WhatsappProviderView {
   readonly token: string;
+  readonly webhookSecret: string;
 }
+
+type ImpersonationTargetSeed = Omit<ImpersonationTarget, "organizationRole"> & {
+  readonly organizationRole?: ImpersonationTarget["organizationRole"];
+};
 
 export function createInMemoryPlatformRepository(
   clock: ClockPort,
   seed?: {
     organizations?: readonly PlatformOrganization[];
     plans?: readonly PlatformPlan[];
-    users?: readonly ImpersonationTarget[];
+    users?: readonly ImpersonationTargetSeed[];
     audit?: readonly PlatformAuditRecord[];
   },
 ): PlatformRepositoryPort {
@@ -30,7 +35,10 @@ export function createInMemoryPlatformRepository(
   );
   const plans: readonly PlatformPlan[] = seed?.plans ?? [];
   const users = new Map<string, ImpersonationTarget>(
-    (seed?.users ?? []).map((item) => [item.userId, { ...item }]),
+    (seed?.users ?? []).map((item) => [
+      item.userId,
+      { ...item, organizationRole: item.organizationRole ?? null },
+    ]),
   );
   const audit: PlatformAuditRecord[] = (seed?.audit ?? []).map((item) => ({ ...item }));
   const providers: StoredWhatsappProvider[] = [];
@@ -52,6 +60,7 @@ export function createInMemoryPlatformRepository(
     },
     async upsertWhatsappProvider(input: WhatsappProviderInput) {
       const token = input.instanceToken ?? "";
+      const webhookSecret = input.webhookSecret ?? "";
       const provider: StoredWhatsappProvider = {
         id: `wa_${++sequence}`,
         organizationId: input.organizationId,
@@ -59,16 +68,18 @@ export function createInMemoryPlatformRepository(
         managedByPlatform: input.managedByPlatform,
         connected: false,
         maskedToken: token ? maskSecret(token) : "••••",
+        maskedWebhookSecret: webhookSecret ? maskSecret(webhookSecret) : "••••",
         token,
+        webhookSecret,
       };
       providers.push(provider);
-      const { token: _token, ...view } = provider;
+      const { token: _token, webhookSecret: _webhookSecret, ...view } = provider;
       return view;
     },
     async listWhatsappProviders(organizationId) {
       return providers
         .filter((item) => !organizationId || item.organizationId === organizationId)
-        .map(({ token: _token, ...view }) => view);
+        .map(({ token: _token, webhookSecret: _webhookSecret, ...view }) => view);
     },
     async revokeWhatsappInstance(instanceId) {
       const index = providers.findIndex((item) => item.id === instanceId);

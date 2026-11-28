@@ -10,7 +10,7 @@ export async function listPlatformAuditLogs(
   input: ListAuditLogsInput,
 ) {
   assertPlatformAccess(actor, "read-audit");
-  const entries = await deps.platform.listAuditLogs(input);
   const page = parsePagination({ limit: input.limit });
+  const entries = await deps.platform.listAuditLogs({ ...input, limit: page.limit });
   return paginate(entries, page);
 }

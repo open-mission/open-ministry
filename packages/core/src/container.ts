@@ -56,6 +56,7 @@ export function createInMemoryImpersonation(clock: ClockPort): ImpersonationPort
       return {
         sessionToken: `imp_${crypto.randomUUID()}`,
         expiresAt: new Date(clock.now().getTime() + 15 * 60 * 1000),
+        cookieManagedByHost: false,
       };
     },
     async stop() {},

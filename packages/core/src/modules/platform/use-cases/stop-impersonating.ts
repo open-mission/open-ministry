@@ -4,14 +4,16 @@ import type { PlatformDeps } from "./types";
 
 export async function stopImpersonating(deps: PlatformDeps, actor: ActorContext) {
   if (!isImpersonating(actor)) throw forbiddenError("No impersonation session is active.");
-  await deps.impersonation.stop(actor.userId);
+  const operatorId = actor.impersonatorId as string;
+  const operator = await deps.platform.findUser(operatorId);
+  await deps.impersonation.stop(operatorId);
   await deps.audit.record({
     action: "platform.impersonation_stopped",
-    actorUserId: actor.impersonatorId ?? actor.userId,
-    actorEmail: actor.email,
+    actorUserId: operatorId,
+    actorEmail: operator?.email ?? null,
     targetType: "user",
     targetId: actor.userId,
-    summary: "Impersonation session stopped.",
+    summary: `Impersonation of ${actor.email ?? actor.userId} stopped by ${operator?.email ?? operatorId}.`,
   });
   return { stopped: true };
 }

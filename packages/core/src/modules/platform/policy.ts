@@ -1,7 +1,6 @@
-import { isImpersonating, type ActorContext } from "../../shared/actor";
+import { isImpersonating, isOrganizationAdmin, type ActorContext } from "../../shared/actor";
 import { forbiddenError, impersonationActiveError } from "../../shared/errors";
 import {
-  canImpersonate,
   canUsePlatformStatement,
   type PlatformRole,
   type PlatformStatement,
@@ -37,10 +36,20 @@ export function assertCanImpersonate(rules: ImpersonationRules): void {
   if (target.isSuperAdmin || target.isBootstrap) {
     throw forbiddenError("Platform operators cannot be impersonated.");
   }
-  const churchAdmin =
-    actor.role === "owner" || actor.role === "admin" ? isMemberOfActiveOrganization : false;
-  const platformAdmin = actor.platformRole === "super_admin" && canImpersonate(actor.platformRole);
-  if (!churchAdmin && !platformAdmin) {
-    throw forbiddenError("You are not allowed to impersonate this user.");
+  if (actor.platformRole === "super_admin") {
+    if (!actor.platformStatements.includes("manage-operators")) {
+      throw forbiddenError("Explicit manage-operators grant is required to impersonate.");
+    }
+    return;
   }
+
+  // A church admin may only impersonate a regular member of its own organization.
+  if (
+    isOrganizationAdmin(actor) &&
+    isMemberOfActiveOrganization &&
+    target.organizationRole === "member"
+  ) {
+    return;
+  }
+  throw forbiddenError("You are not allowed to impersonate this user.");
 }

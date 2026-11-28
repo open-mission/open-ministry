@@ -45,9 +45,11 @@ function setup(impersonation?: ImpersonationPort) {
         organizations: [{ id: "org-1", name: "Igreja", slug: "igreja", planId: "free", memberCount: 12, createdAt: now }],
         plans: [{ id: "free", name: "Gratuito", features: { whatsapp_max_instances: 1 } }],
         users: [
-          { userId: "platform-1", email: "super@platform.test", name: "Super", isSuperAdmin: true, isBootstrap: false, organizationIds: [] },
-          { userId: "target-1", email: "target@church.test", name: "Target", isSuperAdmin: false, isBootstrap: false, organizationIds: ["org-1"] },
-          { userId: "operator-1", email: "operator@platform.test", name: "Operator", isSuperAdmin: true, isBootstrap: false, organizationIds: ["org-1"] },
+          { userId: "platform-1", email: "super@platform.test", name: "Super", isSuperAdmin: true, isBootstrap: false, organizationIds: [], organizationRole: null },
+          { userId: "target-1", email: "target@church.test", name: "Target", isSuperAdmin: false, isBootstrap: false, organizationIds: ["org-1"], organizationRole: "member" },
+          { userId: "owner-1", email: "owner@church.test", name: "Owner", isSuperAdmin: false, isBootstrap: false, organizationIds: ["org-1"], organizationRole: "owner" },
+          { userId: "church-admin-1", email: "admin@church.test", name: "Church Admin", isSuperAdmin: false, isBootstrap: false, organizationIds: ["org-1"], organizationRole: "admin" },
+          { userId: "operator-1", email: "operator@platform.test", name: "Operator", isSuperAdmin: true, isBootstrap: false, organizationIds: ["org-1"], organizationRole: null },
         ],
       },
     },
@@ -87,12 +89,25 @@ describe("WhatsApp providers", () => {
     expect(provider.maskedToken).toBe("••••oken");
     expect(JSON.stringify(provider)).not.toContain("super-secret-token");
   });
+
+  it("masks the webhook secret and never returns it in clear text", async () => {
+    const { deps } = setup();
+    const provider = await upsertWhatsappProvider(deps, superAdmin, {
+      organizationId: "org-1",
+      instanceName: "webhook",
+      managedByPlatform: true,
+      instanceToken: "instance-token",
+      webhookSecret: "super-secret-webhook",
+    });
+    expect(provider.maskedWebhookSecret).toBe("••••hook");
+    expect(JSON.stringify(provider)).not.toContain("super-secret-webhook");
+  });
 });
 
 describe("impersonation", () => {
   const fakeImpersonation: ImpersonationPort = {
     async start() {
-      return { sessionToken: "token-1", expiresAt: now };
+      return { sessionToken: "token-1", expiresAt: now, cookieManagedByHost: false };
     },
     async stop() {},
   };
@@ -106,15 +121,47 @@ describe("impersonation", () => {
   it("audits the impersonation and preserves the active organization", async () => {
     const { deps, events } = setup(fakeImpersonation);
     const result = await impersonateMember(deps, superAdmin, "target-1");
-    expect(result.sessionToken).toBe("token-1");
+    expect(result.sessionCookie?.value).toBe("token-1");
+    expect(result).not.toHaveProperty("sessionToken");
     expect(result.activeOrganizationId).toBeNull();
     expect(events.map((event) => event.action)).toContain("platform.impersonation_started");
     expect(events[0].metadata?.targetUserId).toBe("target-1");
   });
 
+  it("blocks church admins from impersonating owners and other admins", async () => {
+    const { deps } = setup(fakeImpersonation);
+    await expect(impersonateMember(deps, churchAdmin, "owner-1")).rejects.toThrow("not allowed");
+    await expect(impersonateMember(deps, churchAdmin, "church-admin-1")).rejects.toThrow("not allowed");
+    const allowed = await impersonateMember(deps, churchAdmin, "target-1");
+    expect(allowed.targetUserId).toBe("target-1");
+  });
+
+  it("requires an explicit manage-operators grant for super admins", async () => {
+    const { deps } = setup(fakeImpersonation);
+    const withoutGrant = { ...superAdmin, platformStatements: [] } as PlatformActor;
+    await expect(impersonateMember(deps, withoutGrant, "target-1")).rejects.toThrow(
+      "manage-operators grant is required",
+    );
+  });
+
   it("requires an active impersonation to stop", async () => {
     const { deps } = setup(fakeImpersonation);
     await expect(stopImpersonating(deps, superAdmin)).rejects.toBeInstanceOf(DomainError);
+  });
+
+  it("attributes the stop audit to the real operator, not the impersonated target", async () => {
+    const { deps, events } = setup(fakeImpersonation);
+    const impersonated = createActorContext({
+      ...superAdmin,
+      email: "target@church.test",
+      impersonatorId: "platform-1",
+    });
+    await stopImpersonating(deps, impersonated);
+    expect(events[0]).toMatchObject({
+      action: "platform.impersonation_stopped",
+      actorUserId: "platform-1",
+      actorEmail: "super@platform.test",
+    });
   });
 });
 
