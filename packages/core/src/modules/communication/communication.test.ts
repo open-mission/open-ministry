@@ -117,7 +117,16 @@ describe("communication policy", () => {
     ).rejects.toThrow(/Only administrators or leaders/);
     await expect(
       createAnnouncement(deps, leader, { ...allChannels, target: "person", personId: "person-2" }),
-    ).rejects.toThrow(/Only administrators or leaders/);
+    ).rejects.toThrow(/You do not lead a department of this recipient/);
+    // A spoofed departmentId of a led department must not widen the recipient scope.
+    await expect(
+      createAnnouncement(deps, leader, {
+        ...allChannels,
+        target: "person",
+        personId: "person-2",
+        departmentId: "dept-1",
+      }),
+    ).rejects.toThrow(/does not belong to the requested department/);
     const own = await createAnnouncement(deps, leader, {
       ...allChannels,
       target: "department",
@@ -132,6 +141,18 @@ describe("communication policy", () => {
       channels: { sendInApp: true },
     });
     expect(ownPerson.recipientCount).toBe(1);
+  });
+
+  it("lets administrators target a person outside any department they lead", async () => {
+    const { deps } = await setup();
+    const result = await createAnnouncement(deps, admin, {
+      ...allChannels,
+      target: "person",
+      personId: "person-2",
+      channels: { sendInApp: true },
+    });
+    expect(result.recipientCount).toBe(1);
+    expect(result.announcement.personId).toBe("person-2");
   });
 
   it("requires a department and at least one channel", () => {
@@ -183,20 +204,27 @@ describe("communication delivery", () => {
     expect((await getUnreadCount(deps, member)).count).toBe(0);
   });
 
-  it("retries a failed delivery through the matching channel", async () => {
+  it("retries only WhatsApp deliveries through this endpoint", async () => {
     const { deps, sent } = await setup();
     const created = await createAnnouncement(deps, admin, {
       ...allChannels,
-      channels: { sendEmail: true },
+      channels: { sendEmail: true, sendWhatsApp: true },
     });
-    const log = created.logs.find((item) => item.channel === "email");
-    expect(log).toBeDefined();
-    await expect(retryDelivery(deps, leader, log!.id)).rejects.toThrow(
+    const emailLog = created.logs.find((item) => item.channel === "email");
+    const whatsappLog = created.logs.find((item) => item.channel === "whatsapp");
+    expect(emailLog).toBeDefined();
+    expect(whatsappLog).toBeDefined();
+    await expect(retryDelivery(deps, leader, whatsappLog!.id)).rejects.toThrow(
       /Only church administrators/,
     );
-    const retried = await retryDelivery(deps, admin, log!.id);
+    await expect(retryDelivery(deps, admin, emailLog!.id)).rejects.toThrow(
+      /Only WhatsApp deliveries/,
+    );
+    const retried = await retryDelivery(deps, admin, whatsappLog!.id);
+    expect(retried.channel).toBe("whatsapp");
     expect(retried.attempts).toBe(2);
-    expect(sent.email).toHaveLength(2);
+    expect(sent.whatsapp).toHaveLength(2);
+    expect(sent.email).toHaveLength(1);
   });
 });
 
@@ -225,7 +253,18 @@ describe("communication tenant isolation and templates", () => {
   it("restricts templates and delivery log reads", async () => {
     const { deps } = await setup();
     await expect(listMessageTemplates(deps, member)).rejects.toThrow(/Only administrators/);
-    await expect(listDeliveryLogs(deps, member)).rejects.toThrow(/Only administrators or department/);
+    await expect(listDeliveryLogs(deps, member)).rejects.toThrow(
+      /Only church administrators can read delivery logs/,
+    );
+    await expect(listDeliveryLogs(deps, leader)).rejects.toThrow(
+      /Only church administrators can read delivery logs/,
+    );
+    const created = await createAnnouncement(deps, admin, {
+      ...allChannels,
+      channels: { sendInApp: true },
+    });
+    const logs = await listDeliveryLogs(deps, admin);
+    expect(logs.items.some((item) => item.announcementId === created.announcement.id)).toBe(true);
     const template = await createMessageTemplate(deps, admin, { name: "Padrao", body: "Oi" });
     expect((await listMessageTemplates(deps, leader)).items).toHaveLength(1);
     await expect(deleteMessageTemplate(deps, leader, template.id)).rejects.toThrow(

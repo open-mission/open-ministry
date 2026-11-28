@@ -1,5 +1,5 @@
 import type { ActorContext } from "../../../shared/actor";
-import { notFoundError } from "../../../shared/errors";
+import { notFoundError, validationError } from "../../../shared/errors";
 import { assertAnnouncementsModule, assertCanRetryDelivery } from "../policy";
 import { retryDeliverySchema } from "../schemas";
 import { errorMessage, sendChannel } from "./channels";
@@ -17,6 +17,9 @@ export async function retryDelivery(
   );
   const log = await deps.communication.findDeliveryLog(organizationId, deliveryId);
   if (!log) throw notFoundError("Delivery log");
+  if (log.channel !== "whatsapp") {
+    throw validationError("Only WhatsApp deliveries can be retried through this endpoint.");
+  }
   const announcement = await deps.communication.findAnnouncement(organizationId, log.announcementId);
   const recipients = announcement
     ? await deps.communication.resolveRecipients(organizationId, {

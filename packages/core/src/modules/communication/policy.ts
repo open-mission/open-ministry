@@ -41,9 +41,10 @@ export function assertCanSend(
   throw forbiddenError("Only administrators or leaders of the target department can send announcements.");
 }
 
+/** Delivery logs can contain provider errors and recipient details: admins only. */
 export function assertCanReadLogs(actor: ActorContext): void {
-  if (isOrganizationAdmin(actor) || actor.ledDepartmentIds.length > 0) return;
-  throw forbiddenError("Only administrators or department leaders can read delivery logs.");
+  if (isOrganizationAdmin(actor)) return;
+  throw forbiddenError("Only church administrators can read delivery logs.");
 }
 
 export function assertCanRetryDelivery(actor: ActorContext): void {

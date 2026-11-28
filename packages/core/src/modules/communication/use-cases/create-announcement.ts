@@ -1,4 +1,5 @@
-import type { ActorContext } from "../../../shared/actor";
+import { isOrganizationAdmin, type ActorContext } from "../../../shared/actor";
+import { forbiddenError } from "../../../shared/errors";
 import { assertAnnouncementsModule, assertCanSend } from "../policy";
 import type { ChannelMessage, NewDeliveryLog } from "../ports";
 import type { DeliveryChannel } from "../schemas";
@@ -19,17 +20,24 @@ export async function createAnnouncement(
     departmentId: parsed.departmentId ?? null,
     personId: parsed.personId ?? null,
   });
-  const scopeDepartmentId =
-    parsed.target === "department"
-      ? parsed.departmentId ?? null
-      : parsed.target === "person"
-        ? (parsed.departmentId ??
-          recipients
-            .flatMap((recipient) => recipient.departmentIds)
-            .find((id) => actor.ledDepartmentIds.includes(id)) ??
-          recipients[0]?.departmentIds[0] ??
-          null)
-        : null;
+  let scopeDepartmentId: string | null = null;
+  if (parsed.target === "department") {
+    scopeDepartmentId = parsed.departmentId ?? null;
+  } else if (parsed.target === "person" && !isOrganizationAdmin(actor)) {
+    // Leaders may only reach people who actually belong to a department they lead.
+    // A spoofed `departmentId` must not widen that scope.
+    const recipient = recipients[0];
+    if (parsed.departmentId && !recipient?.departmentIds.includes(parsed.departmentId)) {
+      throw forbiddenError("The recipient does not belong to the requested department.");
+    }
+    const sharedDepartments = (recipient?.departmentIds ?? []).filter((id) =>
+      actor.ledDepartmentIds.includes(id),
+    );
+    if (!sharedDepartments.length) {
+      throw forbiddenError("You do not lead a department of this recipient.");
+    }
+    scopeDepartmentId = parsed.departmentId ?? sharedDepartments[0];
+  }
   assertCanSend(actor, parsed.target, scopeDepartmentId);
 
   const announcement = await deps.communication.createAnnouncement(organizationId, {
