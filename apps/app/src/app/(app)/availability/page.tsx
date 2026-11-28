@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { ArrowLeftIcon, ShieldAlertIcon } from "lucide-react";
+import { ArrowLeftIcon } from "lucide-react";
 
 import {
   getMyAvailabilityAction,
@@ -12,7 +12,8 @@ import {
 import { AvailabilityEditor } from "@/components/availability/availability-editor";
 import { UnavailabilitySection } from "@/components/availability/unavailability-section";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { can } from "@/lib/permissions/service";
 
@@ -35,20 +36,17 @@ async function AvailabilityContent() {
   const hasAccess = await can("schedules", "manageOwnAvailability");
   if (!hasAccess) {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-center gap-4 py-16 text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-          <ShieldAlertIcon className="size-7" aria-hidden="true" />
-        </span>
-        <div className="space-y-1.5">
-          <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Módulo de disponibilidade não disponível
-          </h1>
-          <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-            O módulo de Escalas e disponibilidade não está liberado para você
-            nesta igreja. Fale com a liderança se precisar informar quando pode
-            servir.
-          </p>
-        </div>
+      <div className="mx-auto w-full max-w-6xl py-8">
+        <ErrorState
+          variant="forbidden"
+          title="Módulo de disponibilidade não disponível"
+          description="O módulo de Escalas e disponibilidade não está liberado para você nesta igreja. Fale com a liderança se precisar informar quando pode servir."
+          primaryAction={
+            <Button asChild variant="outline">
+              <Link href="/departments">Voltar para Departamentos</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -87,14 +85,5 @@ async function AvailabilityContent() {
 }
 
 function AvailabilitySkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8" aria-hidden>
-      <div className="space-y-2">
-        <Skeleton className="h-8 w-56" />
-        <Skeleton className="h-4 w-96 max-w-full" />
-      </div>
-      <Skeleton className="h-140 rounded-xl" />
-      <Skeleton className="h-80 rounded-xl" />
-    </div>
-  );
+  return <PageSkeleton variant="detail" />;
 }

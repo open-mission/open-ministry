@@ -16,10 +16,6 @@ import {
 import { toast } from "sonner";
 
 import {
-  deleteUnavailabilityAction,
-  saveUnavailabilityAction,
-} from "@/app/actions/availability";
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -50,8 +46,17 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { StandardEmptyState } from "@/components/ui/empty-state";
+import { toastActionError } from "@/components/ui/feedback-toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LoadingButton } from "@/components/ui/loading-state";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import {
+  createUnavailabilityV1,
+  deleteUnavailabilityV1,
+  type V1Unavailability,
+} from "@/lib/api-v1/ministerial-endpoints";
 import type { AvailabilityPeriod } from "@/db/schema";
 import type { PersonUnavailabilityItem } from "@/lib/availability";
 import { cn } from "@/lib/utils";
@@ -72,6 +77,23 @@ const PERIOD_CONFIG: {
 
 function sortByDate(items: PersonUnavailabilityItem[]) {
   return [...items].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function toUnavailabilityItem(
+  data: V1Unavailability,
+): PersonUnavailabilityItem {
+  const now = new Date();
+  return {
+    id: data.id,
+    organizationId: "",
+    personId: data.personId,
+    date: data.date,
+    reason: data.reason,
+    allDay: data.allDay,
+    periods: data.periods,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 function formatDisplayDate(dateStr: string) {
@@ -136,30 +158,38 @@ export function UnavailabilitySection({
     }
 
     startTransition(async () => {
-      const res = await saveUnavailabilityAction({
-        date,
-        reason,
-        allDay,
-        periods: allDay ? [] : selectedPeriods,
-      });
+      const existed = items.some((item) => item.date === date);
 
-      if (res.ok) {
+      try {
+        const res = await createUnavailabilityV1({
+          date,
+          reason,
+          allDay,
+          periods: allDay ? [] : selectedPeriods,
+        });
+        const item = toUnavailabilityItem(res.data);
+
         setItems((prev) =>
           sortByDate([
             ...prev.filter(
-              (item) => item.id !== res.item.id && item.date !== res.item.date,
+              (existing) =>
+                existing.id !== item.id && existing.date !== item.date,
             ),
-            res.item,
+            item,
           ]),
         );
         setIsDialogOpen(false);
         toast.success(
-          res.updated
+          existed
             ? "Data de indisponibilidade atualizada."
             : "Data de indisponibilidade registrada.",
         );
-      } else {
-        toast.error(res.error || "Erro ao registrar indisponibilidade.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao registrar indisponibilidade.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleSave(),
+        });
       }
     });
   }
@@ -167,18 +197,19 @@ export function UnavailabilitySection({
   function handleDelete(id: string) {
     setDeletingId(id);
     startTransition(async () => {
-      const res = await deleteUnavailabilityAction(id);
-      if (res.ok) {
+      try {
+        await deleteUnavailabilityV1(id);
         setItems((prev) => prev.filter((item) => item.id !== id));
-        toast.success(
-          res.deleted
-            ? "Data de indisponibilidade removida."
-            : "Essa data já não estava registrada.",
-        );
-      } else {
-        toast.error(res.error || "Erro ao remover indisponibilidade.");
+        toast.success("Data de indisponibilidade removida.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao remover indisponibilidade.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleDelete(id),
+        });
+      } finally {
+        setDeletingId(null);
       }
-      setDeletingId(null);
     });
   }
 
@@ -316,19 +347,14 @@ export function UnavailabilitySection({
                 >
                   Cancelar
                 </Button>
-                <Button
+                <LoadingButton
                   onClick={handleSave}
-                  disabled={isPending}
+                  loading={isPending}
+                  loadingLabel="Salvando…"
                   className="min-h-11 gap-2"
                 >
-                  {isPending ? (
-                    <Loader2Icon
-                      className="size-4 animate-spin"
-                      aria-hidden="true"
-                    />
-                  ) : null}
-                  {isPending ? "Salvando…" : "Confirmar bloqueio"}
-                </Button>
+                  Confirmar bloqueio
+                </LoadingButton>
               </DialogFooter>
             </DialogContent>
           </Dialog>
@@ -337,29 +363,22 @@ export function UnavailabilitySection({
 
       <CardContent>
         {items.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-4 py-10 text-center">
-            <div className="flex size-11 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <CalendarOffIcon className="size-5" aria-hidden="true" />
-            </div>
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground">
-                Nenhuma data bloqueada
-              </p>
-              <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-                Sua escala seguirá normalmente os dias e períodos que você
-                informou acima.
-              </p>
-            </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => handleDialogChange(true)}
-              className="mt-1 min-h-11 gap-1.5"
-            >
-              <PlusIcon className="size-4" aria-hidden="true" />
-              Registrar data
-            </Button>
-          </div>
+          <StandardEmptyState
+            icon={<CalendarOffIcon className="size-6" aria-hidden="true" />}
+            title="Nenhuma data bloqueada"
+            description="Sua escala seguirá normalmente os dias e períodos que você informou acima."
+            primaryAction={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handleDialogChange(true)}
+                className="min-h-11 gap-1.5"
+              >
+                <PlusIcon className="size-4" aria-hidden="true" />
+                Registrar data
+              </Button>
+            }
+          />
         ) : (
           <div className="divide-y rounded-xl border bg-card">
             {items.map((item) => {
