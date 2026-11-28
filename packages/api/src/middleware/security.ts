@@ -2,9 +2,21 @@ import { cors } from "hono/cors";
 import type { MiddlewareHandler } from "hono";
 import type { ApiEnv } from "../types";
 
-export function corsMiddleware(allowedOrigins: readonly string[] = ["*"]): MiddlewareHandler<ApiEnv> {
+/** Deny by default: only normalized, explicitly trusted origins are ever reflected. */
+export function corsMiddleware(allowedOrigins: readonly string[] = []): MiddlewareHandler<ApiEnv> {
+  if (allowedOrigins.includes("*")) {
+    throw new Error("CORS wildcard is not allowed when credentials are enabled.");
+  }
+  const trusted = allowedOrigins.map((origin) => {
+    try {
+      return new URL(origin).origin;
+    } catch {
+      throw new Error(`Invalid trusted CORS origin: ${origin}`);
+    }
+  });
+
   return cors({
-    origin: (origin) => (allowedOrigins.includes("*") || (origin && allowedOrigins.includes(origin)) ? origin ?? "*" : ""),
+    origin: (origin) => (origin && trusted.includes(origin) ? origin : ""),
     allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization", "X-API-Key", "X-Request-Id"],
     exposeHeaders: ["X-Request-Id"],
@@ -15,6 +27,7 @@ export function corsMiddleware(allowedOrigins: readonly string[] = ["*"]): Middl
 
 export const securityHeadersMiddleware: MiddlewareHandler<ApiEnv> = async (c, next) => {
   await next();
+  c.header("Vary", "Origin");
   c.header("X-Content-Type-Options", "nosniff");
   c.header("X-Frame-Options", "DENY");
   c.header("Referrer-Policy", "no-referrer");

@@ -16,6 +16,9 @@ export interface ApiOptions {
   readonly title?: string;
   readonly version?: string;
   readonly allowedOrigins?: readonly string[];
+  readonly basePath?: string;
+  /** Keeps /platform/* routes functional but out of the public specification. */
+  readonly hidePlatformRoutes?: boolean;
 }
 
 export interface ApiEnv {

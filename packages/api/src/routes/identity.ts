@@ -75,13 +75,7 @@ export function registerIdentityRoutes(
       summary: "Accept an invitation addressed to the current user",
       security: dualSecurity,
       middleware: [requireIdentity(options)],
-      request: {
-        params: idParam,
-        body: {
-          content: jsonContent(z.object({ email: z.email() })),
-          required: true,
-        },
-      },
+      request: { params: idParam },
       responses: {
         200: { description: "Invitation accepted", content: jsonContent(data(z.object({
           organizationId: z.string(),
@@ -93,9 +87,7 @@ export function registerIdentityRoutes(
     async (c) => {
       const { actor } = c.get("identity");
       await enforceRateLimit(deps, actor, "invitation:accept", 10, 60);
-      const id = c.req.param("id");
-      const { email } = z.object({ email: z.email() }).parse(await c.req.json());
-      const result = await acceptInvitation(deps, actor, { invitationId: id, email });
+      const result = await acceptInvitation(deps, actor, c.req.param("id"));
       return c.json({ data: result });
     },
   );

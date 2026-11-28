@@ -15,6 +15,7 @@ import {
 } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
+import { serializeSessionCookie } from "../http/cookie";
 import { platformActor, requireIdentity } from "../middleware/auth";
 import { enforceRateLimit } from "../middleware/rate-limit";
 import {
@@ -30,6 +31,7 @@ export function registerPlatformRoutes(
   app: OpenAPIHono<ApiEnv>,
   deps: AppDeps,
   options: ApiOptions,
+  hidden = false,
 ): void {
   app.openapi(
     createRoute({
@@ -37,6 +39,7 @@ export function registerPlatformRoutes(
       path: "/platform/organizations",
       tags: ["Platform"],
       summary: "List all organizations (manage-organizations)",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       responses: {
@@ -53,6 +56,7 @@ export function registerPlatformRoutes(
       path: "/platform/plans",
       tags: ["Platform"],
       summary: "List platform plans (manage-plans)",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       responses: {
@@ -69,6 +73,7 @@ export function registerPlatformRoutes(
       path: "/platform/organizations/{id}/plan",
       tags: ["Platform"],
       summary: "Assign a plan to an organization",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       request: {
@@ -100,6 +105,7 @@ export function registerPlatformRoutes(
       path: "/platform/whatsapp",
       tags: ["Platform"],
       summary: "List WhatsApp providers with masked secrets",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       responses: {
@@ -116,6 +122,7 @@ export function registerPlatformRoutes(
       path: "/platform/whatsapp",
       tags: ["Platform"],
       summary: "Configure a WhatsApp provider",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       request: { body: { content: jsonContent(whatsappProviderSchema), required: true } },
@@ -137,6 +144,7 @@ export function registerPlatformRoutes(
       path: "/platform/whatsapp/{id}",
       tags: ["Platform"],
       summary: "Revoke a WhatsApp instance",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       request: { params: z.object({ id: z.string() }) },
@@ -157,6 +165,7 @@ export function registerPlatformRoutes(
       path: "/platform/audit",
       tags: ["Platform"],
       summary: "Read platform audit log (read-audit)",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       request: { query: z.object({ action: z.string().optional(), limit: z.coerce.number().optional() }) },
@@ -181,6 +190,7 @@ export function registerPlatformRoutes(
       path: "/platform/impersonation",
       tags: ["Platform"],
       summary: "Start an audited impersonation session",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       request: { body: { content: jsonContent(impersonateSchema), required: true } },
@@ -189,7 +199,6 @@ export function registerPlatformRoutes(
           description: "Impersonation started",
           content: jsonContent(data(z.object({
             targetUserId: z.string(),
-            sessionToken: z.string(),
             expiresAt: z.iso.datetime(),
             activeOrganizationId: z.string().nullable(),
           }))),
@@ -201,8 +210,9 @@ export function registerPlatformRoutes(
       const actor = c.get("identity").actor;
       await enforceRateLimit(deps, actor, "impersonation:start", 5, 60);
       const { targetUserId } = impersonateSchema.parse(await c.req.json());
-      const result = await impersonateMember(deps, platformActor(c), targetUserId);
-      return c.json({ data: result }, 201);
+      const { sessionCookie, ...result } = await impersonateMember(deps, platformActor(c), targetUserId);
+      const headers = sessionCookie ? { "Set-Cookie": serializeSessionCookie(sessionCookie) } : undefined;
+      return c.json({ data: result }, 201, headers ?? {});
     },
   );
 
@@ -212,6 +222,7 @@ export function registerPlatformRoutes(
       path: "/platform/impersonation/stop",
       tags: ["Platform"],
       summary: "Stop the active impersonation session",
+      hide: hidden,
       security: dualSecurity,
       middleware: [requireIdentity(options)],
       responses: {

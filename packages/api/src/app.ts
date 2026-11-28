@@ -13,14 +13,16 @@ import { data, healthSchema } from "./routes/schemas";
 import type { ApiEnv, ApiOptions } from "./types";
 
 export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<ApiEnv> {
-  const app = new OpenAPIHono<ApiEnv>({
+  const root = new OpenAPIHono<ApiEnv>({
     defaultHook: (result) => {
       if (!result.success) throw result.error;
     },
   });
+  // basePath must be set before registering routes so both routing and the spec are prefixed.
+  const app = (options.basePath ? root.basePath(options.basePath) : root) as OpenAPIHono<ApiEnv>;
 
   app.use("*", requestIdMiddleware);
-  app.use("*", corsMiddleware(options.allowedOrigins));
+  app.use("*", corsMiddleware(options.allowedOrigins ?? []));
   app.use("*", securityHeadersMiddleware);
   app.onError(handleApiError);
 
@@ -61,7 +63,7 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
   registerIdentityRoutes(app, deps, options);
   registerPermissionRoutes(app, deps, options);
   registerSettingsRoutes(app, deps, options);
-  registerPlatformRoutes(app, deps, options);
+  registerPlatformRoutes(app, deps, options, options.hidePlatformRoutes === true);
 
   app.doc31("/openapi.json", (c) => ({
     openapi: "3.1.0",
@@ -71,7 +73,12 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
       description:
         "Portable REST API for OpenMinistry. Web uses the Better Auth session cookie; Mobile and MCP use Bearer tokens or API keys with explicit scopes.",
     },
-    servers: [{ url: `${new URL(c.req.url).origin}/api/v1`, description: "Current Next.js adapter" }],
+    servers: [
+      {
+        url: options.basePath ? new URL(c.req.url).origin : `${new URL(c.req.url).origin}/api/v1`,
+        description: "Current Next.js adapter",
+      },
+    ],
     security: dualSecurity,
     tags,
   }));

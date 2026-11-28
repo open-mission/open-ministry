@@ -30,7 +30,7 @@ export function handleApiError(error: unknown, c: Context<ApiEnv>): Response {
     if (typeof candidate?.status === "number" && candidate.status >= 400 && candidate.status < 600) {
       status = candidate.status;
       code = status === 400 ? "VALIDATION_ERROR" : status === 401 ? "UNAUTHENTICATED" : status === 403 ? "FORBIDDEN" : status === 404 ? "NOT_FOUND" : "INTERNAL";
-      message = candidate.message ?? message;
+      if (status < 500) message = candidate.message ?? message;
     }
   }
 

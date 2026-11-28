@@ -16,9 +16,12 @@ Router Hono portátil (Web Standard `Request`/`Response`), montado no Next em
 | Mobile/MCP | `Authorization: Bearer <token>` | exige escopo explícito por rota |
 | Integrações | `X-API-Key: <key>` | mesmo conjunto de escopos do Bearer |
 
-`ActorContext` = `{ userId, email, organizationId, role, departmentIds, ledDepartmentIds, scopes, authType, impersonatorId?, requestId }`.
+`ActorContext` = `{ userId, email, emailVerified?, organizationId, role, departmentIds, ledDepartmentIds, scopes, authType, impersonatorId?, requestId }`.
 Escopos: `<module>:read`, `<module>:write`, `me:read`, `profile:write`, `platform:admin`.
 RBAC é sempre avaliado **além** dos escopos — escopo nunca substitui permissão.
+Rotas sem escopo mapeado são negadas (fail-closed). Papéis de igreja nunca
+concedem `platform:admin`; essa permissão exige papel de plataforma real.
+O prefixo `/api/v1` é aplicado com `basePath`, inclusive na spec.
 
 ## Envelopes
 
@@ -37,7 +40,7 @@ Sucesso: `{ "data": T, "meta"?: PageMeta }`. Erro:
 | POST | `/me/context` | Trocar igreja ativa (membro da org) |
 | GET | `/invitations` | Admin da igreja |
 | POST | `/invitations` | Admin; TTL 7 dias; rate limit 5/min |
-| POST | `/invitations/{id}/accept` | Destinatário (e-mail confere) |
+| POST | `/invitations/{id}/accept` | Destinatário (sem `email` no corpo; usa e-mail verificado da sessão) |
 | POST | `/invitations/{id}/cancel` | Admin da igreja |
 | POST | `/invitations/{id}/resend` | Admin; renova TTL |
 | POST | `/onboarding/profile` | Perfil inicial (telefone BR + aniversário) |
@@ -55,13 +58,18 @@ Sucesso: `{ "data": T, "meta"?: PageMeta }`. Erro:
 | POST | `/platform/whatsapp` | `manage-integrations` |
 | DELETE | `/platform/whatsapp/{id}` | `manage-integrations` |
 | GET | `/platform/audit` | `read-audit` (paginação) |
-| POST | `/platform/impersonation` | Super Admin/líder; auditado; rate limit 5/min |
+| POST | `/platform/impersonation` | Super Admin com `manage-operators` ou admin de igreja só para `member`; cookie `HttpOnly`, sem token no JSON; rate limit 5/min |
 | POST | `/platform/impersonation/stop` | Sessão impersonada |
 
 ## Estado da ponte Next
 
-Identidade, memberships, igreja ativa e grants de plataforma vêm do banco real
-via Better Auth + Drizzle em `apps/app/src/api/v1/deps.ts`. Os repositórios de
-domínio são adaptadores em memória semeados com esses dados; a persistência das
-mutações v1 ainda passa pelas Server Actions atuais até os adaptadores Drizzle
-de `@openministry/core` entrarem na próxima iteração.
+Adaptadores Drizzle reais em `apps/app/src/api/v1/adapters/drizzle.ts` persistem
+auth/convites/onboarding, organizations/settings (incluindo `user_api_preference`,
+migration `0039`), permissões/módulos reais do banco, plataforma, auditoria em
+`platform_audit_log` e segredos WhatsApp cifrados (`encryptSecret`). Rate limit
+usa Redis Upstash compartilhado quando configurado, senão um store process-wide
+único — nunca um limitador novo por requisição. Repositórios em memória de
+`@openministry/core` continuam apenas como fakes unitários; `createV1Context`
+não os usa. Origens CORS são deny-by-default e vêm da mesma lista confiável do
+Better Auth. Em produção, rotas `/platform/*` ficam fora da spec pública para
+quem não é Super Admin.

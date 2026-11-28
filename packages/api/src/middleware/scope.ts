@@ -1,4 +1,9 @@
-import { MODULE_KEYS, scopeRequiredError, type ModuleKey } from "@openministry/core";
+import {
+  MODULE_KEYS,
+  forbiddenError,
+  scopeRequiredError,
+  type ModuleKey,
+} from "@openministry/core";
 import type { ResolvedIdentity } from "../types";
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -12,13 +17,19 @@ const MODULE_ALIASES: Record<ModuleKey, readonly string[]> = {
   rehearsals: ["rehearsals"],
 };
 
+/** Works with both the embedded Next path (`/api/v1/...`) and the router-local path (`/me`). */
+export function normalizeApiPath(path: string): string {
+  return path.replace(/^\/(?:api\/)?v1(?=\/|$)/, "") || "/";
+}
+
 /** Derives the minimum API scope from the route; Web sessions rely on RBAC instead. */
 export function scopeForRequest(method: string, path: string): string | null {
-  const segments = path.split("/").filter(Boolean);
+  const segments = normalizeApiPath(path).split("/").filter(Boolean);
   const write = WRITE_METHODS.has(method.toUpperCase());
   const root = segments[0] ?? "";
 
   if (root === "platform") return "platform:admin";
+  if (root === "me" && segments[1] === "context") return "profile:write";
   if (root === "me" || root === "permissions") return "me:read";
   if (root === "invitations") return write ? "profile:write" : "me:read";
   if (root === "onboarding") return "profile:write";
@@ -32,10 +43,11 @@ export function scopeForRequest(method: string, path: string): string | null {
   return null;
 }
 
+/** Fail-closed: non-session callers without a mapped scope are denied. */
 export function assertRequestScope(identity: ResolvedIdentity, method: string, path: string): void {
   if (identity.actor.authType === "session") return;
   const scope = scopeForRequest(method, path);
-  if (!scope) return;
+  if (!scope) throw forbiddenError("Route has no explicit API scope; access denied.");
   if (identity.actor.scopes.includes("*") || identity.actor.scopes.includes(scope)) return;
   throw scopeRequiredError(scope);
 }

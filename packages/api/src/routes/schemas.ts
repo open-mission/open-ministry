@@ -103,6 +103,7 @@ export const whatsappProviderSchema = z
     managedByPlatform: z.boolean(),
     connected: z.boolean(),
     maskedToken: z.string(),
+    maskedWebhookSecret: z.string(),
   })
   .openapi("WhatsappProvider");
 
