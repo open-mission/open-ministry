@@ -4,7 +4,9 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { PUBLIC_SHARE_MAX_AGE_DAYS, type PublicPlan } from "@openministry/core";
+import type { PublicPlan } from "@openministry/core";
+
+import { isPublicShareValid, sanitizePublicItem } from "../../helpers";
 
 const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Sao_Paulo",
@@ -22,12 +24,7 @@ export async function findPublicPlanForToken(token: string, now: Date): Promise<
     .limit(1);
   const event = rows[0];
   if (!event || !event.isPublicShareEnabled) return null;
-  if (event.publicShareUpdatedAt) {
-    const expires = new Date(
-      event.publicShareUpdatedAt.getTime() + PUBLIC_SHARE_MAX_AGE_DAYS * 24 * 60 * 60 * 1000,
-    );
-    if (expires.getTime() < now.getTime()) return null;
-  }
+  if (!isPublicShareValid(event.publicShareUpdatedAt, now)) return null;
 
   const org = await db
     .select({ name: schema.organization.name })
@@ -71,7 +68,7 @@ export async function findPublicPlanForToken(token: string, now: Date): Promise<
     cursor += item.type === "header" ? 0 : item.durationSeconds * 1000;
     const song = songs.find((row) => row.id === item.songId);
     const person = people.find((row) => row.id === item.personId);
-    return {
+    return sanitizePublicItem({
       title: item.title,
       description: item.description,
       type: item.type as "header" | "item",
@@ -80,7 +77,7 @@ export async function findPublicPlanForToken(token: string, now: Date): Promise<
       responsible: person?.name ?? item.customResponsible ?? null,
       songTitle: song?.title ?? null,
       songKey: song?.tone ?? null,
-    };
+    });
   });
 
   return {

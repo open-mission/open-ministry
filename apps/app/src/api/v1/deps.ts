@@ -66,7 +66,14 @@ export async function createV1Context(request: Request): Promise<{
     query: { disableCookieCache: true },
   })) as SessionLike | null;
 
-  if (!session) return { deps: createAppDeps(), identity: null };
+  // Anonymous visitors still need the real plan repository for /share/plans/{token};
+  // every other module stays unavailable because no identity is resolved.
+  if (!session) {
+    return {
+      deps: createAppDeps({ clock: systemClock, plans: createDrizzlePlanRepository() }),
+      identity: null,
+    };
+  }
 
   const userId = session.user.id;
   // Membership is resolved from verified session context, never from a raw body/query value.

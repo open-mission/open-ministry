@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import type { AttendanceRecord, AttendanceRepositoryPort } from "@openministry/core";
+import { validationError, type AttendanceRecord, type AttendanceRepositoryPort } from "@openministry/core";
 
 export function createDrizzleAttendanceRepository(): AttendanceRepositoryPort {
   async function ownedEvent(organizationId: string, eventId: string) {
@@ -48,6 +48,12 @@ export function createDrizzleAttendanceRepository(): AttendanceRepositoryPort {
     },
     async save(organizationId, eventId, input, markedByUserId) {
       if (!(await ownedEvent(organizationId, eventId))) throw new Error("Rehearsal not found.");
+      const person = await db
+        .select({ id: schema.person.id })
+        .from(schema.person)
+        .where(and(eq(schema.person.organizationId, organizationId), eq(schema.person.id, input.personId)))
+        .limit(1);
+      if (!person[0]) throw validationError("Person does not belong to the active organization.");
       const id = crypto.randomUUID();
       await db
         .insert(schema.rehearsalAttendance)

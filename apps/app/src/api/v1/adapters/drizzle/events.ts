@@ -4,7 +4,7 @@ import { and, desc, eq, gte, ilike, inArray, lte } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import type { EventInput, EventRecord, EventRepositoryPort } from "@openministry/core";
+import { validationError, type EventInput, type EventRecord, type EventRepositoryPort } from "@openministry/core";
 import { escapeLikePattern } from "../../helpers";
 
 function toEvent(
@@ -31,6 +31,25 @@ function toEvent(
     publicShareUpdatedAt: row.publicShareUpdatedAt,
     departmentIds,
   };
+}
+
+async function assertDepartmentsInOrganization(
+  organizationId: string,
+  departmentIds: readonly string[],
+): Promise<void> {
+  if (!departmentIds.length) return;
+  const rows = await db
+    .select({ id: schema.department.id })
+    .from(schema.department)
+    .where(
+      and(
+        eq(schema.department.organizationId, organizationId),
+        inArray(schema.department.id, [...departmentIds]),
+      ),
+    );
+  if (rows.length !== new Set(departmentIds).size) {
+    throw validationError("Department does not belong to the active organization.");
+  }
 }
 
 export function createDrizzleEventRepository(): EventRepositoryPort {
@@ -124,6 +143,7 @@ export function createDrizzleEventRepository(): EventRepositoryPort {
       );
     },
     async create(organizationId, input: EventInput) {
+      await assertDepartmentsInOrganization(organizationId, input.departmentIds);
       const id = crypto.randomUUID();
       await db.insert(schema.event).values({
         id,
@@ -149,6 +169,19 @@ export function createDrizzleEventRepository(): EventRepositoryPort {
       return created;
     },
     async update(organizationId, eventId, patch) {
+      if (patch.departmentIds) {
+        await assertDepartmentsInOrganization(organizationId, patch.departmentIds);
+        await db
+          .delete(schema.eventDepartment)
+          .where(eq(schema.eventDepartment.eventId, eventId));
+        for (const departmentId of patch.departmentIds) {
+          await db.insert(schema.eventDepartment).values({
+            id: crypto.randomUUID(),
+            eventId,
+            departmentId,
+          });
+        }
+      }
       await db
         .update(schema.event)
         .set({

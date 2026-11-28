@@ -1,6 +1,7 @@
 import "server-only";
 
 import { auth } from "@/lib/auth";
+import { getAppBaseUrl } from "@/lib/app-url";
 import { getQStashClient, getRedisClient, isQStashConfigured } from "@/lib/queue";
 import type { ImpersonationPort, JobPort, RateLimitPort } from "@openministry/core";
 
@@ -40,7 +41,7 @@ export function createPlanPdfJobPort(): JobPort {
         console.warn("[api] QStash not configured; PDF job acknowledged without queueing.");
         return { jobId: `pdf-${crypto.randomUUID()}` };
       }
-      const baseUrl = process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+      const baseUrl = getAppBaseUrl();
       const result = await qstash.publishJSON({
         url: `${baseUrl}/api/jobs/plan-pdf`,
         body: { eventId, organizationId },

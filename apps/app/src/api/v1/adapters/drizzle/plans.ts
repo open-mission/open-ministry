@@ -4,14 +4,38 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import type {
-  PlanItemInput,
-  PlanItemRecord,
-  PlanRepositoryPort,
-  PlanTemplateRecord,
+import {
+  validationError,
+  type PlanItemInput,
+  type PlanItemRecord,
+  type PlanRepositoryPort,
+  type PlanTemplateRecord,
 } from "@openministry/core";
 
 import { findPublicPlanForToken } from "./plans-public";
+
+async function assertPlanRefs(
+  organizationId: string,
+  personId: string | null | undefined,
+  songId: string | null | undefined,
+): Promise<void> {
+  if (personId) {
+    const rows = await db
+      .select({ id: schema.person.id })
+      .from(schema.person)
+      .where(and(eq(schema.person.organizationId, organizationId), eq(schema.person.id, personId)))
+      .limit(1);
+    if (!rows[0]) throw validationError("Responsible does not belong to the active organization.");
+  }
+  if (songId) {
+    const rows = await db
+      .select({ id: schema.song.id })
+      .from(schema.song)
+      .where(and(eq(schema.song.organizationId, organizationId), eq(schema.song.id, songId)))
+      .limit(1);
+    if (!rows[0]) throw validationError("Song does not belong to the active organization.");
+  }
+}
 
 const toItem = (
   row: typeof schema.eventPlanItem.$inferSelect,
@@ -63,6 +87,7 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
     async createItem(organizationId, eventId, input: PlanItemInput) {
       const event = await ownedEvent(organizationId, eventId);
       if (!event) throw new Error("Event not found in organization.");
+      await assertPlanRefs(organizationId, input.personId, input.songId);
       const rows = await db
         .select({ order: schema.eventPlanItem.order })
         .from(schema.eventPlanItem)
@@ -100,6 +125,7 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
     async updateItem(organizationId, itemId, patch) {
       const existing = await this.findItem(organizationId, itemId);
       if (!existing) throw new Error("Plan item not found in organization.");
+      await assertPlanRefs(organizationId, patch.personId, patch.songId);
       await db
         .update(schema.eventPlanItem)
         .set({
@@ -110,7 +136,18 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
             ? { customResponsible: patch.customResponsible ?? null }
             : {}),
         })
-        .where(eq(schema.eventPlanItem.id, itemId));
+        .where(
+          and(
+            eq(schema.eventPlanItem.id, itemId),
+            inArray(
+              schema.eventPlanItem.eventId,
+              db
+                .select({ id: schema.event.id })
+                .from(schema.event)
+                .where(eq(schema.event.organizationId, organizationId)),
+            ),
+          ),
+        );
       return { ...existing, ...patch } as PlanItemRecord;
     },
     async removeItem(organizationId, itemId) {
@@ -136,6 +173,7 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
     },
     async replaceAll(organizationId, eventId, items) {
       if (!(await ownedEvent(organizationId, eventId))) return;
+      for (const item of items) await assertPlanRefs(organizationId, item.personId, item.songId);
       await db.delete(schema.eventPlanItem).where(eq(schema.eventPlanItem.eventId, eventId));
       for (const [index, input] of items.entries()) {
         await db.insert(schema.eventPlanItem).values({
@@ -204,7 +242,7 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
           publicShareToken: token,
           publicShareUpdatedAt: input.enabled ? new Date() : event.publicShareUpdatedAt,
         })
-        .where(eq(schema.event.id, eventId));
+        .where(and(eq(schema.event.id, eventId), eq(schema.event.organizationId, organizationId)));
       return { token, enabled: input.enabled, allowPdf: input.allowPdf };
     },
     async findPublicPlan(token, now) {

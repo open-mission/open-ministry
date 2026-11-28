@@ -4,12 +4,52 @@ import { and, eq, inArray } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import type {
-  AssignmentRecord,
-  AssignmentResponse,
-  ScheduleRepositoryPort,
-  SubstitutionRequest,
+import {
+  validationError,
+  type AssignmentRecord,
+  type AssignmentResponse,
+  type ScheduleRepositoryPort,
+  type SubstitutionRequest,
 } from "@openministry/core";
+
+async function assertOrganizationRefs(
+  organizationId: string,
+  departmentId: string,
+  functionId: string,
+  personIds: readonly string[],
+): Promise<void> {
+  const department = await db
+    .select({ id: schema.department.id })
+    .from(schema.department)
+    .where(
+      and(eq(schema.department.organizationId, organizationId), eq(schema.department.id, departmentId)),
+    )
+    .limit(1);
+  if (!department[0]) throw validationError("Department does not belong to the active organization.");
+  const fn = await db
+    .select({ id: schema.departmentFunction.id })
+    .from(schema.departmentFunction)
+    .where(
+      and(
+        eq(schema.departmentFunction.id, functionId),
+        eq(schema.departmentFunction.departmentId, departmentId),
+      ),
+    )
+    .limit(1);
+  if (!fn[0]) throw validationError("Function does not belong to this department.");
+  const ids = [...new Set(personIds)];
+  if (ids.length) {
+    const people = await db
+      .select({ id: schema.person.id })
+      .from(schema.person)
+      .where(
+        and(eq(schema.person.organizationId, organizationId), inArray(schema.person.id, ids)),
+      );
+    if (people.length !== ids.length) {
+      throw validationError("Person does not belong to the active organization.");
+    }
+  }
+}
 
 async function scopedAssignment(organizationId: string, assignmentId: string, assignmentTable = schema.scheduleAssignment) {
   const rows = await db
@@ -87,6 +127,7 @@ export function createDrizzleScheduleRepository(): ScheduleRepositoryPort {
         )
         .limit(1);
       if (!schedule[0]) throw new Error("Event not found in organization.");
+      await assertOrganizationRefs(organizationId, input.departmentId, input.functionId, [input.personId]);
       const id = crypto.randomUUID();
       await db.insert(schema.scheduleAssignment).values({
         id,
@@ -156,6 +197,16 @@ export function createDrizzleScheduleRepository(): ScheduleRepositoryPort {
       };
     },
     async createSubstitution(organizationId, input, userId) {
+      const assignment = await this.findAssignment(organizationId, input.assignmentId);
+      if (!assignment) throw new Error("Assignment not found in organization.");
+      if (input.candidatePersonId) {
+        await assertOrganizationRefs(
+          organizationId,
+          assignment.departmentId,
+          assignment.functionId,
+          [input.candidatePersonId],
+        );
+      }
       const id = crypto.randomUUID();
       await db.insert(schema.scheduleSubstitutionRequest).values({
         id,
@@ -201,15 +252,18 @@ export function createDrizzleScheduleRepository(): ScheduleRepositoryPort {
       return rows[0] ? toSubstitution(rows[0]) : null;
     },
     async answerSubstitution(organizationId, input) {
-      await db
+      const updatedRows = await db
         .update(schema.scheduleSubstitutionRequest)
         .set({ status: input.status, responseNote: input.note ?? null, respondedAt: new Date() })
         .where(
           and(
             eq(schema.scheduleSubstitutionRequest.organizationId, organizationId),
             eq(schema.scheduleSubstitutionRequest.id, input.requestId),
+            eq(schema.scheduleSubstitutionRequest.status, "pending"),
           ),
-        );
+        )
+        .returning({ id: schema.scheduleSubstitutionRequest.id });
+      if (!updatedRows[0]) throw new Error("Substitution request already answered or not found.");
       const updated = await this.findSubstitution(organizationId, input.requestId);
       if (!updated) throw new Error("Substitution request not found.");
       return updated;
