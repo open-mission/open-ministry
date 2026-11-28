@@ -58,6 +58,11 @@ export const tags = [
   { name: "Plans", description: "Worship plan builder, templates, public share and PDF jobs" },
   { name: "Rehearsals", description: "Department rehearsals and attendance" },
   { name: "Songs", description: "Worship catalog, chords, arrangements and stage/offline payloads" },
+  { name: "Communication", description: "Inbox, announcements, templates and delivery logs" },
+  { name: "Tasks", description: "Personal, department and organization tasks with audit" },
+  { name: "Bible", description: "Verse of the day" },
+  { name: "Jobs", description: "Background jobs and safe download URLs" },
+  { name: "Media", description: "Media metadata and controlled removal" },
   { name: "Platform", description: "Super admin: organizations, plans, integrations and impersonation" },
   { name: "System", description: "Health and specification" },
 ];

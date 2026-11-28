@@ -44,6 +44,17 @@ export function scopeForRequest(method: string, path: string): string | null {
   // Transposition is a pure calculation — no persistence, so read scope is enough.
   if (root === "songs" && segments[2] === "transpose") return "music:read";
   if (root === "songs") return write ? "music:write" : "music:read";
+  if (
+    root === "notifications" ||
+    root === "announcements" ||
+    root === "communication"
+  ) {
+    return write ? "communication:write" : "communication:read";
+  }
+  if (root === "tasks") return write ? "tasks:write" : "tasks:read";
+  if (root === "bible") return "bible:read";
+  if (root === "jobs") return write ? "jobs:write" : "jobs:read";
+  if (root === "media") return write ? "media:write" : "media:read";
 
   for (const module of MODULE_KEYS) {
     if (MODULE_ALIASES[module].some((alias) => segments.includes(alias))) {
