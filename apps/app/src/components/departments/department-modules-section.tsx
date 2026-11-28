@@ -1,10 +1,10 @@
 "use client";
 
 import { useOptimistic, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { BlocksIcon, CheckCircle2Icon } from "lucide-react";
 
-import { toggleDepartmentModuleAction } from "@/app/actions/modules";
 import { Badge } from "@/components/ui/badge";
 import {
   Card,
@@ -13,8 +13,12 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { toastActionError } from "@/components/ui/feedback-toast";
 import { Switch } from "@/components/ui/switch";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { toggleDepartmentModuleV1 } from "@/lib/api-v1/ministerial-endpoints";
 import { AVAILABLE_MODULES, type ModuleKey } from "@/lib/modules";
+import { cn } from "@/lib/utils";
 
 type DepartmentModulesSectionProps = {
   departmentId: string;
@@ -29,6 +33,7 @@ export function DepartmentModulesSection({
   churchModuleAvailability,
   canManage,
 }: DepartmentModulesSectionProps) {
+  const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const [optimisticKeys, setOptimisticKeys] = useOptimistic(
@@ -47,21 +52,22 @@ export function DepartmentModulesSection({
     startTransition(async () => {
       setOptimisticKeys({ key: moduleKey, enabled: nextChecked });
 
-      const formData = new FormData();
-      formData.append("departmentId", departmentId);
-      formData.append("moduleKey", moduleKey);
-      formData.append("enabled", String(nextChecked));
-
-      const result = await toggleDepartmentModuleAction(formData);
-
-      if (!result.ok) {
-        toast.error(result.error ?? "Erro ao alterar módulo.");
-      } else {
+      try {
+        await toggleDepartmentModuleV1(departmentId, moduleKey, {
+          enabled: nextChecked,
+        });
+        router.refresh();
         toast.success(
           nextChecked
             ? "Módulo ativado para este departamento!"
             : "Módulo desativado para este departamento.",
         );
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível alterar o módulo.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleToggle(moduleKey, nextChecked),
+        });
       }
     });
   };
@@ -90,15 +96,27 @@ export function DepartmentModulesSection({
               churchModuleAvailability &&
               churchModuleAvailability[mod.key] === false;
             const isChecked = optimisticKeys.includes(mod.key);
+            const isRehearsalModule = mod.key === "rehearsals";
             const Icon = mod.icon;
 
             return (
               <div
                 key={mod.key}
-                className="flex flex-col gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between"
+                className={cn(
+                  "flex flex-col gap-3 p-4 transition-colors sm:flex-row sm:items-center sm:justify-between",
+                  isRehearsalModule &&
+                    "bg-editorial-pine-soft/40 ring-1 ring-editorial-pine/15 ring-inset",
+                )}
               >
                 <div className="flex items-start gap-3.5">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent/30 text-accent-foreground">
+                  <span
+                    className={cn(
+                      "flex size-10 shrink-0 items-center justify-center rounded-xl",
+                      isRehearsalModule
+                        ? "bg-editorial-pine-soft text-editorial-pine"
+                        : "bg-accent/30 text-accent-foreground",
+                    )}
+                  >
                     <Icon className="size-5" />
                   </span>
                   <div className="space-y-1">
@@ -125,6 +143,11 @@ export function DepartmentModulesSection({
                         </span>
                       ) : null}
                     </div>
+                    {isRehearsalModule ? (
+                      <p className="text-sm font-semibold text-foreground">
+                        Este departamento realiza ensaios?
+                      </p>
+                    ) : null}
                     <p className="max-w-xl text-xs leading-relaxed text-muted-foreground">
                       {mod.description}
                     </p>
