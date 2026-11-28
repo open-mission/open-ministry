@@ -1,11 +1,12 @@
 import { notFoundError } from "../../../shared/errors";
-import { requireOrganizationId, type ActorContext } from "../../../shared/actor";
+import type { ActorContext } from "../../../shared/actor";
 import { assertCanRespond } from "../policy";
 import { respondSchema } from "../schemas";
 import type { ScheduleDeps } from "./types";
+import { assertScheduleModule } from "./access";
 
 export async function respondAssignment(deps: ScheduleDeps, actor: ActorContext, input: unknown) {
-  const organizationId = requireOrganizationId(actor);
+  const organizationId = await assertScheduleModule(deps, actor);
   const parsed = respondSchema.parse(input);
   const assignment = await deps.schedules.findAssignment(organizationId, parsed.assignmentId);
   if (!assignment) throw notFoundError("Assignment");

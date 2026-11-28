@@ -27,6 +27,7 @@ function setup() {
 }
 
 async function seed(deps: ReturnType<typeof setup>) {
+  await deps.permissions.setModuleEnabled("org-1", "schedules", true);
   const event = await deps.events.create("org-1", {
     title: "Culto",
     kind: "service",

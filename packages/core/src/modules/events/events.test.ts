@@ -5,6 +5,8 @@ import { FixedClock } from "../../shared/clock";
 import { createEvent } from "./use-cases/create-event";
 import { updateEvent } from "./use-cases/update-event";
 import { deleteEvent } from "./use-cases/delete-event";
+import { getEvent } from "./use-cases/get-event";
+import { listEvents } from "./use-cases/list-events";
 
 const now = new Date("2026-12-10T10:00:00.000Z");
 const base = {
@@ -51,6 +53,14 @@ describe("events", () => {
     expect(afterSingle?.isOverride).toBe(true);
     await updateEvent(deps, admin, event.id, { title: "Serie", scope: "series" });
     expect((await deps.events.findById("org-1", event.id))?.title).toBe("Novo titulo");
+  });
+
+  it("requires the agenda module for reads as well", async () => {
+    const deps = setup();
+    await expect(listEvents(deps, admin, {})).rejects.toThrow("disabled");
+    await expect(getEvent(deps, admin, "event-1")).rejects.toThrow("disabled");
+    await deps.permissions.setModuleEnabled("org-1", "agenda", true);
+    expect(await listEvents(deps, admin, {})).toEqual([]);
   });
 
   it("deletes a single occurrence or the entire series", async () => {

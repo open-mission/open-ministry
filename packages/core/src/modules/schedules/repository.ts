@@ -125,6 +125,7 @@ export function createInMemoryScheduleRepository(clock: ClockPort): ScheduleRepo
         (row) => row.organizationId === organizationId && row.id === input.requestId,
       );
       if (!request) throw new Error("Substitution request not found.");
+      if (request.status !== "pending") throw new Error("Substitution request already answered.");
       request.status = input.status;
       request.responseNote = input.note ?? null;
       return { ...request };

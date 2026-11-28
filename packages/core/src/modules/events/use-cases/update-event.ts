@@ -1,7 +1,7 @@
 import { notFoundError } from "../../../shared/errors";
 import type { ActorContext } from "../../../shared/actor";
 import { updateEventSchema } from "../schemas";
-import { assertCanManageEvent, assertEventModule } from "../policy";
+import { assertCanCreateEvent, assertCanManageEvent, assertEventModule } from "../policy";
 import type { EventDeps } from "./types";
 
 /** scope=single marks an override; scope=series updates all non-override occurrences. */
@@ -17,6 +17,7 @@ export async function updateEvent(
   assertCanManageEvent(actor, current);
   const parsed = updateEventSchema.parse(input);
   const { scope, ...patch } = parsed;
+  if (patch.departmentIds) assertCanCreateEvent(actor, patch.departmentIds);
   if (scope === "series" && current.seriesId) {
     await deps.events.updateSeries(organizationId, current.seriesId, patch);
   } else {

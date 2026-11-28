@@ -23,7 +23,12 @@ export async function assertEventModule(
 export function assertCanCreateEvent(actor: ActorContext, departmentIds: readonly string[]): void {
   requireNotImpersonating(actor);
   if (isOrganizationAdmin(actor)) return;
-  if (departmentIds.length > 0 && departmentIds.some((id) => actor.ledDepartmentIds.includes(id))) return;
+  if (
+    departmentIds.length > 0 &&
+    departmentIds.every((id) => actor.ledDepartmentIds.includes(id))
+  ) {
+    return;
+  }
   throw forbiddenError("You cannot create events for this church.");
 }
 

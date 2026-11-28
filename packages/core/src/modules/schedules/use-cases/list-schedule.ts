@@ -1,8 +1,9 @@
-import { requireOrganizationId, type ActorContext } from "../../../shared/actor";
+import type { ActorContext } from "../../../shared/actor";
 import type { ScheduleDeps } from "./types";
+import { assertScheduleModule } from "./access";
 
 export async function listSchedule(deps: ScheduleDeps, actor: ActorContext, eventId: string) {
-  const organizationId = requireOrganizationId(actor);
+  const organizationId = await assertScheduleModule(deps, actor);
   const assignments = await deps.schedules.listAssignments(organizationId, eventId);
   const ids = assignments.map((item) => item.id);
   const [responses, substitutions] = await Promise.all([

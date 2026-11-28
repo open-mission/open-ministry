@@ -1,5 +1,11 @@
-import { notFoundError } from "../../../shared/errors";
-import { requireOrganizationId, type ActorContext } from "../../../shared/actor";
+import { forbiddenError, notFoundError } from "../../../shared/errors";
+import {
+  isOrganizationAdmin,
+  requireNotImpersonating,
+  requireOrganizationId,
+  type ActorContext,
+} from "../../../shared/actor";
+import { assertModuleEnabled } from "../../permissions/policy";
 import { assertCanManagePlan } from "../policy";
 import { templateSchema } from "../schemas";
 import type { PlanDeps } from "./types";
@@ -45,7 +51,12 @@ export async function applyTemplate(deps: PlanDeps, actor: ActorContext, eventId
 }
 
 export async function deleteTemplate(deps: PlanDeps, actor: ActorContext, templateId: string) {
+  requireNotImpersonating(actor);
   const organizationId = requireOrganizationId(actor);
+  await assertModuleEnabled(deps.permissions, actor, "schedules");
+  if (!isOrganizationAdmin(actor)) {
+    throw forbiddenError("Only church administrators can delete plan templates.");
+  }
   await deps.plans.removeTemplate(organizationId, templateId);
   return { id: templateId };
 }

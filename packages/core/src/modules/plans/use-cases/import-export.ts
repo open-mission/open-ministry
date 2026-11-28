@@ -36,6 +36,7 @@ export async function importPlan(
       order: index,
       durationSeconds: Math.max(0, Math.round(item.durationSeconds)),
       personId: null,
+      songId: null,
       sectionId: null,
     }));
   await deps.plans.replaceAll(organizationId, eventId, sanitized);
