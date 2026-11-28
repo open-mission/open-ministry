@@ -1,0 +1,85 @@
+import { collectAuditEvents, type AuditPort, type AuditEvent } from "./shared/audit";
+import { systemClock, type ClockPort } from "./shared/clock";
+import { InMemoryRateLimiter, type RateLimitPort } from "./shared/rate-limit";
+import { createInMemoryAuthRepository } from "./modules/auth/repository";
+import type {
+  AuthRepositoryPort,
+  InvitationRecord,
+  MembershipRecord,
+  UserRecord,
+} from "./modules/auth/ports";
+import { createInMemoryOrganizationRepository } from "./modules/organizations/repository";
+import type {
+  OrganizationRecord,
+  OrganizationRepositoryPort,
+} from "./modules/organizations/ports";
+import { createInMemoryPermissionRepository } from "./modules/permissions/repository";
+import type { PermissionRepositoryPort } from "./modules/permissions/ports";
+import { createInMemoryPlatformRepository } from "./modules/platform/repository";
+import type {
+  ImpersonationPort,
+  ImpersonationTarget,
+  PlatformAuditRecord,
+  PlatformOrganization,
+  PlatformPlan,
+  PlatformRepositoryPort,
+} from "./modules/platform/ports";
+
+export interface AppDeps {
+  readonly auth: AuthRepositoryPort;
+  readonly organizations: OrganizationRepositoryPort;
+  readonly permissions: PermissionRepositoryPort;
+  readonly platform: PlatformRepositoryPort;
+  readonly impersonation: ImpersonationPort;
+  readonly clock: ClockPort;
+  readonly audit: AuditPort;
+  readonly rateLimiter: RateLimitPort;
+}
+
+export interface InMemorySeed {
+  users?: readonly UserRecord[];
+  memberships?: readonly MembershipRecord[];
+  invitations?: readonly InvitationRecord[];
+  organizations?: readonly OrganizationRecord[];
+  platform?: {
+    organizations?: readonly PlatformOrganization[];
+    plans?: readonly PlatformPlan[];
+    users?: readonly ImpersonationTarget[];
+    audit?: readonly PlatformAuditRecord[];
+  };
+}
+
+/** In-memory impersonation adapter for local/test use; production hosts inject Better Auth's admin plugin. */
+export function createInMemoryImpersonation(clock: ClockPort): ImpersonationPort {
+  return {
+    async start() {
+      return {
+        sessionToken: `imp_${crypto.randomUUID()}`,
+        expiresAt: new Date(clock.now().getTime() + 15 * 60 * 1000),
+        cookieManagedByHost: false,
+      };
+    },
+    async stop() {},
+  };
+}
+
+export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySeed = {}): AppDeps {
+  const clock = overrides.clock ?? systemClock;
+  return {
+    auth: overrides.auth ?? createInMemoryAuthRepository(clock, {
+      users: seed.users,
+      memberships: seed.memberships,
+      invitations: seed.invitations,
+    }),
+    organizations:
+      overrides.organizations ?? createInMemoryOrganizationRepository(clock, seed.organizations),
+    permissions: overrides.permissions ?? createInMemoryPermissionRepository(clock),
+    platform: overrides.platform ?? createInMemoryPlatformRepository(clock, seed.platform),
+    impersonation: overrides.impersonation ?? createInMemoryImpersonation(clock),
+    clock,
+    audit: overrides.audit ?? collectAuditEvents().port,
+    rateLimiter: overrides.rateLimiter ?? new InMemoryRateLimiter(),
+  };
+}
+
+export type { AuditEvent };

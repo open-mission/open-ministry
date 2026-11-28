@@ -5,8 +5,12 @@ export const GET = ApiReference({
   theme: "default",
   sources: [
     {
+      url: "/api/v1/openapi.json",
+      title: "OpenMinistry API v1 (gerada automaticamente)",
+    },
+    {
       url: "/api/openapi",
-      title: "OpenMinistry API",
+      title: "OpenMinistry API (legada)",
     },
     {
       url: "/api/auth/open-api/generate-schema",
