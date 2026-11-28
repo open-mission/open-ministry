@@ -36,6 +36,13 @@ import {
   createDrizzleSongRepository,
 } from "./adapters/drizzle";
 import { createLyricsSearchAdapter } from "./adapters/lyrics";
+import { createYouVersionAdapter } from "./adapters/youversion";
+import { createHostChannels } from "./adapters/channels";
+import { createDrizzleCommunicationRepository } from "./adapters/drizzle/wave5-communication";
+import { createDrizzleTaskRepository } from "./adapters/drizzle/wave5-tasks";
+import { createDrizzleJobRepository } from "./adapters/drizzle/wave5-jobs";
+import { createDrizzleStorageAdapter } from "./adapters/drizzle/wave5-media";
+import { resolveBearerIdentity } from "./adapters/bearer";
 import { toChurchRole } from "./helpers";
 import {
   createBetterAuthImpersonationPort,
@@ -68,32 +75,42 @@ export async function createV1Context(request: Request): Promise<{
     query: { disableCookieCache: true },
   })) as SessionLike | null;
 
+  // A signed Better Auth JWT (or API key) is verified against persisted JWKS.
+  // The claim `org_id` is only used after confirming an active membership.
+  const bearer = session ? null : await resolveBearerIdentity(request);
+
   // Anonymous visitors still need the real plan repository for /share/plans/{token};
   // every other module stays unavailable because no identity is resolved.
-  if (!session) {
+  if (!session && !bearer) {
     return {
       deps: createAppDeps({ clock: systemClock, plans: createDrizzlePlanRepository() }),
       identity: null,
     };
   }
 
-  const userId = session.user.id;
+  const userId = session?.user.id ?? bearer!.userId;
   // Membership is resolved from verified session context, never from a raw body/query value.
-  const memberships = await db.query.member.findMany({
-    where: eq(schema.member.userId, userId),
-    with: { organization: true },
-  });
+  const memberships = session
+    ? await db.query.member.findMany({
+        where: eq(schema.member.userId, userId),
+        with: { organization: true },
+      })
+    : [];
   const selectedMembership =
-    memberships.find((item) => item.organizationId === session.session.activeOrganizationId) ??
+    memberships.find((item) => item.organizationId === session?.session.activeOrganizationId) ??
     (memberships.length === 1 ? memberships[0] : undefined);
-  const activeOrganizationId = selectedMembership?.organizationId ?? null;
-  const churchRole: ActorContext["role"] = toChurchRole(selectedMembership?.role);
+  const activeOrganizationId = session
+    ? (selectedMembership?.organizationId ?? null)
+    : bearer!.organizationId;
+  const churchRole: ActorContext["role"] = session
+    ? toChurchRole(selectedMembership?.role)
+    : bearer!.role;
 
   // Ministerial identity: person record plus department/leadership memberships.
-  let personId: string | null = null;
-  let departmentIds: readonly string[] = [];
-  let ledDepartmentIds: readonly string[] = [];
-  if (activeOrganizationId) {
+  let personId: string | null = bearer?.personId ?? null;
+  let departmentIds: readonly string[] = bearer?.departmentIds ?? [];
+  let ledDepartmentIds: readonly string[] = bearer?.ledDepartmentIds ?? [];
+  if (session && activeOrganizationId) {
     const person = await db.query.person.findFirst({
       where: and(
         eq(schema.person.organizationId, activeOrganizationId),
@@ -124,13 +141,15 @@ export async function createV1Context(request: Request): Promise<{
   }
 
   const isBootstrapped =
-    Boolean(session.user.emailVerified) && isBootstrapSuperAdminEmail(session.user.email);
-  const platformRole: PlatformRole =
-    isSuperAdminRole(session.user.role) || isBootstrapped
+    Boolean(session?.user.emailVerified) && isBootstrapSuperAdminEmail(session?.user.email ?? null);
+  const platformRole: PlatformRole = session
+    ? isSuperAdminRole(session.user.role) || isBootstrapped
       ? "super_admin"
       : session.user.role === "admin"
         ? "admin"
-        : "user";
+        : "user"
+    : // JWT callers never inherit platform elevation from a church role claim.
+      "user";
 
   // #6: platform permission checks and platform table reads happen only for real operators.
   let platformStatements: readonly PlatformStatement[] = [];
@@ -150,19 +169,21 @@ export async function createV1Context(request: Request): Promise<{
   const identity: ResolvedIdentity = {
     actor: createActorContext({
       userId,
-      email: session.user.email,
-      emailVerified: Boolean(session.user.emailVerified),
+      email: session?.user.email ?? bearer!.email,
+      emailVerified: Boolean(session?.user.emailVerified ?? bearer!.emailVerified),
       organizationId: activeOrganizationId,
       personId,
       role: churchRole,
       departmentIds,
       ledDepartmentIds,
-      scopes: [
-        ...scopesForChurchRole(churchRole),
-        ...(platformRole === "super_admin" ? scopesForPlatformRole(platformRole) : []),
-      ],
-      authType: "session",
-      impersonatorId: session.session.impersonatedBy ?? undefined,
+      scopes: session
+        ? [
+            ...scopesForChurchRole(churchRole),
+            ...(platformRole === "super_admin" ? scopesForPlatformRole(platformRole) : []),
+          ]
+        : bearer!.scopes,
+      authType: session ? "session" : "bearer",
+      impersonatorId: session?.session.impersonatedBy ?? undefined,
       requestId: crypto.randomUUID(),
     }),
     platformRole,
@@ -172,10 +193,10 @@ export async function createV1Context(request: Request): Promise<{
   const clock = systemClock;
   // A verified session id is the only safe session locator: raw cookies may be
   // prefixed (`__Secure-`) or carry an HMAC signature that is not stored in DB.
-  const operatorLookupNeeded = Boolean(session.session.impersonatedBy);
+  const operatorLookupNeeded = Boolean(session?.session.impersonatedBy);
   const deps: AppDeps = createAppDeps({
     clock,
-    auth: createDrizzleAuthRepository(clock, session.session.id),
+    auth: createDrizzleAuthRepository(clock, session?.session.id ?? null),
     organizations: createDrizzleOrganizationRepository(),
     permissions: createDrizzlePermissionRepository(),
     people: createDrizzlePeopleRepository(),
@@ -187,7 +208,13 @@ export async function createV1Context(request: Request): Promise<{
     attendance: createDrizzleAttendanceRepository(),
     songs: createDrizzleSongRepository(),
     lyrics: createLyricsSearchAdapter(),
-    jobs: createPlanPdfJobPort(),
+    communication: createDrizzleCommunicationRepository(clock),
+    tasks: createDrizzleTaskRepository(clock),
+    youVersion: createYouVersionAdapter(),
+    jobs: createDrizzleJobRepository(),
+    storage: createDrizzleStorageAdapter(),
+    ...createHostChannels(),
+    pdfJobs: createPlanPdfJobPort(),
     platform:
       platformRole === "super_admin" || operatorLookupNeeded
         ? createDrizzlePlatformRepository(activeOrganizationId, userId)
