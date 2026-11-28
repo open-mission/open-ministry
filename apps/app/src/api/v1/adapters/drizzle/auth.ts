@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -10,7 +10,7 @@ import { normalizeInvitationStatus, toChurchRole } from "../../helpers";
 
 export function createDrizzleAuthRepository(
   clock: ClockPort,
-  sessionToken: string | null,
+  sessionId: string | null,
 ): AuthRepositoryPort {
   return {
     async getUser(userId) {
@@ -42,12 +42,12 @@ export function createDrizzleAuthRepository(
     async getActiveOrganizationId() {
       return null;
     },
-    async setActiveOrganizationId(_userId, organizationId) {
-      if (!sessionToken) return;
+    async setActiveOrganizationId(userId, organizationId) {
+      if (!sessionId) return;
       await db
         .update(schema.session)
         .set({ activeOrganizationId: organizationId })
-        .where(eq(schema.session.token, sessionToken));
+        .where(and(eq(schema.session.id, sessionId), eq(schema.session.userId, userId)));
     },
     async listInvitations(organizationId) {
       const rows = await db.query.invitation.findMany({
@@ -106,13 +106,20 @@ export function createDrizzleAuthRepository(
       return record;
     },
     async updateInvitation(invitationId, patch) {
+      const current = await this.findInvitation(invitationId);
+      if (!current) throw new Error(`Invitation ${invitationId} not found.`);
       await db
         .update(schema.invitation)
         .set({
           ...(patch.status ? { status: patch.status } : {}),
           ...(patch.expiresAt ? { expiresAt: patch.expiresAt } : {}),
         })
-        .where(eq(schema.invitation.id, invitationId));
+        .where(
+          and(
+            eq(schema.invitation.id, invitationId),
+            eq(schema.invitation.organizationId, current.organizationId),
+          ),
+        );
       const updated = await this.findInvitation(invitationId);
       if (!updated) throw new Error(`Invitation ${invitationId} not found.`);
       return updated;

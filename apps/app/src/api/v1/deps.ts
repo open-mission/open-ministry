@@ -27,7 +27,7 @@ import {
   createDrizzlePermissionRepository,
   createDrizzlePlatformRepository,
 } from "./adapters/drizzle";
-import { readSessionToken, toChurchRole } from "./helpers";
+import { toChurchRole } from "./helpers";
 import {
   createBetterAuthImpersonationPort,
   createSharedRateLimitPort,
@@ -42,6 +42,7 @@ type SessionLike = {
     role?: string | null;
   };
   session: {
+    id: string;
     activeOrganizationId?: string | null;
     impersonatedBy?: string | null;
   };
@@ -114,15 +115,17 @@ export async function createV1Context(request: Request): Promise<{
     platformStatements,
   };
 
-  const sessionToken = readSessionToken(request.headers.get("cookie"));
   const clock = systemClock;
+  // A verified session id is the only safe session locator: raw cookies may be
+  // prefixed (`__Secure-`) or carry an HMAC signature that is not stored in DB.
+  const operatorLookupNeeded = Boolean(session.session.impersonatedBy);
   const deps: AppDeps = createAppDeps({
     clock,
-    auth: createDrizzleAuthRepository(clock, sessionToken),
+    auth: createDrizzleAuthRepository(clock, session.session.id),
     organizations: createDrizzleOrganizationRepository(),
     permissions: createDrizzlePermissionRepository(),
     platform:
-      platformRole === "super_admin"
+      platformRole === "super_admin" || operatorLookupNeeded
         ? createDrizzlePlatformRepository(activeOrganizationId, userId)
         : undefined,
     impersonation: createBetterAuthImpersonationPort(request),

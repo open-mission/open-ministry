@@ -1,5 +1,7 @@
 import { InMemoryRateLimiter } from "@openministry/core";
 
+import { isBootstrapSuperAdminEmail } from "../../lib/platform/super-admin-emails";
+
 /** Pure helpers shared by the v1 adapters — safe to unit test without server-only modules. */
 
 /** One process-wide limiter; never recreated per request. */
@@ -19,11 +21,16 @@ export function maskPlain(value: string): string {
   return value.length <= 4 ? "••••" : `••••${value.slice(-4)}`;
 }
 
-export function readSessionToken(cookieHeader: string | null): string | null {
-  if (!cookieHeader) return null;
-  for (const part of cookieHeader.split(";")) {
-    const [name, ...rest] = part.trim().split("=");
-    if (name === "better-auth.session_token") return decodeURIComponent(rest.join("="));
-  }
-  return null;
+/** Bootstrap operators are protected from impersonation even before their role is persisted. */
+export const isBootstrapTargetEmail = isBootstrapSuperAdminEmail;
+
+/** Never expose ciphertext tails when decryption fails or the secret is absent. */
+export function maskStoredSecret(
+  secret: string | null | undefined,
+  decrypt: (value: string) => string | null,
+): string {
+  if (!secret) return "••••";
+  const plain = decrypt(secret);
+  if (plain === null) return "••••";
+  return plain.length <= 4 ? "••••" : `••••${plain.slice(-4)}`;
 }

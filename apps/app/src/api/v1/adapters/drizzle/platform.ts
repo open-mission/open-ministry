@@ -13,12 +13,10 @@ import type {
   WhatsappProviderInput,
 } from "@openministry/core";
 
-import { maskPlain, toChurchRole } from "../../helpers";
+import { isBootstrapTargetEmail, maskPlain, maskStoredSecret, toChurchRole } from "../../helpers";
 
 function mask(secret: string | null): string {
-  if (!secret) return "••••";
-  const plain = decryptSecret(secret) ?? secret;
-  return plain.length <= 4 ? "••••" : `••••${plain.slice(-4)}`;
+  return maskStoredSecret(secret, decryptSecret);
 }
 
 export function createDrizzlePlatformRepository(
@@ -180,7 +178,7 @@ export function createDrizzlePlatformRepository(
           .split(",")
           .map((value) => value.trim().toLowerCase())
           .includes("super_admin"),
-        isBootstrap: false,
+        isBootstrap: isBootstrapTargetEmail(user.email),
         organizationIds: memberships.map((item) => item.organizationId),
         organizationRole: toChurchRole(role),
       } satisfies ImpersonationTarget;
