@@ -19,14 +19,8 @@ export function canManageTarget(
   return actor.ledDepartmentIds.some((id) => targetDepartmentIds.includes(id));
 }
 
-export function canReadTarget(
-  actor: ActorContext,
-  targetPersonId: string,
-  targetDepartmentIds: readonly string[] = [],
-): boolean {
-  if (canManageTarget(actor, targetPersonId, targetDepartmentIds)) return true;
-  return actor.departmentIds.some((id) => targetDepartmentIds.includes(id));
-}
+/** Reading someone else's weekly notes follows the same leadership boundary as editing. */
+export const canReadTarget = canManageTarget;
 
 export function assertCanEditTarget(
   actor: ActorContext,

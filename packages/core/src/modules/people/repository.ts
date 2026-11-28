@@ -1,6 +1,6 @@
 import { paginate, type Page } from "../../shared/pagination";
 import type { ClockPort } from "../../shared/clock";
-import type { AssignmentSummary, MoodRecord, PeopleRepositoryPort, PersonRecord } from "./ports";
+import type { MoodRecord, PeopleRepositoryPort, PersonRecord } from "./ports";
 import type { MoodInput, PersonInput, UpdatePersonInput } from "./schemas";
 import { isBirthdayInMonth } from "./policy";
 
@@ -10,10 +10,14 @@ export function createInMemoryPeopleRepository(clock: ClockPort, seed: {
   people?: readonly PersonRecord[];
   moods?: readonly MoodRecord[];
   departmentIds?: Readonly<Record<string, readonly string[]>>;
+  departmentMembers?: Readonly<Record<string, readonly string[]>>;
+  memberUserIds?: readonly string[];
 } = {}): PeopleRepositoryPort {
   const people: Mutable<PersonRecord>[] = (seed.people ?? []).map((item) => ({ ...item }));
   const moods: Mutable<MoodRecord>[] = (seed.moods ?? []).map((item) => ({ ...item }));
   const departments = new Map(Object.entries(seed.departmentIds ?? {}));
+  const departmentMembers = seed.departmentMembers ?? {};
+  const memberUserIds = new Set(seed.memberUserIds ?? []);
   let sequence = 0;
 
   const scoped = (organizationId: string, personId: string): Mutable<PersonRecord> | undefined =>
@@ -100,8 +104,14 @@ export function createInMemoryPeopleRepository(clock: ClockPort, seed: {
       const person = scoped(organizationId, personId);
       return person ? (departments.get(person.id) ?? []) : [];
     },
+    async listPersonIdsByDepartments(_organizationId, departmentIds) {
+      return [...new Set(departmentIds.flatMap((id) => [...(departmentMembers[id] ?? [])]))];
+    },
+    async hasOrganizationMembership(_organizationId, userId) {
+      return memberUserIds.has(userId);
+    },
     async listAssignments() {
-      return [] as readonly AssignmentSummary[];
+      return [];
     },
     async listMoods(organizationId, personId, limit) {
       return moods
@@ -109,9 +119,14 @@ export function createInMemoryPeopleRepository(clock: ClockPort, seed: {
         .slice(0, limit)
         .map((item) => ({ ...item }));
     },
-    async listOrganizationMoods(organizationId, since) {
+    async listOrganizationMoods(organizationId, since, personIds) {
       return moods
-        .filter((item) => item.organizationId === organizationId && item.date >= since)
+        .filter(
+          (item) =>
+            item.organizationId === organizationId &&
+            item.date >= since &&
+            (!personIds || personIds.includes(item.personId)),
+        )
         .map((item) => ({ ...item }));
     },
     async upsertMood(organizationId, personId, userId, date, input: MoodInput) {

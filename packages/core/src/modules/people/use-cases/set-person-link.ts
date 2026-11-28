@@ -1,4 +1,4 @@
-import { conflictError, notFoundError } from "../../../shared/errors";
+import { conflictError, forbiddenError, notFoundError } from "../../../shared/errors";
 import { requireOrganizationId, type ActorContext } from "../../../shared/actor";
 import { assertCanManagePeople } from "../policy";
 import type { PeopleDeps } from "./types";
@@ -19,6 +19,9 @@ export async function setPersonLink(
     throw conflictError("Person is already linked; use force to replace the link.");
   }
   if (userId) {
+    if (!(await deps.people.hasOrganizationMembership(organizationId, userId))) {
+      throw forbiddenError("User is not a member of this church.");
+    }
     const other = await deps.people.findByUserId(organizationId, userId);
     if (other && other.id !== personId) {
       throw conflictError("This user is already linked to another person in this church.");

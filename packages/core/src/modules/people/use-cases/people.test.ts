@@ -2,11 +2,14 @@ import { describe, expect, it } from "bun:test";
 import { createAppDeps } from "../../../container";
 import { createActorContext } from "../../../shared/actor";
 import { FixedClock } from "../../../shared/clock";
+import { createInMemoryPeopleRepository } from "../repository";
 import { createPerson } from "./create-person";
 import { deletePerson } from "./delete-person";
 import { getPerson } from "./get-person";
 import { getMoodOverview } from "./get-mood-overview";
 import { saveMood } from "./save-mood";
+import { setPersonLink } from "./set-person-link";
+import { listPeople } from "./list-people";
 
 const now = new Date("2026-01-01T12:00:00.000Z");
 const base = {
@@ -81,6 +84,62 @@ describe("people use cases", () => {
     const saved = await saveMood(deps, withPerson, { score: 5, needsPrayer: true });
     expect(saved.date).toBe("2026-01-01");
     expect(saved.score).toBe(5);
+  });
+
+  it("rejects linking a person to a user from another church", async () => {
+    const clock = new FixedClock(now);
+    const deps = createAppDeps({
+      clock,
+      people: createInMemoryPeopleRepository(clock, { memberUserIds: ["admin-1"] }),
+    });
+    const person = await deps.people.create("org-1", { name: "Maria", email: "maria@church.test" });
+    await expect(setPersonLink(deps, admin, person.id, "outsider-user", true)).rejects.toThrow(
+      "not a member of this church",
+    );
+    await expect(setPersonLink(deps, admin, person.id, "admin-1", false)).resolves.toMatchObject({
+      userId: "admin-1",
+    });
+  });
+
+  it("scopes the mood overview to led departments for non-admins", async () => {
+    const clock = new FixedClock(now);
+    const deps = createAppDeps({
+      clock,
+      people: createInMemoryPeopleRepository(clock, {
+        departmentMembers: { "dept-1": ["person-1"], "dept-2": ["person-2"] },
+      }),
+    });
+    await deps.people.upsertMood("org-1", "person-2", "u2", "2025-12-31", {
+      score: 1,
+      needsPrayer: true,
+      needsTalk: false,
+    });
+    const leaderOverview = await getMoodOverview(deps, leader);
+    expect(leaderOverview.total).toBe(0);
+    const adminOverview = await getMoodOverview(deps, admin);
+    expect(adminOverview.total).toBe(1);
+    expect(adminOverview.prayerRequests).toBe(1);
+  });
+
+  it("masks third-party PII in the non-admin directory", async () => {
+    const deps = setup();
+    const person = await deps.people.create("org-1", {
+      name: "Maria",
+      email: "maria@church.test",
+      phone: "11999999999",
+      birthday: "1990-01-01",
+    });
+    const adminPage = await listPeople(deps, admin, { page: 1, limit: 20 });
+    expect(adminPage.items[0].email).toBe("maria@church.test");
+    const volunteerPage = await listPeople(deps, createActorContext({ ...volunteer, personId: person.id }), {
+      page: 1,
+      limit: 20,
+    });
+    expect(volunteerPage.items).toHaveLength(1);
+    expect(volunteerPage.items[0].email).toBeNull();
+    expect(volunteerPage.items[0].phone).toBeNull();
+    expect(volunteerPage.items[0].birthday).toBeNull();
+    expect(volunteerPage.items[0].userId).toBeNull();
   });
 
   it("requires force to delete a linked person", async () => {

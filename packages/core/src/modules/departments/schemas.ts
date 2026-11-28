@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { moduleKeySchema } from "../permissions/schemas";
 
 export const departmentSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -11,7 +12,7 @@ export const departmentMemberSchema = z.object({
 });
 
 export const departmentModuleSchema = z.object({
-  moduleKey: z.string().min(1),
+  moduleKey: moduleKeySchema,
   enabled: z.boolean(),
 });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createAppDeps } from "../../../container";
+import { departmentModuleSchema } from "../schemas";
 import { createActorContext } from "../../../shared/actor";
 import { FixedClock } from "../../../shared/clock";
 import { createDepartment } from "./create-department";
@@ -66,6 +67,19 @@ describe("department use cases", () => {
     await expect(setDepartmentModule(deps, admin, "dept-1", { moduleKey: "rehearsals", enabled: true })).resolves.toMatchObject({ enabled: true });
     const impersonating = createActorContext({ ...admin, impersonatorId: "platform-1" });
     await expect(setDepartmentModule(deps, impersonating, "dept-1", { moduleKey: "rehearsals", enabled: true })).rejects.toThrow("impersonation");
+  });
+
+  it("validates module keys and checks the church module barrier for every enabled module", async () => {
+    expect(() => departmentModuleSchema.parse({ moduleKey: "bogus", enabled: true })).toThrow();
+    const deps = setup();
+    await deps.departments.create("org-1", { name: "Louvor" });
+    await expect(
+      setDepartmentModule(deps, admin, "dept-1", { moduleKey: "tasks", enabled: true }),
+    ).rejects.toThrow("disabled");
+    await deps.permissions.setModuleEnabled("org-1", "tasks", true);
+    await expect(
+      setDepartmentModule(deps, admin, "dept-1", { moduleKey: "tasks", enabled: true }),
+    ).resolves.toMatchObject({ moduleKey: "tasks", enabled: true });
   });
 
   it("restricts experience writes to leaders and admins", async () => {

@@ -56,6 +56,11 @@ describe("availability use cases", () => {
     ).rejects.toThrow("impersonation");
   });
 
+  it("does not expose another member's weekly notes to a peer", async () => {
+    const deps = setup();
+    await expect(getWeekly(deps, member, "person-2")).rejects.toThrow("cannot view availability");
+  });
+
   it("requires periods when a block is not all-day", async () => {
     const deps = setup();
     await expect(
@@ -69,6 +74,34 @@ describe("availability use cases", () => {
     });
     expect(saved.allDay).toBe(false);
     expect(saved.reason).toBe("medical");
+  });
+
+  it("never degrades an empty allow-list into an organization-wide query", async () => {
+    const deps = setup();
+    await deps.availability.saveUnavailability("org-1", "person-2", {
+      date: "2026-06-20",
+      allDay: true,
+      periods: [],
+      reason: "private",
+    });
+    const noPerson = createActorContext({ ...member, personId: null });
+    expect(await getTeamAvailability(deps, noPerson, { from: "2026-06-01", to: "2026-06-30" })).toEqual([]);
+    const otherDepartment = await getTeamAvailability(deps, leader, {
+      from: "2026-06-01",
+      to: "2026-06-30",
+      departmentId: "dept-9",
+    });
+    expect(otherDepartment).toEqual([]);
+    expect(
+      await deps.availability.findByDate("org-1", "2026-06-01", "2026-06-30", []),
+    ).toEqual([]);
+  });
+
+  it("validates the date range with a domain validation error", async () => {
+    const deps = setup();
+    await expect(
+      getTeamAvailability(deps, admin, { from: "2026-06-30", to: "2026-06-01" }),
+    ).rejects.toMatchObject({ code: "VALIDATION_ERROR" });
   });
 
   it("hides reasons from leaders in the aggregated view", async () => {

@@ -1,4 +1,5 @@
 import { requireOrganizationId, type ActorContext } from "../../../shared/actor";
+import { validationError } from "../../../shared/errors";
 import { aggregateQuerySchema, type AggregateQueryInput } from "../schemas";
 import { revealReason } from "../policy";
 import { aggregateEntry } from "../repository";
@@ -12,7 +13,7 @@ export async function getTeamAvailability(
 ) {
   const organizationId = requireOrganizationId(actor);
   const query = aggregateQuerySchema.parse(input);
-  if (query.from > query.to) throw new Error("from must be before to.");
+  if (query.from > query.to) throw validationError("from must be before to.");
   let personIds: string[] | undefined;
   if (actor.role !== "owner" && actor.role !== "admin") {
     const visible = new Set<string>();
@@ -32,6 +33,8 @@ export async function getTeamAvailability(
     ]);
     personIds = personIds ? personIds.filter((id) => members.includes(id)) : [...members];
   }
+  // An empty explicit allow-list must never degrade into "no filter".
+  if (personIds !== undefined && personIds.length === 0) return [];
   const blocks = await deps.availability.findByDate(organizationId, query.from, query.to, personIds);
   const ids = [...new Set(blocks.map((item) => item.personId))];
   const names = await deps.availability.listPersonNames(organizationId, ids);

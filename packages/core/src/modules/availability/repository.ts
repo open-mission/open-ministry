@@ -92,6 +92,7 @@ export function createInMemoryAvailabilityRepository(
       if (index >= 0) blocks.splice(index, 1);
     },
     async findByDate(organizationId, from, to, personIds) {
+      if (personIds !== undefined && personIds.length === 0) return [];
       return blocks
         .filter(
           (item) =>

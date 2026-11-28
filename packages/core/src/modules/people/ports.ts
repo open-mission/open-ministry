@@ -50,8 +50,10 @@ export interface PeopleRepositoryPort {
   remove(organizationId: string, personId: string): Promise<void>;
   setLink(organizationId: string, personId: string, userId: string | null): Promise<void>;
   listDepartmentIds(organizationId: string, personId: string): Promise<readonly string[]>;
+  listPersonIdsByDepartments(organizationId: string, departmentIds: readonly string[]): Promise<readonly string[]>;
+  hasOrganizationMembership(organizationId: string, userId: string): Promise<boolean>;
   listAssignments(organizationId: string, personId: string): Promise<readonly AssignmentSummary[]>;
   listMoods(organizationId: string, personId: string, limit: number): Promise<readonly MoodRecord[]>;
-  listOrganizationMoods(organizationId: string, since: string): Promise<readonly MoodRecord[]>;
+  listOrganizationMoods(organizationId: string, since: string, personIds?: readonly string[]): Promise<readonly MoodRecord[]>;
   upsertMood(organizationId: string, personId: string, userId: string, date: string, input: MoodInput): Promise<MoodRecord>;
 }

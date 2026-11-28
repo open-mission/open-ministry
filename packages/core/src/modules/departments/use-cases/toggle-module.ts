@@ -13,8 +13,8 @@ export async function setDepartmentModule(
 ) {
   assertCanManageDepartment(actor, departmentId);
   const organizationId = requireOrganizationId(actor);
-  if (input.enabled && input.moduleKey === "rehearsals") {
-    await assertModuleEnabled(deps.permissions, actor, "rehearsals");
+  if (input.enabled) {
+    await assertModuleEnabled(deps.permissions, actor, input.moduleKey);
   }
   await deps.departments.setModule(organizationId, departmentId, input.moduleKey, input.enabled);
   await deps.audit.record({

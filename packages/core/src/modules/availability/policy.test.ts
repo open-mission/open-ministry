@@ -29,9 +29,9 @@ describe("availability policy", () => {
     expect(() => assertCanEditTarget(member, "person-2")).toThrow("cannot edit availability");
   });
 
-  it("lets members of the same department read but not edit", () => {
+  it("does not let peers read weekly notes even in the same department", () => {
     const sameDepartment = createActorContext({ ...base, departmentIds: ["dept-1"] });
-    expect(canReadTarget(sameDepartment, "person-2", ["dept-1"])).toBe(true);
+    expect(canReadTarget(sameDepartment, "person-2", ["dept-1"])).toBe(false);
     expect(canManageTarget(sameDepartment, "person-2", ["dept-1"])).toBe(false);
   });
 

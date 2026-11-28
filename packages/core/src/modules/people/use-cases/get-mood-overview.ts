@@ -1,4 +1,4 @@
-import { requireOrganizationId, type ActorContext } from "../../../shared/actor";
+import { isOrganizationAdmin, requireOrganizationId, type ActorContext } from "../../../shared/actor";
 import { assertCanViewMoodOverview } from "../policy";
 import { daysAgoKey } from "../date";
 import type { PeopleDeps } from "./types";
@@ -26,7 +26,14 @@ export async function getMoodOverview(
   const organizationId = requireOrganizationId(actor);
   assertCanViewMoodOverview(actor);
   const since = daysAgoKey(deps.clock.now(), Math.min(Math.max(days, 1), 90));
-  const moods = await deps.people.listOrganizationMoods(organizationId, since);
+  let personIds: readonly string[] | undefined;
+  if (!isOrganizationAdmin(actor)) {
+    personIds = await deps.people.listPersonIdsByDepartments(organizationId, actor.ledDepartmentIds);
+    if (actor.personId) {
+      personIds = [...new Set([...personIds, actor.personId])];
+    }
+  }
+  const moods = await deps.people.listOrganizationMoods(organizationId, since, personIds);
   const care = moods.filter(
     (mood) => mood.needsPrayer || mood.needsTalk || mood.score <= 2,
   );
