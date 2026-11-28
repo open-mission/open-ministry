@@ -90,6 +90,87 @@ describe("Wave 4 songs contracts", () => {
     expect((await app.request("/songs")).status).toBe(200);
   });
 
+  it("allows music:read on the read-only transpose operation but not on writes", async () => {
+    const { app, deps, setIdentity } = setup();
+    const song = await seed(deps);
+    setIdentity({
+      actor: createActorContext({ ...admin, authType: "bearer", scopes: ["music:read"] }),
+      platformRole: "user",
+      platformStatements: [],
+    });
+    expect(
+      (await app.request(`/songs/${song.id}/transpose`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ tone: "A" }),
+      })).status,
+    ).toBe(200);
+    const write = await app.request("/songs", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ title: "Hack", tags: [] }),
+    });
+    expect(write.status).toBe(403);
+    expect(((await write.json()) as any).error.code).toBe("SCOPE_REQUIRED");
+  });
+
+  it("returns 404 for a missing song", async () => {
+    const { app, deps, set } = setup();
+    await seed(deps);
+    set(admin);
+    const response = await app.request("/songs/missing-song");
+    expect(response.status).toBe(404);
+  });
+
+  it("blocks readers without a music department on all derived endpoints", async () => {
+    const { app, deps, set } = setup();
+    const song = await seed(deps);
+    const outsider = createActorContext({ ...member, departmentIds: [] });
+    set(outsider);
+    for (const path of [
+      "/songs/offline",
+      `/songs/${song.id}/stage`,
+      `/songs/${song.id}/arrangements`,
+    ]) {
+      expect((await app.request(path)).status).toBe(403);
+    }
+    expect(
+      (
+        await app.request(`/songs/${song.id}/transpose`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ tone: "A" }),
+        })
+      ).status,
+    ).toBe(403);
+  });
+
+  it("rate limits online search and import", async () => {
+    const { app, deps, set } = setup();
+    await seed(deps);
+    set(admin);
+    for (let index = 0; index < 10; index += 1) {
+      await app.request("/songs/search-online?query=teste");
+    }
+    const blocked = await app.request("/songs/search-online?query=teste");
+    expect(blocked.status).toBe(429);
+    expect(((await blocked.json()) as any).error.code).toBe("RATE_LIMITED");
+
+    for (let index = 0; index < 5; index += 1) {
+      await app.request("/songs/import-online", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ externalId: "abc123" }),
+      });
+    }
+    const importBlocked = await app.request("/songs/import-online", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ externalId: "abc123" }),
+    });
+    expect(importBlocked.status).toBe(429);
+  });
+
   it("documents all song routes in OpenAPI 3.1", async () => {
     const { app } = setup();
     const spec = (await (await app.request("/openapi.json")).json()) as any;

@@ -21,6 +21,7 @@ import {
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
+import { enforceRateLimit } from "../middleware/rate-limit";
 import { data } from "./schemas";
 import type { ApiEnv, ApiOptions } from "../types";
 
@@ -102,7 +103,11 @@ export function registerSongRoutes(
       request: { query: z.object({ query: z.string().min(2).max(120) }) },
       responses: { 200: { description: "Results", content: jsonContent(data(z.array(z.unknown()))) }, ...errorResponses },
     }),
-    async (c) => c.json({ data: await searchOnline(deps, c.get("identity").actor, c.req.query()) }),
+    async (c) => {
+      const actor = c.get("identity").actor;
+      await enforceRateLimit(deps, actor, "songs:online-search", 10, 60);
+      return c.json({ data: await searchOnline(deps, actor, c.req.query()) });
+    },
   );
 
   app.openapi(
@@ -116,8 +121,11 @@ export function registerSongRoutes(
       request: { body: { content: jsonContent(z.object({ externalId: z.string().min(1) })), required: true } },
       responses: { 201: { description: "Imported", content: jsonContent(data(z.unknown())) }, ...errorResponses },
     }),
-    async (c) =>
-      c.json({ data: await importOnlineSong(deps, c.get("identity").actor, await c.req.json()) }, 201),
+    async (c) => {
+      const actor = c.get("identity").actor;
+      await enforceRateLimit(deps, actor, "songs:online-import", 5, 60);
+      return c.json({ data: await importOnlineSong(deps, actor, await c.req.json()) }, 201);
+    },
   );
 
   app.openapi(
