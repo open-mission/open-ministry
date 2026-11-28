@@ -167,5 +167,19 @@ export function createDrizzleAvailabilityRepository(): AvailabilityRepositoryPor
         );
       return rows.map((row) => row.departmentId);
     },
+    async listPersonIdsByDepartments(organizationId, departmentIds) {
+      if (!departmentIds.length) return [];
+      const rows = await db
+        .select({ personId: schema.departmentMember.personId })
+        .from(schema.departmentMember)
+        .innerJoin(schema.department, eq(schema.department.id, schema.departmentMember.departmentId))
+        .where(
+          and(
+            eq(schema.department.organizationId, organizationId),
+            inArray(schema.departmentMember.departmentId, [...departmentIds]),
+          ),
+        );
+      return [...new Set(rows.map((row) => row.personId))];
+    },
   };
 }

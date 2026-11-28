@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createAppDeps } from "../../../container";
+import { createInMemoryAvailabilityRepository } from "../repository";
 import { createActorContext } from "../../../shared/actor";
 import { FixedClock } from "../../../shared/clock";
 import { saveWeekly } from "./save-weekly";
@@ -83,5 +84,36 @@ describe("availability use cases", () => {
     expect(leaderView.length).toBe(0);
     expect(adminView[0].reason).toBe("private reason");
     await expect(listUnavailability(deps, member, "person-2")).rejects.toThrow("cannot view availability");
+  });
+
+  it("includes members of led departments and honors the department filter", async () => {
+    const clock = new FixedClock(now);
+    const deps = createAppDeps({
+      clock,
+      availability: createInMemoryAvailabilityRepository(clock, {
+        departmentMembers: { "dept-1": ["person-2"] },
+      }),
+    });
+    await deps.availability.saveUnavailability("org-1", "person-2", {
+      date: "2026-06-20",
+      allDay: true,
+      periods: [],
+      reason: "private reason",
+    });
+    const leaderView = await getTeamAvailability(deps, leader, { from: "2026-06-01", to: "2026-06-30" });
+    expect(leaderView).toHaveLength(1);
+    expect(leaderView[0].reason).toBeNull();
+    const filtered = await getTeamAvailability(deps, leader, {
+      from: "2026-06-01",
+      to: "2026-06-30",
+      departmentId: "dept-1",
+    });
+    expect(filtered).toHaveLength(1);
+    const otherDepartment = await getTeamAvailability(deps, leader, {
+      from: "2026-06-01",
+      to: "2026-06-30",
+      departmentId: "dept-9",
+    });
+    expect(otherDepartment).toHaveLength(0);
   });
 });

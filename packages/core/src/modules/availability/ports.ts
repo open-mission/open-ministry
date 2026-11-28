@@ -41,4 +41,5 @@ export interface AvailabilityRepositoryPort {
   findByDate(organizationId: string, from: string, to: string, personIds?: readonly string[]): Promise<readonly UnavailabilityRecord[]>;
   listPersonNames(organizationId: string, personIds: readonly string[]): Promise<Readonly<Record<string, string>>>;
   listDepartmentIds(organizationId: string, personId: string): Promise<readonly string[]>;
+  listPersonIdsByDepartments(organizationId: string, departmentIds: readonly string[]): Promise<readonly string[]>;
 }

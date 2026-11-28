@@ -15,10 +15,22 @@ export async function getTeamAvailability(
   if (query.from > query.to) throw new Error("from must be before to.");
   let personIds: string[] | undefined;
   if (actor.role !== "owner" && actor.role !== "admin") {
-    if (!actor.personId) return [];
-    personIds = actor.ledDepartmentIds.length
-      ? [actor.personId]
-      : [actor.personId];
+    const visible = new Set<string>();
+    if (actor.personId) visible.add(actor.personId);
+    if (actor.ledDepartmentIds.length) {
+      const managed = await deps.availability.listPersonIdsByDepartments(
+        organizationId,
+        actor.ledDepartmentIds,
+      );
+      managed.forEach((id) => visible.add(id));
+    }
+    personIds = [...visible];
+  }
+  if (query.departmentId) {
+    const members = await deps.availability.listPersonIdsByDepartments(organizationId, [
+      query.departmentId,
+    ]);
+    personIds = personIds ? personIds.filter((id) => members.includes(id)) : [...members];
   }
   const blocks = await deps.availability.findByDate(organizationId, query.from, query.to, personIds);
   const ids = [...new Set(blocks.map((item) => item.personId))];

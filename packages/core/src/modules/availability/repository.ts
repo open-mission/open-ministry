@@ -17,7 +17,11 @@ export function emptyWeek(): readonly WeeklyDayRecord[] {
   }));
 }
 
-export function createInMemoryAvailabilityRepository(clock: ClockPort): AvailabilityRepositoryPort {
+export function createInMemoryAvailabilityRepository(
+  clock: ClockPort,
+  seed: { departmentMembers?: Readonly<Record<string, readonly string[]>> } = {},
+): AvailabilityRepositoryPort {
+  const departmentMembers = seed.departmentMembers ?? {};
   const weekly = new Map<string, WeeklyDayRecord[]>();
   const blocks: UnavailabilityRecord[] = [];
   const names = new Map<string, Readonly<Record<string, string>>>();
@@ -104,6 +108,9 @@ export function createInMemoryAvailabilityRepository(clock: ClockPort): Availabi
     },
     async listDepartmentIds() {
       return [];
+    },
+    async listPersonIdsByDepartments(_organizationId, departmentIds) {
+      return [...new Set(departmentIds.flatMap((id) => [...(departmentMembers[id] ?? [])]))];
     },
   };
 }
