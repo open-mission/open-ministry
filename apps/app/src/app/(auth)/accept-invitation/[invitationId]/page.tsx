@@ -13,7 +13,10 @@ import {
 
 import { signOutAction } from "@/app/actions/auth";
 import { AcceptInvitationForm } from "@/components/auth/accept-invitation-form";
+import { OpenMinistrySymbol } from "@/components/brand/openministry-logo";
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { ExpiredLinkState } from "@/components/ui/resilience-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   formatDate,
@@ -263,43 +266,52 @@ function InfoRow({
 
 function InvitationStatusCard({ details }: { details: InvitationDetails }) {
   return (
-    <InvitationCard
-      details={details}
+    <ExpiredLinkState
+      variant="invitation"
+      brand={
+        <>
+          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <OpenMinistrySymbol className="size-4" />
+          </span>
+          <span className="font-heading text-base font-semibold">
+            {details.organization.name}
+          </span>
+        </>
+      }
       title={statusTitle(details.status, details.expiresAt)}
       description={statusDescription(details.status, details.expiresAt)}
-    >
-      <Button asChild variant="outline" className="h-10 w-full" size="lg">
-        <Link href="/">Voltar ao início</Link>
-      </Button>
-    </InvitationCard>
+      primaryAction={
+        <Button asChild className="min-h-11 w-full" size="lg">
+          <Link href="/login">Ir para o login</Link>
+        </Button>
+      }
+      secondaryAction={
+        <Button asChild variant="outline" className="min-h-11 w-full" size="lg">
+          <Link href="/">Voltar ao início</Link>
+        </Button>
+      }
+    />
   );
 }
 
 function InvalidInvitation() {
   return (
-    <div className="space-y-7">
-      <div className="space-y-3">
-        <span className="inline-flex size-11 items-center justify-center rounded-xl bg-destructive/10 text-destructive">
-          <MailIcon className="size-5" />
-        </span>
-        <div className="space-y-2">
-          <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
-            Convite
-          </p>
-          <h1 className="font-heading text-3xl leading-[1.05] tracking-tight">
-            Convite não encontrado
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Este link pode ter expirado ou sido cancelado. Peça um novo convite
-            para a liderança da sua igreja.
-          </p>
-        </div>
-      </div>
-
-      <Button asChild className="h-10 w-full" size="lg">
-        <Link href="/">Voltar ao início</Link>
-      </Button>
-    </div>
+    <ErrorState
+      variant="not-found"
+      badge="CONVITE INDISPONÍVEL"
+      title="Convite não encontrado"
+      description="Este link pode ter expirado ou sido cancelado. Peça um novo convite para a liderança da sua igreja."
+      primaryAction={
+        <Button asChild className="min-h-11 w-full" size="lg">
+          <Link href="/login">Ir para o login</Link>
+        </Button>
+      }
+      secondaryAction={
+        <Button asChild variant="outline" className="min-h-11 w-full" size="lg">
+          <Link href="/">Voltar ao início</Link>
+        </Button>
+      }
+    />
   );
 }
 

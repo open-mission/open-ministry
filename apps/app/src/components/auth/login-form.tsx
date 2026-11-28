@@ -85,16 +85,38 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <div
+        role="tablist"
+        aria-label="Modo de acesso"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-editorial-paper p-1"
+      >
+        <span
+          role="tab"
+          aria-selected="true"
+          className="flex min-h-11 items-center justify-center rounded-lg bg-card text-sm font-semibold text-foreground shadow-2xs"
+        >
+          Entrar
+        </span>
+        <Link
+          role="tab"
+          aria-selected="false"
+          href={withRedirect("/signup", redirectTo)}
+          className="flex min-h-11 items-center justify-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Criar conta
+        </Link>
+      </div>
+
       <div className="space-y-2">
-        <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">
           Acesso
         </p>
-        <h1 className="font-heading text-4xl leading-none tracking-tight">
+        <h1 className="font-heading text-3xl leading-tight tracking-tight sm:text-4xl">
           Bem-vindo de volta
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Entre para continuar cuidando da sua igreja e da sua equipe.
+          Acesse suas escalas, ensaios e a rotina da igreja.
         </p>
       </div>
 
@@ -108,7 +130,7 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
           type="button"
           variant="outline"
           size="lg"
-          className="relative h-10 w-full"
+          className="relative h-11 w-full bg-editorial-paper/60 hover:bg-editorial-paper"
           onClick={handlePasskeySignIn}
           disabled={passkeyPending}
         >
@@ -165,7 +187,7 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
               type="text"
               autoComplete="username"
               placeholder="voce@igreja.com ou @usuario"
-              className="h-10"
+              className="h-11 bg-card"
               aria-invalid={Boolean(state?.fieldErrors?.identifier ?? state?.fieldErrors?.email)}
               required
             />
@@ -189,7 +211,7 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder="Sua senha"
-                className="h-10 pr-11"
+                className="h-11 bg-card pr-11"
                 aria-invalid={Boolean(state?.fieldErrors?.password)}
                 required
               />
@@ -199,7 +221,7 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
                 onMouseDown={(event) => event.preventDefault()}
                 aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
                 title={showPassword ? "Ocultar senha" : "Exibir senha"}
-                className="absolute inset-y-0 right-0 flex h-10 w-10 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="absolute inset-y-0 right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 {showPassword ? (
                   <EyeOffIcon className="size-4" aria-hidden="true" />
@@ -219,11 +241,11 @@ export function LoginForm({ redirectTo, initialError }: LoginFormProps) {
         {state?.error ? <FormAlert>{state.error}</FormAlert> : null}
 
         <SubmitButton
-          className="h-10 w-full"
+          className="h-11 w-full"
           pendingLabel="Entrando..."
           size="lg"
         >
-          Entrar
+          Entrar no OpenMinistry
         </SubmitButton>
       </form>
 

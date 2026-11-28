@@ -33,17 +33,39 @@ export function SignUpForm({ redirectTo }: SignUpFormProps) {
   const [showPassword, setShowPassword] = useState(false);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
+      <div
+        role="tablist"
+        aria-label="Modo de acesso"
+        className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-editorial-paper p-1"
+      >
+        <Link
+          role="tab"
+          aria-selected="false"
+          href={withRedirect("/login", redirectTo)}
+          className="flex min-h-11 items-center justify-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+        >
+          Entrar
+        </Link>
+        <span
+          role="tab"
+          aria-selected="true"
+          className="flex min-h-11 items-center justify-center rounded-lg bg-card text-sm font-semibold text-foreground shadow-2xs"
+        >
+          Criar conta
+        </span>
+      </div>
+
       <div className="space-y-2">
-        <p className="text-xs font-medium tracking-[0.18em] text-primary uppercase">
+        <p className="text-[11px] font-semibold tracking-[0.16em] text-primary uppercase">
           Primeiro passo
         </p>
-        <h1 className="font-heading text-4xl leading-none tracking-tight">
+        <h1 className="font-heading text-3xl leading-tight tracking-tight sm:text-4xl">
           Crie sua conta
         </h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Em poucos minutos sua igreja terá um espaço para organizar pessoas e
-          convites.
+          Em poucos minutos sua igreja terá um espaço para organizar pessoas,
+          escalas e convites.
         </p>
       </div>
 
@@ -153,7 +175,7 @@ export function SignUpForm({ redirectTo }: SignUpFormProps) {
                 type={showPassword ? "text" : "password"}
                 autoComplete="new-password"
                 placeholder="Crie uma senha"
-                className="h-10 pr-11"
+                className="h-11 bg-card pr-11"
                 aria-invalid={Boolean(state?.fieldErrors?.password)}
                 required
               />
@@ -163,7 +185,7 @@ export function SignUpForm({ redirectTo }: SignUpFormProps) {
                 onMouseDown={(event) => event.preventDefault()}
                 aria-label={showPassword ? "Ocultar senha" : "Exibir senha"}
                 title={showPassword ? "Ocultar senha" : "Exibir senha"}
-                className="absolute inset-y-0 right-0 flex h-10 w-10 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                className="absolute inset-y-0 right-0 flex h-11 w-11 items-center justify-center rounded-r-lg text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
               >
                 {showPassword ? (
                   <EyeOffIcon className="size-4" aria-hidden="true" />
