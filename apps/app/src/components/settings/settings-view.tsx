@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { useTheme } from "next-themes";
 
+import { updateUserPreferencesV1 } from "@/lib/api-v1/core-endpoints";
 import { getDepartmentTerminology, parseChurchMetadata } from "@/lib/church";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +58,22 @@ export function SettingsView({
     getServerSnapshot,
   );
   const currentThemeLabel = mounted ? formatThemeLabel(theme) : "Sistema";
+
+  function handleThemeChange(nextTheme: string) {
+    setTheme(nextTheme);
+    if (
+      nextTheme === "system" ||
+      nextTheme === "light" ||
+      nextTheme === "dark"
+    ) {
+      void updateUserPreferencesV1({
+        theme: nextTheme,
+        locale: "pt-BR",
+        emailNotifications: true,
+        whatsappNotifications: true,
+      }).catch(() => undefined);
+    }
+  }
 
   const {
     scope,
@@ -133,7 +150,7 @@ export function SettingsView({
               calendarPreferences={calendarPreferences}
               calendarFeeds={calendarFeeds}
               theme={theme}
-              setTheme={setTheme}
+              setTheme={handleThemeChange}
               mounted={mounted}
               currentThemeLabel={currentThemeLabel}
               organizationName={organization.name}
