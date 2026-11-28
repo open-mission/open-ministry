@@ -3,10 +3,12 @@
 import type { FormEvent } from "react";
 import { toast } from "sonner";
 
+import { toastActionError } from "@/components/ui/feedback-toast";
 import {
   useCreateSongMutation,
   useUpdateSongMutation,
 } from "@/hooks/use-songs";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import { extractLyricsFromChords } from "@/lib/music/chords-utils";
 import { generateStreamingSearchLinks } from "@/lib/music/lyrics-service";
 import type { SongInput } from "@/lib/music/songs-schema";
@@ -127,9 +129,10 @@ export function useSongFormActions({
       setIsMaximized(false);
       onOpenChange(false);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao salvar música.";
-      toast.error(message);
+      toastActionError({
+        message: "Erro ao salvar música.",
+        description: getApiV1ErrorMessage(err),
+      });
     }
   };
 

@@ -7,9 +7,45 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import {
+  createSongV1,
+  deleteSongV1,
+  getOfflineSongsV1,
+  getStageSongV1,
+  updateSongV1,
+  type V1Song,
+  type V1SongInput,
+} from "@/lib/api-v1/songs-endpoints";
 import type { SongInput } from "@/lib/music/songs-schema";
 import { EMPTY_SONG_USAGE } from "@/lib/song-usage";
 import type { SongRecord, SongWithDetails, SongWithUsage } from "@/lib/songs";
+
+function toV1SongInput(data: SongInput): V1SongInput {
+  return {
+    title: data.title,
+    artist: data.artist || undefined,
+    tone: data.tone || undefined,
+    capo: data.capo ?? 0,
+    bpm: data.bpm ?? null,
+    timeSignature: data.timeSignature || undefined,
+    lyrics: data.lyrics || undefined,
+    chords: data.chords || undefined,
+    youtubeUrl: data.youtubeUrl || undefined,
+    youtubeMusicUrl: data.youtubeMusicUrl || undefined,
+    spotifyUrl: data.spotifyUrl || undefined,
+    collection: data.collection || undefined,
+    tags: data.tags ?? [],
+  };
+}
+
+function toSongRecord(song: V1Song): SongRecord {
+  return {
+    ...song,
+    createdById: null,
+    createdAt: new Date(song.createdAt),
+    updatedAt: new Date(song.updatedAt),
+  };
+}
 
 export type SongsApiResponse = {
   songs: SongWithUsage[];
@@ -27,6 +63,8 @@ export const songKeys = {
     [...songKeys.lists(), filters ?? {}] as const,
   details: () => [...songKeys.all, "detail"] as const,
   detail: (id: string) => [...songKeys.details(), id] as const,
+  stage: (id: string) => [...songKeys.all, "stage", id] as const,
+  offline: (limit = 100) => [...songKeys.all, "offline", limit] as const,
 };
 
 async function fetchSongs(search?: string): Promise<SongsApiResponse> {
@@ -53,18 +91,8 @@ async function fetchSong(songId: string): Promise<SongApiResponse> {
 }
 
 async function createSongRequest(data: SongInput): Promise<{ song: SongRecord }> {
-  const response = await fetch("/api/songs", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || "Erro ao criar música.");
-  }
-
-  return response.json();
+  const res = await createSongV1(toV1SongInput(data));
+  return { song: toSongRecord(res.data) };
 }
 
 async function updateSongRequest({
@@ -74,31 +102,31 @@ async function updateSongRequest({
   songId: string;
   data: SongInput;
 }): Promise<{ song: SongWithDetails | SongRecord }> {
-  const response = await fetch(`/api/songs/${encodeURIComponent(songId)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(data),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || "Erro ao atualizar música.");
-  }
-
-  return response.json();
+  const res = await updateSongV1(songId, toV1SongInput(data));
+  return { song: toSongRecord(res.data) };
 }
 
 async function deleteSongRequest(songId: string): Promise<{ ok: boolean; songId: string }> {
-  const response = await fetch(`/api/songs/${encodeURIComponent(songId)}`, {
-    method: "DELETE",
+  await deleteSongV1(songId);
+  return { ok: true, songId };
+}
+
+export function useStageSongQuery(songId: string, enabled = true) {
+  return useQuery({
+    queryKey: songKeys.stage(songId),
+    queryFn: async () => (await getStageSongV1(songId)).data,
+    enabled: Boolean(songId) && enabled,
+    staleTime: 5 * 60 * 1000,
   });
+}
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || "Erro ao excluir música.");
-  }
-
-  return response.json();
+export function useOfflineSongsQuery(limit = 100, enabled = true) {
+  return useQuery({
+    queryKey: songKeys.offline(limit),
+    queryFn: async () => (await getOfflineSongsV1({ limit })).data,
+    enabled,
+    staleTime: 5 * 60 * 1000,
+  });
 }
 
 export function useSongsQuery(options?: {

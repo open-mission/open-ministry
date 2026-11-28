@@ -1,7 +1,6 @@
 "use client";
 
 import { toast } from "sonner";
-import { Loader2Icon } from "lucide-react";
 
 import { useDeleteSongMutation } from "@/hooks/use-songs";
 import {
@@ -13,7 +12,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { LoadingButton } from "@/components/ui/loading-state";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 
 type DeleteSongDialogProps = {
   open: boolean;
@@ -40,9 +41,13 @@ export function DeleteSongDialog({
       onSongDeleted?.(songId);
       onOpenChange(false);
     } catch (err: unknown) {
-      const message =
-        err instanceof Error ? err.message : "Erro ao excluir música.";
-      toast.error(message);
+      toastActionError({
+        message: "Erro ao excluir música.",
+        description: getApiV1ErrorMessage(err),
+        onRetry: () => {
+          void handleDelete();
+        },
+      });
     }
   };
 
@@ -59,16 +64,16 @@ export function DeleteSongDialog({
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isPending}>Cancelar</AlertDialogCancel>
-          <Button
+          <LoadingButton
             type="button"
             variant="destructive"
-            disabled={isPending}
+            loading={isPending}
+            loadingLabel="Excluindo…"
             onClick={handleDelete}
             className="gap-1.5"
           >
-            {isPending ? <Loader2Icon className="size-4 animate-spin" /> : null}
             Excluir música
-          </Button>
+          </LoadingButton>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
