@@ -6,3 +6,7 @@ export { createDrizzlePlatformRepository } from "./platform";
 export { createDrizzlePeopleRepository } from "./people";
 export { createDrizzleDepartmentRepository } from "./departments";
 export { createDrizzleAvailabilityRepository } from "./availability";
+export { createDrizzleEventRepository } from "./events";
+export { createDrizzleScheduleRepository } from "./schedules";
+export { createDrizzlePlanRepository } from "./plans";
+export { createDrizzleAttendanceRepository } from "./attendance";

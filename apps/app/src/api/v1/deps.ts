@@ -29,10 +29,15 @@ import {
   createDrizzlePeopleRepository,
   createDrizzleDepartmentRepository,
   createDrizzleAvailabilityRepository,
+  createDrizzleEventRepository,
+  createDrizzleScheduleRepository,
+  createDrizzlePlanRepository,
+  createDrizzleAttendanceRepository,
 } from "./adapters/drizzle";
 import { toChurchRole } from "./helpers";
 import {
   createBetterAuthImpersonationPort,
+  createPlanPdfJobPort,
   createSharedRateLimitPort,
 } from "./adapters/runtime";
 
@@ -167,6 +172,11 @@ export async function createV1Context(request: Request): Promise<{
     people: createDrizzlePeopleRepository(),
     departments: createDrizzleDepartmentRepository(),
     availability: createDrizzleAvailabilityRepository(),
+    events: createDrizzleEventRepository(),
+    schedules: createDrizzleScheduleRepository(),
+    plans: createDrizzlePlanRepository(),
+    attendance: createDrizzleAttendanceRepository(),
+    jobs: createPlanPdfJobPort(),
     platform:
       platformRole === "super_admin" || operatorLookupNeeded
         ? createDrizzlePlatformRepository(activeOrganizationId, userId)
