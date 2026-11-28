@@ -9,7 +9,6 @@ import {
   ClockIcon,
   DownloadIcon,
   GlobeIcon,
-  LockIcon,
   MapPinIcon,
   Music2Icon,
   UserIcon,
@@ -23,8 +22,9 @@ import { formatEventFullDate, formatEventTimeRange } from "@/lib/events";
 import { eventKindLabels, type EventKind } from "@/lib/event-options";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StandardEmptyState } from "@/components/ui/empty-state";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 
 export const metadata: Metadata = {
   title: "Cronograma do Culto ou Evento | OpenMinistry",
@@ -71,17 +71,18 @@ async function PublicCronogramaContent({
     isPublicShareExpired(event.publicShareUpdatedAt)
   ) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 text-center">
-        <div className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground mb-4">
-          <LockIcon className="size-6" />
-        </div>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-          Cronograma Indisponível
-        </h1>
-        <p className="mt-2 max-w-md text-sm text-muted-foreground leading-relaxed">
-          Este link público foi desativado pela liderança da igreja ou expirou.
-          Entre em contato com os organizadores caso precise de acesso.
-        </p>
+      <div className="flex min-h-screen items-center justify-center bg-muted/30 px-4 py-12">
+        <ErrorState
+          variant="not-found"
+          badge="LINK INDISPONÍVEL OU EXPIRADO"
+          title="Cronograma indisponível"
+          description="Este link público foi desativado pela liderança da igreja ou expirou. Entre em contato com os organizadores caso precise de um novo acesso."
+          primaryAction={
+            <Button asChild className="min-h-11">
+              <Link href="/">Voltar ao OpenMinistry</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -231,11 +232,12 @@ async function PublicCronogramaContent({
           </div>
 
           {computedItems.length === 0 ? (
-            <Card>
-              <CardContent className="py-12 text-center text-sm text-muted-foreground">
-                Nenhum momento cadastrado neste cronograma até o momento.
-              </CardContent>
-            </Card>
+            <StandardEmptyState
+              variant="first-time"
+              icon={<CalendarDaysIcon className="size-6" aria-hidden="true" />}
+              title="Nenhum momento publicado ainda"
+              description="Assim que a liderança montar a ordem litúrgica, os momentos aparecerão aqui automaticamente."
+            />
           ) : (
             <div className="space-y-2">
               {computedItems.map((item, index) => {
@@ -248,11 +250,6 @@ async function PublicCronogramaContent({
                       <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-foreground">
                         {item.title}
                       </h4>
-                      {item.description ? (
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {item.description}
-                        </p>
-                      ) : null}
                     </div>
                   );
                 }
@@ -271,21 +268,16 @@ async function PublicCronogramaContent({
                         <span className="font-mono text-xs font-bold text-foreground">
                           {item.timeLabel}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[11px] text-muted-foreground">
                           {item.durationLabel}
                         </span>
                       </div>
 
-                      {/* Content */}
+                      {/* Content (sanitizado: sem notas internas de palco) */}
                       <div className="min-w-0">
                         <h4 className="text-sm font-bold text-foreground leading-snug">
                           {item.title}
                         </h4>
-                        {item.description ? (
-                          <p className="mt-1 text-xs text-muted-foreground leading-relaxed line-clamp-2">
-                            {item.description}
-                          </p>
-                        ) : null}
 
                         {/* Song details */}
                         {item.song ? (
@@ -301,7 +293,7 @@ async function PublicCronogramaContent({
                               ) : null}
                             </Badge>
                             {item.song.bpm ? (
-                              <span className="text-[10px] text-muted-foreground">
+                              <span className="text-[11px] text-muted-foreground">
                                 {item.song.bpm} BPM
                               </span>
                             ) : null}
@@ -348,40 +340,8 @@ async function PublicCronogramaContent({
 
 function CronogramaLoadingSkeleton() {
   return (
-    <div className="min-h-screen bg-muted/20 pb-20">
-      <header className="sticky top-0 z-30 border-b bg-background/90 px-4 py-3 sm:px-8">
-        <div className="mx-auto flex max-w-4xl items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Skeleton className="size-8 rounded-lg" />
-            <Skeleton className="h-5 w-32" />
-          </div>
-          <Skeleton className="h-8 w-24 rounded-md" />
-        </div>
-      </header>
-
-      <main className="mx-auto max-w-4xl px-4 pt-8 sm:px-8 space-y-8">
-        <div className="space-y-3">
-          <Skeleton className="h-5 w-28 rounded-full" />
-          <Skeleton className="h-9 w-3/4 max-w-md" />
-          <div className="flex gap-4">
-            <Skeleton className="h-4 w-36" />
-            <Skeleton className="h-4 w-28" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
-          <Skeleton className="h-20 rounded-xl" />
-        </div>
-
-        <div className="space-y-4">
-          <Skeleton className="h-24 rounded-2xl" />
-          <Skeleton className="h-24 rounded-2xl" />
-          <Skeleton className="h-24 rounded-2xl" />
-        </div>
-      </main>
+    <div className="min-h-screen bg-muted/20 px-4 py-8 sm:px-8">
+      <PageSkeleton variant="detail" label="Carregando cronograma público" />
     </div>
   );
 }

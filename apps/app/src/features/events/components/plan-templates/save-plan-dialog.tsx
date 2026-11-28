@@ -2,9 +2,12 @@
 
 import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
-import { BookmarkPlusIcon, CheckIcon, Loader2Icon } from "lucide-react";
+import { BookmarkPlusIcon, CheckIcon } from "lucide-react";
 
-import { savePlanAsTemplateAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { LoadingButton } from "@/components/ui/loading-state";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { savePlanTemplateV1 } from "@/lib/api-v1/worship-endpoints";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,14 +54,17 @@ export function SavePlanDialog({
     }
 
     startTransition(async () => {
-      const res = await savePlanAsTemplateAction(eventId, name, description);
-      if (res.ok) {
+      try {
+        await savePlanTemplateV1(eventId, name.trim());
         toast.success(`Modelo "${name.trim()}" salvo com sucesso!`);
         setName("");
         setDescription("");
         onOpenChange(false);
-      } else {
-        toast.error(res.error || "Erro ao salvar modelo.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao salvar modelo.",
+          description: getApiV1ErrorMessage(error),
+        });
       }
     });
   }
@@ -119,18 +125,15 @@ export function SavePlanDialog({
               {fields}
             </div>
             <DrawerFooter className="shrink-0 border-t bg-background pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <Button
+              <LoadingButton
                 type="submit"
-                disabled={isPending}
+                loading={isPending}
+                loadingLabel="Salvando…"
                 className="min-h-11 w-full gap-2"
               >
-                {isPending ? (
-                  <Loader2Icon className="size-4 animate-spin" />
-                ) : (
-                  <CheckIcon className="size-4" />
-                )}
+                <CheckIcon className="size-4" />
                 Salvar modelo
-              </Button>
+              </LoadingButton>
               <Button
                 type="button"
                 variant="outline"
@@ -173,14 +176,15 @@ export function SavePlanDialog({
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isPending} className="gap-2">
-              {isPending ? (
-                <Loader2Icon className="size-4 animate-spin" />
-              ) : (
-                <CheckIcon className="size-4" />
-              )}
+            <LoadingButton
+              type="submit"
+              loading={isPending}
+              loadingLabel="Salvando…"
+              className="gap-2"
+            >
+              <CheckIcon className="size-4" />
               Salvar modelo
-            </Button>
+            </LoadingButton>
           </DialogFooter>
         </form>
       </DialogContent>
