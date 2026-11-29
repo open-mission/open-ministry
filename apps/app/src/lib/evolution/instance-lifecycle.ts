@@ -95,6 +95,57 @@ export async function checkEvolutionPlatformHealth({
   }
 }
 
+export type EvolutionInstanceSummary = {
+  id?: string;
+  name: string;
+  token?: string;
+};
+
+/** Lista instâncias com a chave global para adotar uma já criada. */
+export async function listEvolutionInstances({
+  apiUrl,
+  globalApiKey,
+}: {
+  apiUrl: string;
+  globalApiKey: string;
+}): Promise<{ ok: boolean; instances: EvolutionInstanceSummary[]; error?: string }> {
+  const baseUrl = parseEvolutionApiUrl(apiUrl);
+  if (!baseUrl || !globalApiKey.trim()) {
+    return { ok: false, instances: [], error: "Configuração da Evolution incompleta." };
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/instance/all`, {
+      method: "GET",
+      headers: { apikey: globalApiKey.trim() },
+      redirect: "error",
+      signal: AbortSignal.timeout(12000),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return { ok: false, instances: [], error: `Falha ao listar instâncias (HTTP ${response.status}).` };
+    }
+
+    const body = await response.json().catch(() => null);
+    const raw = Array.isArray(body?.data) ? body.data : Array.isArray(body) ? body : [];
+    const instances = raw
+      .map((item: Record<string, unknown>) => ({
+        id: readToken(item?.id) ?? undefined,
+        name: readToken(item?.name) ?? "",
+        token: readToken(item?.token) ?? undefined,
+      }))
+      .filter((item: EvolutionInstanceSummary) => item.name);
+    return { ok: true, instances };
+  } catch (error) {
+    return {
+      ok: false,
+      instances: [],
+      error: lifecycleError(error, "Erro ao listar instâncias da Evolution."),
+    };
+  }
+}
+
 export type EvolutionInstanceResult = {
   ok: boolean;
   instanceToken?: string;

@@ -40,6 +40,7 @@ const {
   parseEvolutionApiUrl,
   checkEvolutionPlatformHealth,
   createEvolutionInstance,
+  listEvolutionInstances,
   connectEvolutionInstance,
   getEvolutionInstanceQr,
   getEvolutionInstanceStatus,
@@ -134,6 +135,16 @@ describe("ciclo de vida Evolution Go", () => {
     expect(body.token).toBeTruthy();
     expect(body.webhook).toBe("https://app.test/api/webhooks/evolution?token=abc");
     expect(body).not.toHaveProperty("instanceName");
+  });
+
+  it("lista instâncias com a chave global para adoção", async () => {
+    responder = async () => json({ data: [{ name: "om-igreja-pcm-316069", token: "token-adotado" }] });
+    const result = await listEvolutionInstances({ apiUrl: BASE.apiUrl, globalApiKey: "global-secret" });
+    expect(result.ok).toBe(true);
+    expect(result.instances).toEqual([{ id: undefined, name: "om-igreja-pcm-316069", token: "token-adotado" }]);
+    const headers = calls[0].init?.headers as Record<string, string>;
+    expect(headers.apikey).toBe("global-secret");
+    expect(calls[0].url).toBe("https://evo.example.com/instance/all");
   });
 
   it("usa o token gerado quando a criação não devolve um", async () => {
