@@ -21,12 +21,14 @@ export type {
   EvolutionHealthResult,
   EvolutionInstanceResult,
   EvolutionConnectResult,
+  EvolutionQrResult,
   EvolutionStatusResult,
 } from "./evolution/instance-lifecycle";
 export {
   checkEvolutionPlatformHealth,
   createEvolutionInstance,
   connectEvolutionInstance,
+  getEvolutionInstanceQr,
   getEvolutionInstanceStatus,
   disconnectEvolutionInstance,
   deleteEvolutionInstance,

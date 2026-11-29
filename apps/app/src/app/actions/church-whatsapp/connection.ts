@@ -14,11 +14,11 @@ import { getPlatformEvolutionConfig } from "@/lib/platform/evolution-config";
 import {
   connectEvolutionInstance,
   createEvolutionInstance,
+  getEvolutionInstanceQr,
 } from "@/lib/evolution-api";
 import { encryptSecret, decryptSecret } from "@/lib/secret-crypto";
 import {
   CHURCH_WHATSAPP_CONNECTION_MISSING,
-  CHURCH_WHATSAPP_INSTANCE_TOKEN_INVALID,
   CHURCH_WHATSAPP_PROVIDER_NOT_CONFIGURED,
   findChurchWhatsAppChannel,
   requireChurchAdmin,
@@ -26,28 +26,25 @@ import {
   webhookUrl,
 } from "./shared";
 
-export async function createChurchWhatsAppInstanceAction(): Promise<{
-  ok: boolean;
-  qrCode?: string;
-  pairingCode?: string;
-  error?: string;
-}> {
-  const context = await requireChurchAdmin();
-  if (!context) return { ok: false, error: "Apenas administradores podem criar a conexão." };
-  const entitlements = await getOrganizationEntitlements(context.organization.id);
-  if (!entitlements.whatsapp.enabled) {
-    return { ok: false, error: "Recurso não liberado no plano da igreja." };
-  }
+type ChurchWhatsAppProvisionResult =
+  | { ok: true; qrCode?: string; pairingCode?: string }
+  | { ok: false; error?: string };
 
-  const channel = await findChurchWhatsAppChannel(context.organization.id);
-  if (channel?.instanceName && channel.managedByPlatform !== false) {
-    return { ok: false, error: "A igreja já possui uma instância. Use 'Recriar QR Code'." };
-  }
-
-  const platform = await getPlatformEvolutionConfig();
-  if (!platform) return { ok: false, error: "Provedor de WhatsApp indisponível no momento." };
-
-  const instanceName = `om-${context.organization.slug}`.slice(0, 60);
+/**
+ * Fluxo único de criação + pareamento da instância Evolution. Usado tanto na
+ * criação inicial quanto na recriação de um canal cujo token se perdeu.
+ */
+async function provisionChurchWhatsAppInstance({
+  organizationId,
+  instanceName,
+  channel,
+  platform,
+}: {
+  organizationId: string;
+  instanceName: string;
+  channel: { id: string } | null;
+  platform: { apiUrl: string; globalApiKey: string };
+}): Promise<ChurchWhatsAppProvisionResult> {
   const secret = randomUUID();
   const hook = webhookUrl(secret);
 
@@ -73,6 +70,14 @@ export async function createChurchWhatsAppInstanceAction(): Promise<{
   });
   if (!connected.ok) return { ok: false, error: connected.error };
 
+  // A Evolution Go publica o QR em /instance/qr; versões antigas já
+  // devolviam o QR na resposta de connect.
+  const qr =
+    connected.qrCode || connected.pairingCode
+      ? { ok: true as const, qrCode: connected.qrCode, pairingCode: connected.pairingCode }
+      : await getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
+  if (!qr.ok) return { ok: false, error: qr.error ?? "Não foi possível obter o QR Code." };
+
   const values = {
     instanceName,
     instanceToken: encryptSecret(token),
@@ -94,14 +99,43 @@ export async function createChurchWhatsAppInstanceAction(): Promise<{
   } else {
     await db.insert(schema.organizationNotificationChannel).values({
       id: randomUUID(),
-      organizationId: context.organization.id,
+      organizationId,
       channel: "evolution_whatsapp",
       ...values,
     });
   }
 
-  await invalidateOrganizationEntitlements(context.organization.id);
-  return { ok: true, qrCode: connected.qrCode, pairingCode: connected.pairingCode };
+  await invalidateOrganizationEntitlements(organizationId);
+  return { ok: true, qrCode: qr.qrCode, pairingCode: qr.pairingCode };
+}
+
+export async function createChurchWhatsAppInstanceAction(): Promise<{
+  ok: boolean;
+  qrCode?: string;
+  pairingCode?: string;
+  error?: string;
+}> {
+  const context = await requireChurchAdmin();
+  if (!context) return { ok: false, error: "Apenas administradores podem criar a conexão." };
+  const entitlements = await getOrganizationEntitlements(context.organization.id);
+  if (!entitlements.whatsapp.enabled) {
+    return { ok: false, error: "Recurso não liberado no plano da igreja." };
+  }
+
+  const channel = await findChurchWhatsAppChannel(context.organization.id);
+  if (channel?.instanceName && channel.managedByPlatform !== false) {
+    return { ok: false, error: "A igreja já possui uma instância. Use 'Recriar QR Code'." };
+  }
+
+  const platform = await getPlatformEvolutionConfig();
+  if (!platform) return { ok: false, error: "Provedor de WhatsApp indisponível no momento." };
+
+  return provisionChurchWhatsAppInstance({
+    organizationId: context.organization.id,
+    instanceName: `om-${context.organization.slug}`.slice(0, 60),
+    channel: channel ?? null,
+    platform,
+  });
 }
 
 export async function refreshChurchWhatsAppQrAction(): Promise<{
@@ -138,9 +172,17 @@ export async function refreshChurchWhatsAppQrAction(): Promise<{
     return { ok: false, error: CHURCH_WHATSAPP_PROVIDER_NOT_CONFIGURED };
   }
 
+  // Sem token utilizável (ausente ou indecifrável) não há como renovar o QR:
+  // recria a instância pelo mesmo fluxo de criação e grava o novo token
+  // cifrado na linha existente.
   const token = decryptSecret(channel.instanceToken);
   if (!token) {
-    return { ok: false, error: CHURCH_WHATSAPP_INSTANCE_TOKEN_INVALID };
+    return provisionChurchWhatsAppInstance({
+      organizationId: context.organization.id,
+      instanceName: `om-${context.organization.slug}`.slice(0, 60),
+      channel,
+      platform,
+    });
   }
 
   // Nunca gerar um segredo de webhook sem persisti-lo: o token usado pelo
@@ -161,5 +203,7 @@ export async function refreshChurchWhatsAppQrAction(): Promise<{
     instanceName: channel.instanceName,
     webhookUrl: webhookUrl(webhookSecret),
   });
-  return result;
+  if (!result.ok || result.qrCode || result.pairingCode) return result;
+
+  return getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
 }
