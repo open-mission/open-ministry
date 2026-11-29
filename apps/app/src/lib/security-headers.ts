@@ -9,9 +9,11 @@
  * - 'unsafe-eval' apenas em desenvolvimento (HMR do Turbopack).
  * - img-src inclui https: por causa das imagens externas dos e-mails no
  *   preview sandboxado (iframe srcDoc herda a CSP da página).
- * - connect-src inclui o origin do realtime Neon (WebSocket externo) quando
- *   configurado; ws/wss same-origin já cobertos por 'self' nos browsers
- *   atuais.
+ * - connect-src inclui o origin do realtime Neon quando configurado. O
+ *   @neon/realtime/client conecta via `wss://` mesmo quando a URL configurada
+ *   usa `https://`, então liberamos os dois esquemas do mesmo host
+ *   (http/ws apenas fora de produção). ws/wss same-origin já são cobertos por
+ *   'self' nos browsers atuais.
  * - connect-src também inclui o origin do Better Auth Sentinel/KV (identify)
  *   quando configurado; http só é aceito fora de produção.
  * - connect-src inclui os domínios do UploadThing (ingest, CDN e ufs.sh) porque
@@ -63,13 +65,43 @@ function extractSecureOrigin(
   return null;
 }
 
-function buildCsp(options: BuildOptions): string {
+/**
+ * Deriva os origins de realtime para a CSP. O cliente Neon usa WebSocket
+ * (`wss:`) mesmo quando a URL configurada é `https:`, por isso um host
+ * configurado libera sempre os dois esquemas equivalentes. Falha fechada: URL
+ * inválida ou `http:`/`ws:` em produção não libera nada e nunca há curinga.
+ */
+function extractRealtimeConnectSources(
+  value: string | null | undefined,
+  nodeEnv: string,
+): string[] {
+  if (!value) return [];
+
+  try {
+    const url = new URL(value);
+    if (url.protocol === "https:" || url.protocol === "wss:") {
+      return [`https://${url.host}`, `wss://${url.host}`];
+    }
+    if (
+      nodeEnv !== "production" &&
+      (url.protocol === "http:" || url.protocol === "ws:")
+    ) {
+      return [`http://${url.host}`, `ws://${url.host}`];
+    }
+  } catch {
+    return [];
+  }
+
+  return [];
+}
+
+function buildCsp(options: BuildOptions, realtimeSources: string[]): string {
   const connectSources: string[] = [
     "'self'",
     ...UPLOADTHING_CONNECT_SOURCES,
+    ...realtimeSources,
   ];
 
-  if (options.realtimeUrl) connectSources.push(options.realtimeUrl);
   if (options.sentinelUrl) connectSources.push(options.sentinelUrl);
 
   const uniqueConnectSources = Array.from(new Set(connectSources));
@@ -101,26 +133,20 @@ function buildCsp(options: BuildOptions): string {
 }
 
 export function buildSecurityHeaders(options: BuildOptions): SecurityHeader[] {
-  let realtimeOrigin: string | null = null;
-
-  if (options.realtimeUrl) {
-    try {
-      const url = new URL(options.realtimeUrl);
-      if (url.protocol === "wss:" || url.protocol === "https:") {
-        realtimeOrigin = url.origin;
-      }
-    } catch {
-      realtimeOrigin = null;
-    }
-  }
+  const realtimeSources = extractRealtimeConnectSources(
+    options.realtimeUrl,
+    options.nodeEnv,
+  );
 
   const sentinelOrigin = extractSecureOrigin(options.sentinelUrl, options.nodeEnv);
 
-  const csp = buildCsp({
-    nodeEnv: options.nodeEnv,
-    realtimeUrl: realtimeOrigin ?? undefined,
-    sentinelUrl: sentinelOrigin ?? undefined,
-  });
+  const csp = buildCsp(
+    {
+      nodeEnv: options.nodeEnv,
+      sentinelUrl: sentinelOrigin ?? undefined,
+    },
+    realtimeSources,
+  );
 
   return [
     { key: "Content-Security-Policy", value: csp },
