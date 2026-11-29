@@ -12,7 +12,6 @@ import {
   ChevronRightIcon,
   CircleDashedIcon,
   ClockIcon,
-  Loader2Icon,
   MoonIcon,
   RotateCcwIcon,
   SparklesIcon,
@@ -21,7 +20,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { saveMyAvailabilityAction } from "@/app/actions/availability";
 import {
   DAYS_OF_WEEK,
   type DayAvailability,
@@ -39,8 +37,12 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@/components/ui/drawer";
+import { toastActionError } from "@/components/ui/feedback-toast";
 import { Label } from "@/components/ui/label";
+import { LoadingButton } from "@/components/ui/loading-state";
 import { Textarea } from "@/components/ui/textarea";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { saveWeeklyAvailabilityV1 } from "@/lib/api-v1/ministerial-endpoints";
 import type { AvailabilityPeriod } from "@/db/schema";
 import { cn } from "@/lib/utils";
 
@@ -321,16 +323,18 @@ export function AvailabilityEditor({
     if (!isDirty || isPending) return;
 
     startTransition(async () => {
-      const res = await saveMyAvailabilityAction({
-        days: days.map((day) => ({
-          dayOfWeek: day.dayOfWeek,
-          periods: day.periods,
-        })),
-        generalNotes,
-      });
+      try {
+        const res = await saveWeeklyAvailabilityV1({
+          days: days.map((day) => ({
+            dayOfWeek: day.dayOfWeek,
+            periods: day.periods,
+          })),
+          generalNotes,
+        });
 
-      if (res.ok) {
-        const savedAt = new Date(res.updatedAt);
+        const savedAt = res.data.updatedAt
+          ? new Date(res.data.updatedAt)
+          : new Date();
         const savedDays = days.map((day) => ({ ...day, informed: true }));
         const savedNotes = generalNotes;
 
@@ -342,8 +346,12 @@ export function AvailabilityEditor({
         toast.success(
           `Disponibilidade atualizada às ${format(savedAt, "HH:mm")}.`,
         );
-      } else {
-        toast.error(res.error || "Erro ao salvar disponibilidade.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao salvar disponibilidade.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleSave(),
+        });
       }
     });
   }
@@ -721,18 +729,16 @@ export function AvailabilityEditor({
               <ClockIcon className="size-3.5" aria-hidden="true" />
               Você pode alterar sua disponibilidade a qualquer momento.
             </span>
-            <Button
+            <LoadingButton
               onClick={handleSave}
-              disabled={!isDirty || isPending}
+              disabled={!isDirty}
+              loading={isPending}
+              loadingLabel="Salvando…"
               className="min-h-11 w-full gap-2 sm:w-auto"
             >
-              {isPending ? (
-                <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <CheckIcon className="size-4" aria-hidden="true" />
-              )}
+              <CheckIcon className="size-4" aria-hidden="true" />
               Salvar disponibilidade
-            </Button>
+            </LoadingButton>
           </div>
         </div>
       </section>
@@ -759,23 +765,17 @@ export function AvailabilityEditor({
               >
                 Desfazer
               </Button>
-              <Button
+              <LoadingButton
                 type="button"
                 size="sm"
                 onClick={handleSave}
-                disabled={isPending}
+                loading={isPending}
+                loadingLabel="Salvando…"
                 className="min-h-11 gap-2"
               >
-                {isPending ? (
-                  <Loader2Icon
-                    className="size-4 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <CheckIcon className="size-4" aria-hidden="true" />
-                )}
+                <CheckIcon className="size-4" aria-hidden="true" />
                 Salvar alterações
-              </Button>
+              </LoadingButton>
             </div>
           </div>
         </div>

@@ -19,10 +19,12 @@ import {
 import { PlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { reorderSongsAction } from "@/app/actions/songs";
 import { PageHeaderScaffold } from "@/components/app/page-header-scaffold";
 import { Button } from "@/components/ui/button";
+import { toastActionError } from "@/components/ui/feedback-toast";
 import { songKeys, useSongsQuery } from "@/hooks/use-songs";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { reorderSongsV1 } from "@/lib/api-v1/songs-endpoints";
 import {
   getManualSongOrderIds,
   isSongReorderingEnabled,
@@ -246,20 +248,14 @@ export function SongsListView({
     setIsReordering(true);
 
     try {
-      const result = await reorderSongsAction(nextOrder);
-      if (!result.ok) {
-        toast.error(result.error ?? "Não foi possível salvar a ordem.");
-        return;
-      }
-
+      await reorderSongsV1(nextOrder);
       await queryClient.invalidateQueries({ queryKey: songKeys.lists() });
       toast.success("Ordem do repertório salva.");
     } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível salvar a ordem do repertório.",
-      );
+      toastActionError({
+        message: "Não foi possível salvar a ordem do repertório.",
+        description: getApiV1ErrorMessage(error),
+      });
     } finally {
       setOptimisticManualOrder(null);
       setIsReordering(false);

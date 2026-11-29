@@ -11,10 +11,10 @@ import {
   XIcon,
 } from "lucide-react";
 
-import {
-  fetchLyricsDetailsAction,
-  searchOnlineSongsAction,
-} from "@/app/actions/songs";
+import { fetchLyricsDetailsAction } from "@/app/actions/songs";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { searchOnlineSongsV1 } from "@/lib/api-v1/songs-endpoints";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -131,11 +131,25 @@ export function OnlineSearchDialog({
 
     startSearching(async () => {
       try {
-        const data = await searchOnlineSongsAction(clean);
-        setResults(data);
+        const res = await searchOnlineSongsV1(clean);
+        const mapped: OnlineSongResult[] = (res.data ?? []).map((item) => {
+          const isLrclib = item.externalId.startsWith("lrclib:");
+          const rawId = item.externalId.replace(/^(lrclib|vagalume):/, "");
+          return {
+            id: rawId,
+            title: item.title,
+            artist: item.artist ?? "Artista desconhecido",
+            source: isLrclib ? "lrclib" : "vagalume",
+          };
+        });
+        setResults(mapped);
         setHasSearched(true);
       } catch (err) {
-        toast.error("Erro ao pesquisar músicas na internet.");
+        toastActionError({
+          message: "Erro ao pesquisar músicas na internet.",
+          description: getApiV1ErrorMessage(err),
+          onRetry: () => handleSearch(),
+        });
         console.error(err);
       }
     });

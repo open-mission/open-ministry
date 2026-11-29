@@ -12,11 +12,10 @@ import {
   Share2Icon,
 } from "lucide-react";
 
-import {
-  getEventPublicShareInfoAction,
-  regenerateEventPublicShareTokenAction,
-  toggleEventPublicShareAction,
-} from "@/app/actions/events";
+import { getEventPublicShareInfoAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { togglePlanShareV1 } from "@/lib/api-v1/worship-endpoints";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -104,62 +103,75 @@ export function SharePlanDialog({
 
   const handleToggle = (checked: boolean) => {
     startTransition(async () => {
-      const res = await toggleEventPublicShareAction({
-        eventId,
-        enabled: checked,
-        allowPdf,
-      });
+      try {
+        const res = await togglePlanShareV1(eventId, {
+          enabled: checked,
+          allowPdf,
+        });
 
-      if (res.error) {
-        toast.error(res.error);
-        return;
+        setIsEnabled(Boolean(res.data.enabled));
+        if (res.data.token) {
+          setToken(res.data.token);
+        }
+        toast.success(
+          checked
+            ? "Cronograma publicado com link público!"
+            : "Link público desativado.",
+        );
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível atualizar o compartilhamento.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleToggle(checked),
+        });
       }
-
-      setIsEnabled(Boolean(res.isPublicShareEnabled));
-      if (res.publicShareToken) {
-        setToken(res.publicShareToken);
-      }
-      toast.success(
-        checked
-          ? "Cronograma publicado com link público!"
-          : "Link público desativado.",
-      );
     });
   };
 
   const handleTogglePdf = (checked: boolean) => {
+    const previous = allowPdf;
     setAllowPdf(checked);
     startTransition(async () => {
-      const res = await toggleEventPublicShareAction({
-        eventId,
-        enabled: isEnabled,
-        allowPdf: checked,
-      });
-
-      if (res.error) {
-        toast.error(res.error);
-        return;
+      try {
+        await togglePlanShareV1(eventId, {
+          enabled: isEnabled,
+          allowPdf: checked,
+        });
+        toast.success(
+          checked
+            ? "Download de PDF ativado para visitantes."
+            : "Download de PDF bloqueado para visitantes.",
+        );
+      } catch (error) {
+        setAllowPdf(previous);
+        toastActionError({
+          message: "Não foi possível atualizar a permissão de PDF.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleTogglePdf(checked),
+        });
       }
-
-      toast.success(
-        checked
-          ? "Download de PDF ativado para visitantes."
-          : "Download de PDF bloqueado para visitantes.",
-      );
     });
   };
 
   const handleRegenerate = () => {
     startTransition(async () => {
-      const res = await regenerateEventPublicShareTokenAction(eventId);
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
-
-      if (res.publicShareToken) {
-        setToken(res.publicShareToken);
-        toast.success("Novo link gerado! O link anterior foi invalidado.");
+      try {
+        const res = await togglePlanShareV1(eventId, {
+          enabled: true,
+          allowPdf,
+          regenerate: true,
+        });
+        if (res.data.token) {
+          setToken(res.data.token);
+          setIsEnabled(Boolean(res.data.enabled));
+          toast.success("Novo link gerado! O link anterior foi invalidado.");
+        }
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível regenerar o link público.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleRegenerate(),
+        });
       }
     });
   };

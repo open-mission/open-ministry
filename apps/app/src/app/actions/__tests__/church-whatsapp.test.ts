@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 
 mock.module("server-only", () => ({}));
 mock.module("@/lib/rate-limit", () => ({
@@ -10,6 +10,28 @@ mock.module("@/lib/rate-limit", () => ({
 
 let channel: Record<string, unknown> | null = null;
 let entitlementsEnabled = true;
+
+type PlatformEvolutionConfig = {
+  apiUrl: string;
+  globalApiKey: string;
+};
+
+const DEFAULT_PLATFORM_CONFIG: PlatformEvolutionConfig = {
+  apiUrl: "https://evo.example.com",
+  globalApiKey: "GLOBAL_SECRET_DO_NOT_LEAK",
+};
+let platformConfig: PlatformEvolutionConfig | null = DEFAULT_PLATFORM_CONFIG;
+let platformConfigSequence: (PlatformEvolutionConfig | null)[] = [];
+
+let decryptSecretImpl: (
+  value: string | null | undefined,
+) => string | null = (value) => (value ? "INSTANCE_TOKEN" : null);
+
+beforeEach(() => {
+  platformConfig = DEFAULT_PLATFORM_CONFIG;
+  platformConfigSequence = [];
+  decryptSecretImpl = (value) => (value ? "INSTANCE_TOKEN" : null);
+});
 
 mock.module("@/lib/organizations", () => ({
   getOrganizationContext: async () => ({
@@ -30,15 +52,18 @@ mock.module("@/lib/cache", () => ({
 }));
 
 mock.module("@/lib/platform/evolution-config", () => ({
-  getPlatformEvolutionConfig: async () => ({
-    apiUrl: "https://evo.example.com",
-    globalApiKey: "GLOBAL_SECRET_DO_NOT_LEAK",
-  }),
+  getPlatformEvolutionConfig: async () => {
+    if (platformConfigSequence.length > 0) {
+      return platformConfigSequence.shift() ?? null;
+    }
+    return platformConfig;
+  },
 }));
 
 mock.module("@/lib/secret-crypto", () => ({
   encryptSecret: (value: string) => `enc:${value}`,
-  decryptSecret: (value: string | null) => (value ? "INSTANCE_TOKEN" : null),
+  decryptSecret: (value: string | null | undefined) =>
+    decryptSecretImpl(value),
 }));
 
 const realFetch = globalThis.fetch;
@@ -124,10 +149,6 @@ mock.module("@/db", () => ({
 afterAll(() => {
   globalThis.fetch = realFetch;
 });
-
-const { getOrganizationEvolutionConfig } = await import(
-  "@/lib/notification-service"
-);
 
 const {
   getChurchWhatsAppViewAction,
@@ -218,5 +239,65 @@ describe("WhatsApp gerenciado da igreja", () => {
     const update = lastUpdate as Record<string, unknown> | null;
     expect(update?.webhookSecret).toBeTruthy();
     expect(update?.webhookSecret).not.toBeNull();
+  });
+
+  it("orienta a criar a conexão quando não há canal ou instanceName", async () => {
+    entitlementsEnabled = true;
+
+    channel = null;
+    const semCanal = await refreshChurchWhatsAppQrAction();
+    expect(semCanal.ok).toBe(false);
+    expect(semCanal.error).toBe(
+      "Conexão não encontrada. Crie a conexão do WhatsApp em Configurações.",
+    );
+
+    channel = {
+      id: "ch-sem-nome",
+      instanceName: null,
+      instanceToken: "enc:token",
+      webhookSecret: "secret-1",
+    };
+    const semNome = await refreshChurchWhatsAppQrAction();
+    expect(semNome.ok).toBe(false);
+    expect(semNome.error).toBe(
+      "Conexão não encontrada. Crie a conexão do WhatsApp em Configurações.",
+    );
+  });
+
+  it("avisa quando o provedor global Evolution não está configurado", async () => {
+    entitlementsEnabled = true;
+    // A checagem de plano resolve o provedor fora do cache; simulamos o
+    // provedor disponível ali e indisponível na execução da ação.
+    platformConfigSequence = [DEFAULT_PLATFORM_CONFIG];
+    platformConfig = null;
+    channel = {
+      id: "ch-sem-provedor",
+      instanceName: "igreja-pcm",
+      instanceToken: "enc:token",
+      webhookSecret: "secret-1",
+    };
+    const result = await refreshChurchWhatsAppQrAction();
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe(
+      "Provedor de WhatsApp não configurado. Verifique a integração global Evolution.",
+    );
+    expect(result.error).not.toContain("GLOBAL_SECRET");
+  });
+
+  it("avisa quando o token da instância está ausente ou indecifrável", async () => {
+    entitlementsEnabled = true;
+    decryptSecretImpl = () => null;
+    channel = {
+      id: "ch-token-invalido",
+      instanceName: "igreja-pcm",
+      instanceToken: "enc:corrompido",
+      webhookSecret: "secret-1",
+    };
+    const result = await refreshChurchWhatsAppQrAction();
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe(
+      "Token da instância inválido. Reconfigure ou recrie a conexão do WhatsApp.",
+    );
+    expect(result.error).not.toContain("corrompido");
   });
 });

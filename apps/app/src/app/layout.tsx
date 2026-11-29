@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist } from "next/font/google";
+import { Fraunces, Geist, JetBrains_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -20,6 +20,11 @@ const geist = Geist({
 const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
 });
 
 export const metadata: Metadata = {
@@ -44,7 +49,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#264a3a",
+  themeColor: "#1f4e46",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -53,7 +58,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pt-BR"
       suppressHydrationWarning
       data-scroll-behavior="smooth"
-      className={cn("font-sans", geist.variable, fraunces.variable)}
+      className={cn(
+        "font-sans",
+        geist.variable,
+        fraunces.variable,
+        jetbrainsMono.variable,
+      )}
     >
       <body>
         <Suspense fallback={null}>

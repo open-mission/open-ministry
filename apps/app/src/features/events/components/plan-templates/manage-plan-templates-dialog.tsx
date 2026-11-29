@@ -12,12 +12,15 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
+import { applyPlanTemplateAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import {
-  applyPlanTemplateAction,
-  deletePlanTemplateAction,
-  listPlanTemplatesAction,
-  type SavedPlanTemplate,
-} from "@/app/actions/events";
+  applyPlanTemplateV1,
+  deletePlanTemplateV1,
+  listPlanTemplatesV1,
+  type V1PlanTemplate,
+} from "@/lib/api-v1/worship-endpoints";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -49,7 +52,7 @@ export function ManagePlanTemplatesDialog({
   const router = useRouter();
   const isMobile = useIsMobile();
   const [isPending, startTransition] = useTransition();
-  const [templates, setTemplates] = useState<SavedPlanTemplate[]>([]);
+  const [templates, setTemplates] = useState<V1PlanTemplate[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [pendingTemplateToApply, setPendingTemplateToApply] = useState<{
     id: string;
@@ -60,11 +63,20 @@ export function ManagePlanTemplatesDialog({
 
   async function loadTemplates() {
     setIsLoading(true);
-    const res = await listPlanTemplatesAction();
-    if (res.ok && res.templates) {
-      setTemplates(res.templates);
+    try {
+      const res = await listPlanTemplatesV1();
+      setTemplates(res.data ?? []);
+    } catch (error) {
+      toastActionError({
+        message: "Não foi possível carregar os modelos.",
+        description: getApiV1ErrorMessage(error),
+        onRetry: () => {
+          void loadTemplates();
+        },
+      });
+    } finally {
+      setIsLoading(false);
     }
-    setIsLoading(false);
   }
 
   function handleOpenChange(isOpen: boolean) {
@@ -85,15 +97,26 @@ export function ManagePlanTemplatesDialog({
 
   function executeApply(templateId: string, templateName: string) {
     startTransition(async () => {
-      const res = await applyPlanTemplateAction(eventId, templateId);
-      if (res.ok) {
+      try {
+        if (templateId === "starter") {
+          const res = await applyPlanTemplateAction(eventId, templateId);
+          if (!res.ok) {
+            throw new Error(res.error || "Erro ao aplicar modelo.");
+          }
+        } else {
+          await applyPlanTemplateV1(eventId, templateId);
+        }
         toast.success(`Modelo "${templateName}" aplicado com sucesso!`);
         setConfirmReplaceOpen(false);
         setPendingTemplateToApply(null);
         onOpenChange(false);
         router.refresh();
-      } else {
-        toast.error(res.error || "Erro ao aplicar modelo.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao aplicar modelo.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => executeApply(templateId, templateName),
+        });
       }
     });
   }
@@ -101,14 +124,19 @@ export function ManagePlanTemplatesDialog({
   function handleDeleteTemplate(templateId: string, templateName: string) {
     setDeletingId(templateId);
     startTransition(async () => {
-      const res = await deletePlanTemplateAction(templateId);
-      if (res.ok) {
+      try {
+        await deletePlanTemplateV1(templateId);
         toast.success(`Modelo "${templateName}" removido.`);
         setTemplates((prev) => prev.filter((t) => t.id !== templateId));
-      } else {
-        toast.error(res.error || "Erro ao excluir modelo.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao excluir modelo.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleDeleteTemplate(templateId, templateName),
+        });
+      } finally {
+        setDeletingId(null);
       }
-      setDeletingId(null);
     });
   }
 

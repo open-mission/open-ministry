@@ -12,11 +12,13 @@ import {
 } from "@dnd-kit/core";
 import { arrayMove, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import {
-  deletePlanItemAction,
-  reorderPlanItemsAction,
-} from "@/app/actions/events";
-import { enqueueEventPlanPdfJobAction } from "@/app/actions/jobs";
+  deletePlanItemV1,
+  reorderPlanItemsV1,
+  requestPlanPdfV1,
+} from "@/lib/api-v1/worship-endpoints";
 import type { QuickDrawerSong } from "@/components/songs/song-quick-drawer";
 import { useStableIsMobile } from "@/hooks/use-stable-is-mobile";
 import { computePlanItemTimes } from "@/lib/plan-utils";
@@ -171,20 +173,27 @@ export function usePlanEditor({
 
   const handleExportPdfBackground = () => {
     startTransition(async () => {
-      const res = await enqueueEventPlanPdfJobAction(eventId);
-      if (res.error) {
-        toast.error(res.error);
-        return;
-      }
-      toast.success(
-        "Exportação iniciada em segundo plano! Acompanhe na aba Tarefas.",
-        {
-          action: {
-            label: "Ver tarefas",
-            onClick: () => router.push("/jobs"),
+      try {
+        await requestPlanPdfV1(eventId);
+        toast.success(
+          "Exportação solicitada em segundo plano! Acompanhe em Operações.",
+          {
+            action: {
+              label: "Ver operações",
+              onClick: () => router.push("/jobs"),
+            },
           },
-        },
-      );
+        );
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível enfileirar o PDF em segundo plano.",
+          description: getApiV1ErrorMessage(
+            error,
+            "O processamento em segundo plano ainda não está ativo neste ambiente. Use o download direto.",
+          ),
+          onRetry: () => handleExportPdfBackground(),
+        });
+      }
     });
   };
 
@@ -215,15 +224,19 @@ export function usePlanEditor({
   function handleSaveDrawer() {
     const orderedIds = items.map((item) => item.id);
     startTransition(async () => {
-      const res = await reorderPlanItemsAction(eventId, orderedIds);
-      if (res.ok) {
+      try {
+        await reorderPlanItemsV1(eventId, orderedIds);
         toast.success("Cronograma salvo com sucesso!");
         setHasUnsavedReorder(false);
         setMobileEditDrawerOpen(false);
         setShowDiscardAlert(false);
         startTransition(() => router.refresh());
-      } else {
-        toast.error(res.error || "Erro ao salvar cronograma.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao salvar cronograma.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleSaveDrawer(),
+        });
       }
     });
   }
@@ -244,9 +257,13 @@ export function usePlanEditor({
     } else {
       const orderedIds = newItems.map((item) => item.id);
       startTransition(async () => {
-        const res = await reorderPlanItemsAction(eventId, orderedIds);
-        if (!res.ok) {
-          toast.error(res.error || "Erro ao reordenar cronograma.");
+        try {
+          await reorderPlanItemsV1(eventId, orderedIds);
+        } catch (error) {
+          toastActionError({
+            message: "Erro ao reordenar cronograma.",
+            description: getApiV1ErrorMessage(error),
+          });
           setItems(planItems);
         }
       });
@@ -265,9 +282,13 @@ export function usePlanEditor({
     } else {
       const orderedIds = newItems.map((item) => item.id);
       startTransition(async () => {
-        const res = await reorderPlanItemsAction(eventId, orderedIds);
-        if (!res.ok) {
-          toast.error(res.error || "Erro ao reordenar.");
+        try {
+          await reorderPlanItemsV1(eventId, orderedIds);
+        } catch (error) {
+          toastActionError({
+            message: "Erro ao reordenar.",
+            description: getApiV1ErrorMessage(error),
+          });
           setItems(planItems);
         }
       });
@@ -279,15 +300,20 @@ export function usePlanEditor({
     // Remoção otimista imediata na interface (0ms de latência percebida)
     setItems((prev) => prev.filter((item) => item.id !== id));
     startTransition(async () => {
-      const res = await deletePlanItemAction(id, eventId);
-      if (res.ok) {
+      try {
+        await deletePlanItemV1(id);
         toast.success("Item removido do cronograma.");
         startTransition(() => router.refresh());
-      } else {
-        toast.error(res.error || "Erro ao excluir.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao excluir.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleDelete(id),
+        });
         setItems(planItems); // Rollback em caso de erro
+      } finally {
+        setDeletingId(null);
       }
-      setDeletingId(null);
     });
   }
 
