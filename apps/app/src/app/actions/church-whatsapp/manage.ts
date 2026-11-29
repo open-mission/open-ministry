@@ -1,0 +1,218 @@
+"use server";
+
+import { and, eq } from "drizzle-orm";
+
+import { db } from "@/db";
+import * as schema from "@/db/schema";
+import {
+  getOrganizationEntitlements,
+  invalidateOrganizationEntitlements,
+} from "@/lib/platform/entitlements";
+import { checkRateLimit, RATE_LIMIT_RULES } from "@/lib/rate-limit";
+import { getPlatformEvolutionConfig } from "@/lib/platform/evolution-config";
+import {
+  disconnectEvolutionInstance,
+  formatPhoneNumberForEvolution,
+  getEvolutionInstanceStatus,
+  sendEvolutionTextMessage,
+} from "@/lib/evolution-api";
+import { decryptSecret } from "@/lib/secret-crypto";
+import {
+  findChurchWhatsAppChannel,
+  requireChurchAdmin,
+  requireWhatsAppEntitlement,
+  type ChurchWhatsAppView,
+} from "./shared";
+
+/** DTO seguro: nunca inclui apiUrl, globalApiKey, instanceToken nem webhookSecret. */
+export async function getChurchWhatsAppViewAction(): Promise<ChurchWhatsAppView | null> {
+  const context = await requireChurchAdmin();
+  if (!context) return null;
+
+  const [entitlements, channel] = await Promise.all([
+    getOrganizationEntitlements(context.organization.id),
+    findChurchWhatsAppChannel(context.organization.id),
+  ]);
+
+  if (!entitlements.whatsapp.enabled) {
+    return {
+      state: "blocked",
+      organizationId: context.organization.id,
+      planName: entitlements.plan?.name ?? null,
+      reason: "Este recurso ainda não está liberado no plano da sua igreja.",
+    };
+  }
+
+  if (!channel?.instanceName || channel.managedByPlatform === false) {
+    return {
+      state: "ready",
+      organizationId: context.organization.id,
+      steps: [
+        "Crie a conexão do WhatsApp para sua igreja.",
+        "Escaneie o QR Code com o celular.",
+        "Pronto: escalas e avisos chegam automaticamente.",
+      ],
+    };
+  }
+
+  return {
+    state: channel.connectionStatus === "connected" ? "connected" : "pairing",
+    organizationId: context.organization.id,
+    instanceName: channel.instanceName,
+    connectionStatus: channel.connectionStatus,
+    connectedPhone: channel.connectedPhone,
+    connectedProfileName: channel.connectedProfileName,
+    lastError: channel.lastError,
+    isActive: channel.isActive,
+  };
+}
+
+export async function checkChurchWhatsAppStatusAction(): Promise<{
+  ok: boolean;
+  connected: boolean;
+  state: string;
+  phone: string | null;
+  profileName: string | null;
+  error?: string;
+}> {
+  const context = await requireChurchAdmin();
+  if (!context) return { ok: false, connected: false, state: "unauthorized", phone: null, profileName: null };
+  if (!(await requireWhatsAppEntitlement(context.organization.id))) {
+    return { ok: false, connected: false, state: "not_allowed", phone: null, profileName: null };
+  }
+  const channel = await findChurchWhatsAppChannel(context.organization.id);
+  const platform = await getPlatformEvolutionConfig();
+  const token = channel ? decryptSecret(channel.instanceToken) : null;
+  if (!channel?.instanceName || !platform || !token) {
+    return { ok: false, connected: false, state: "not_configured", phone: null, profileName: null };
+  }
+
+  const result = await getEvolutionInstanceStatus({
+    apiUrl: platform.apiUrl,
+    globalApiKey: platform.globalApiKey,
+    instanceToken: token,
+    instanceName: channel.instanceName,
+  });
+
+  if (result.ok && channel) {
+    await db
+      .update(schema.organizationNotificationChannel)
+      .set({
+        connectionStatus: result.connected ? "connected" : "disconnected",
+        connectedPhone: result.connected ? (result.phone ?? null) : null,
+        connectedProfileName: result.connected ? (result.profileName ?? null) : null,
+        lastConnectedAt: result.connected ? new Date() : null,
+        lastError: result.connected ? null : (result.error ?? null),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.organizationNotificationChannel.id, channel.id));
+  }
+
+  return {
+    ok: result.ok,
+    connected: result.connected,
+    state: result.state,
+    phone: result.phone ?? null,
+    profileName: result.profileName ?? null,
+    error: result.error,
+  };
+}
+
+export async function toggleChurchWhatsAppActiveAction(
+  isActive: boolean,
+): Promise<{ ok: boolean; error?: string }> {
+  const context = await requireChurchAdmin();
+  if (!context) return { ok: false, error: "Sem permissão." };
+  if (!(await requireWhatsAppEntitlement(context.organization.id))) {
+    return { ok: false, error: "Recurso não liberado no plano da igreja." };
+  }
+  await db
+    .update(schema.organizationNotificationChannel)
+    .set({ isActive, updatedAt: new Date() })
+    .where(
+      and(
+        eq(schema.organizationNotificationChannel.organizationId, context.organization.id),
+        eq(schema.organizationNotificationChannel.channel, "evolution_whatsapp"),
+      ),
+    );
+  await invalidateOrganizationEntitlements(context.organization.id);
+  return { ok: true };
+}
+
+export async function disconnectChurchWhatsAppInstanceAction(): Promise<{
+  ok: boolean;
+  error?: string;
+}> {
+  const context = await requireChurchAdmin();
+  if (!context) return { ok: false, error: "Sem permissão." };
+  if (!(await requireWhatsAppEntitlement(context.organization.id))) {
+    return { ok: false, error: "Recurso não liberado no plano da igreja." };
+  }
+  const channel = await findChurchWhatsAppChannel(context.organization.id);
+  const platform = await getPlatformEvolutionConfig();
+  const token = channel ? decryptSecret(channel.instanceToken) : null;
+  if (channel?.instanceName && platform && token) {
+    const result = await disconnectEvolutionInstance({
+      apiUrl: platform.apiUrl,
+      globalApiKey: platform.globalApiKey,
+      instanceToken: token,
+      instanceName: channel.instanceName,
+    });
+    if (!result.ok) return { ok: false, error: result.error };
+  }
+
+  await db
+    .update(schema.organizationNotificationChannel)
+    .set({
+      connectionStatus: "disconnected",
+      connectedPhone: null,
+      connectedProfileName: null,
+      lastConnectedAt: null,
+      updatedAt: new Date(),
+    })
+    .where(
+      and(
+        eq(schema.organizationNotificationChannel.organizationId, context.organization.id),
+        eq(schema.organizationNotificationChannel.channel, "evolution_whatsapp"),
+      ),
+    );
+  await invalidateOrganizationEntitlements(context.organization.id);
+  return { ok: true };
+}
+
+export async function sendChurchWhatsAppTestMessageAction(
+  recipientPhone: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const context = await requireChurchAdmin();
+  if (!context) return { ok: false, error: "Sem permissão." };
+  const decision = await checkRateLimit(
+    `church-whatsapp:test:${context.organization.id}:${context.session?.user?.id ?? "unknown"}`,
+    RATE_LIMIT_RULES.churchWhatsApp,
+  );
+  if (!decision.allowed) {
+    return {
+      ok: false,
+      error: `Muitos testes de WhatsApp. Aguarde ${decision.retryAfter ?? 60} segundos.`,
+    };
+  }
+  if (!(await requireWhatsAppEntitlement(context.organization.id))) {
+    return { ok: false, error: "Recurso não liberado no plano da igreja." };
+  }
+
+  const formatted = formatPhoneNumberForEvolution(recipientPhone);
+  if (!formatted) return { ok: false, error: "Número de WhatsApp inválido." };
+
+  const { config } = await import("@/lib/notification-service").then((m) =>
+    m.getOrganizationEvolutionConfig(context.organization.id),
+  );
+  if (!config) return { ok: false, error: "Canal de WhatsApp indisponível para a igreja." };
+
+  return sendEvolutionTextMessage({
+    config,
+    to: formatted,
+    text:
+      `✅ *Teste de Conexão - OpenMinistry*\n\n` +
+      `A integração da igreja *${context.organization.name}* está funcionando!\n\n` +
+      `Enviado em: ${new Date().toLocaleString("pt-BR")}`,
+  });
+}
