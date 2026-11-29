@@ -5,6 +5,7 @@ import { DashboardBreadcrumb } from "@/components/app/dashboard-breadcrumb";
 import {
   CalendarHiddenSlot,
   HeaderCenterSlot,
+  HeaderGlobalActionsSlot,
   HeaderUserSlot,
   HomeAwareHeader,
   HomeAwareHeaderFallback,
@@ -59,7 +60,7 @@ export default function DashboardLayout({
           </HeaderCenterSlot>
         </Suspense>
       </CalendarHiddenSlot>
-      <div className="pointer-events-auto ml-auto flex items-center gap-1.5 sm:gap-2">
+      <HeaderGlobalActionsSlot>
         <Suspense fallback={<NotificationBellFallback />}>
           <NotificationBellLoader />
         </Suspense>
@@ -70,14 +71,14 @@ export default function DashboardLayout({
             </Suspense>
           </HeaderUserSlot>
         </Suspense>
-      </div>
+      </HeaderGlobalActionsSlot>
     </>
   );
 
   return (
     <OpenMinistryRealtimeProvider>
       <SidebarProvider
-        style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}
+        style={{ "--sidebar-width": "14.75rem" } as React.CSSProperties}
       >
         <MobileMenuProvider>
           <SettingsModalProvider>
@@ -132,7 +133,7 @@ function SidebarSkeleton() {
   return (
     <div
       aria-hidden
-      className="hidden w-66 shrink-0 border-r bg-sidebar p-4 lg:block"
+      className="hidden w-[236px] shrink-0 border-r bg-sidebar p-4 lg:block"
     >
       <div className="h-9 w-full animate-pulse rounded-lg bg-sidebar-accent" />
       <div className="mt-8 space-y-2">

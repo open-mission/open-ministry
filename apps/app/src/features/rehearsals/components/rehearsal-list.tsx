@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { deleteRehearsalAction } from "@/app/actions/rehearsals";
+import { StandardEmptyState } from "@/components/ui/empty-state";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { deleteRehearsalV1 } from "@/lib/api-v1/worship-endpoints";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -92,26 +95,20 @@ export function RehearsalList({
 
   if (rehearsals.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed px-6 py-14 text-center">
-        <span className="flex size-12 items-center justify-center rounded-full bg-violet-500/10 text-violet-600 dark:text-violet-400">
-          <CalendarClockIcon className="size-6" />
-        </span>
-        <div className="max-w-sm space-y-1.5">
-          <p className="font-heading text-xl tracking-tight">
-            Nenhum ensaio agendado
-          </p>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Agende o primeiro ensaio para definir a data, o repertório e avisar
-            a equipe com antecedência.
-          </p>
-        </div>
-        {onNew ? (
-          <Button type="button" onClick={onNew} className="min-h-11">
-            <PlusIcon data-icon="inline-start" />
-            Agendar ensaio
-          </Button>
-        ) : null}
-      </div>
+      <StandardEmptyState
+        variant="first-time"
+        icon={<CalendarClockIcon className="size-6" aria-hidden="true" />}
+        title="Nenhum ensaio agendado"
+        description="Agende o primeiro ensaio para definir a data, o repertório e avisar a equipe com antecedência."
+        primaryAction={
+          onNew ? (
+            <Button type="button" onClick={onNew} className="min-h-11">
+              <PlusIcon data-icon="inline-start" />
+              Agendar ensaio
+            </Button>
+          ) : undefined
+        }
+      />
     );
   }
 
@@ -323,7 +320,7 @@ function RehearsalCard({
 }
 
 export function RehearsalDeleteDialog({
-  departmentId,
+  departmentId: _departmentId,
   rehearsal,
   onOpenChange,
   canDelete,
@@ -335,6 +332,7 @@ export function RehearsalDeleteDialog({
   canDelete: boolean;
   onDeleted?: () => void;
 }) {
+  void _departmentId;
   const router = useRouter();
   // `rehearsal` é o item em exclusão (estado `deleting` do RehearsalList).
   const isMobile = useStableIsMobile(Boolean(rehearsal));
@@ -347,18 +345,20 @@ export function RehearsalDeleteDialog({
     setPending(true);
 
     try {
-      const result = await deleteRehearsalAction(departmentId, rehearsal.id);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
+      await deleteRehearsalV1(rehearsal.id);
 
       toast.success("Ensaio excluído.");
       onOpenChange(false);
       onDeleted?.();
       startTransition(() => router.refresh());
-    } catch {
-      toast.error("Não foi possível excluir o ensaio.");
+    } catch (error) {
+      toastActionError({
+        message: "Não foi possível excluir o ensaio.",
+        description: getApiV1ErrorMessage(error),
+        onRetry: () => {
+          void handleDelete();
+        },
+      });
     } finally {
       setPending(false);
     }

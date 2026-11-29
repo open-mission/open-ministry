@@ -10,7 +10,7 @@ import { EventActionsMenu } from "@/components/events/event-actions-menu";
 import { EventTabs } from "@/components/events/event-tabs";
 import { PlanEditor } from "@/components/events/plan-editor";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { RehearsalPanel } from "@/features/rehearsals/components/rehearsal-panel";
 import {
   getOrSeedDepartmentAlertRules,
@@ -405,24 +405,5 @@ function EventHeader({
 }
 
 function EventSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8" aria-hidden>
-      <Skeleton className="h-4 w-40" />
-      <div className="flex items-start gap-4">
-        <Skeleton className="size-20 rounded-2xl" />
-        <div className="space-y-3">
-          <Skeleton className="h-10 w-72" />
-          <Skeleton className="h-4 w-96 max-w-full" />
-          <Skeleton className="h-4 w-64" />
-        </div>
-      </div>
-      <div className="space-y-4">
-        <Skeleton className="h-6 w-32" />
-        <div className="grid gap-4 md:grid-cols-2">
-          <Skeleton className="h-64 rounded-xl" />
-          <Skeleton className="h-64 rounded-xl" />
-        </div>
-      </div>
-    </div>
-  );
+  return <PageSkeleton variant="detail" label="Carregando detalhes do evento" />;
 }

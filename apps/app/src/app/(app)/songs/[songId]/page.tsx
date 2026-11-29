@@ -1,10 +1,13 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { SongDetailView } from "@/components/songs/song-detail-view";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import {
   getSongArrangements,
   type DepartmentArrangement,
@@ -45,7 +48,20 @@ async function SongDetailContent({
     can("music", "deleteSong"),
   ]);
   if (!hasAccess) {
-    notFound();
+    return (
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-center py-12">
+        <ErrorState
+          variant="forbidden"
+          title="Acesso restrito ao repertório"
+          description="O módulo de Música não está liberado para sua conta ou departamento nesta igreja."
+          primaryAction={
+            <Button asChild className="min-h-11">
+              <Link href="/">Voltar ao Início</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
   }
 
   const song = await getSong(organization.id, songId);
@@ -80,14 +96,5 @@ async function SongDetailContent({
 }
 
 function SongDetailSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 min-w-0" aria-hidden>
-      <div className="space-y-2 border-b border-border/60 pb-6">
-        <Skeleton className="h-10 w-72" />
-        <Skeleton className="h-5 w-48" />
-        <Skeleton className="h-4 w-60" />
-      </div>
-      <Skeleton className="h-96 w-full rounded-2xl" />
-    </div>
-  );
+  return <PageSkeleton variant="detail" label="Carregando detalhes da música" />;
 }

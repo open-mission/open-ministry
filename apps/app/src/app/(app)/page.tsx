@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
@@ -11,6 +12,8 @@ import {
   VerseCardSkeleton,
   type HomeEventSummary,
 } from "@/components/home";
+import { Button } from "@/components/ui/button";
+import { OnboardingChecklistCard } from "@/components/ui/empty-state";
 import { getMyAvailabilityAction } from "@/app/actions/availability";
 import { listTasks } from "@/features/tasks";
 import {
@@ -169,6 +172,46 @@ async function HomeContent() {
   const { upcoming } = splitEvents(events);
   const featuredEvent = upcoming[0] ?? null;
 
+  // Igreja recém-criada: nenhum encontro, nenhuma escala e nenhum departamento.
+  const isBrandNewChurch =
+    isAdmin &&
+    upcoming.length === 0 &&
+    upcomingAssignments.length === 0 &&
+    adminDepartments.length === 0;
+
+  const onboardingSteps = [
+    {
+      id: "create-department",
+      label: "Crie o primeiro departamento",
+      done: adminDepartments.length > 0,
+      action: (
+        <Button asChild size="sm" variant="outline" className="min-h-9">
+          <Link href="/departments">Criar departamento</Link>
+        </Button>
+      ),
+    },
+    {
+      id: "add-people",
+      label: "Adicione as pessoas da igreja",
+      done: people.length > 0,
+      action: (
+        <Button asChild size="sm" variant="outline" className="min-h-9">
+          <Link href="/members">Adicionar pessoas</Link>
+        </Button>
+      ),
+    },
+    {
+      id: "schedule-event",
+      label: "Agende o primeiro encontro",
+      done: upcoming.length > 0,
+      action: (
+        <Button asChild size="sm" variant="outline" className="min-h-9">
+          <Link href="/events">Agendar encontro</Link>
+        </Button>
+      ),
+    },
+  ];
+
   const departmentEvents = departmentAgenda.map((item) => item.event);
   // Administradores acompanham a agenda geral; membros veem primeiro os
   // encontros dos seus departamentos, com fallback para a agenda da igreja.
@@ -230,6 +273,16 @@ async function HomeContent() {
 
   return (
     <div className="mx-auto w-full max-w-6xl pb-4">
+      {isBrandNewChurch ? (
+        <div className="mb-6">
+          <OnboardingChecklistCard
+            title="Vamos preparar sua igreja"
+            description="Comece pelos passos essenciais para organizar a comunidade e acompanhar os primeiros encontros."
+            steps={onboardingSteps}
+          />
+        </div>
+      ) : null}
+
       <div className="lg:hidden">
         <MobileHomeView
           organizationName={organization.name}

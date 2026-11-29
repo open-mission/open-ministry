@@ -12,7 +12,7 @@ import {
   SettingsView,
   type SettingsScope,
 } from "@/components/settings/settings-view";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { loadCalendarFeedViews } from "@/lib/calendar-feed-data";
 import { listDepartments } from "@/lib/departments";
 import { getOrganizationMessageTemplates } from "@/lib/message-templates-server";
@@ -123,22 +123,9 @@ async function SettingsContent({
 
 function SettingsSkeleton() {
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6" aria-hidden>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-2">
-          <Skeleton className="h-9 w-56" />
-          <Skeleton className="h-4 w-80 max-w-full" />
-        </div>
-        <Skeleton className="h-11 w-64 rounded-xl" />
-      </div>
-      <Skeleton className="h-11 w-full max-w-xl rounded-xl" />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <Skeleton className="h-96 rounded-2xl" />
-        <div className="space-y-4">
-          <Skeleton className="h-36 rounded-2xl" />
-          <Skeleton className="h-36 rounded-2xl" />
-        </div>
-      </div>
-    </div>
+    <PageSkeleton
+      variant="desktop-overview"
+      label="Carregando configurações"
+    />
   );
 }

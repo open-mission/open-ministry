@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { UploadIcon } from "lucide-react";
 
-import { importPlanItemsAction } from "@/app/actions/events";
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { importPlanV1 } from "@/lib/api-v1/worship-endpoints";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -107,15 +109,28 @@ export function ImportPlanDialog({
 
   function executeImport(items: PlanTemplateItem[]) {
     startTransition(async () => {
-      const res = await importPlanItemsAction(eventId, items);
-      if (res.ok) {
+      try {
+        await importPlanV1(eventId, {
+          items: items.map((item, index) => ({
+            type: item.type === "header" ? "header" : "item",
+            title: item.title,
+            description: item.description ?? undefined,
+            durationSeconds: item.durationSeconds ?? 0,
+            order: index,
+            customResponsible: item.customResponsible ?? null,
+          })),
+        });
         toast.success(`${items.length} momentos importados com sucesso!`);
         setParsedItems(null);
         setConfirmReplaceOpen(false);
         onOpenChange(false);
         router.refresh();
-      } else {
-        toast.error(res.error || "Erro ao importar momentos.");
+      } catch (error) {
+        toastActionError({
+          message: "Erro ao importar momentos.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => executeImport(items),
+        });
       }
     });
   }

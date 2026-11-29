@@ -6,7 +6,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./utils": "./src/lib/utils.ts",
+    "./tokens/*": "./src/tokens/*.ts",
     "./hooks/*": "./src/hooks/*.ts",
+    "./feedback-toast": "./src/components/feedback-toast.ts",
     "./components/*": "./src/components/*.tsx",
     "./*": "./src/components/*.tsx"
   },

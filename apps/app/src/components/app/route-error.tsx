@@ -1,9 +1,11 @@
 "use client";
 
 import * as Sentry from "@sentry/nextjs";
+import Link from "next/link";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 
 export function RouteError({
   error,
@@ -17,19 +19,20 @@ export function RouteError({
   }, [error]);
 
   return (
-    <div
-      role="alert"
-      className="flex min-h-[50vh] flex-col items-center justify-center gap-4 p-6 text-center"
-    >
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Algo deu errado
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Não foi possível carregar esta página. Tente novamente.
-        </p>
-      </div>
-      <Button onClick={retry}>Tentar novamente</Button>
+    <div className="flex min-h-[55vh] w-full items-center justify-center p-6">
+      <ErrorState
+        variant="server"
+        primaryAction={
+          <Button onClick={retry} className="min-h-11 w-full">
+            Tentar novamente
+          </Button>
+        }
+        secondaryAction={
+          <Button asChild variant="outline" className="min-h-11 w-full">
+            <Link href="/">Voltar para o Início</Link>
+          </Button>
+        }
+      />
     </div>
   );
 }

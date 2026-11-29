@@ -1,3 +1,4 @@
+export * from "./api-preferences";
 export * from "./auth";
 export * from "./calendar-feeds";
 export * from "./departments";
@@ -11,4 +12,5 @@ export * from "./jobs";
 export * from "./permissions";
 export * from "./rehearsals";
 export * from "./tasks";
+export * from "./wave3";
 

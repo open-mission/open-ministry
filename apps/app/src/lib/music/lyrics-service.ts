@@ -82,6 +82,8 @@ export async function searchSongsOnline(
     )}`;
 
     const res = await fetch(lrclibUrl, {
+      signal: AbortSignal.timeout(5000),
+      redirect: "error",
       headers: {
         Accept: "application/json",
         "User-Agent": "OpenMinistry/1.0 (https://openministry.app)",
@@ -119,6 +121,8 @@ export async function fetchLyricsDetails(
   if (item.source === "lrclib") {
     try {
       const res = await fetch(`https://lrclib.net/api/get/${item.id}`, {
+        signal: AbortSignal.timeout(5000),
+        redirect: "error",
         headers: {
           Accept: "application/json",
           "User-Agent": "OpenMinistry/1.0 (https://openministry.app)",
@@ -138,6 +142,7 @@ export async function fetchLyricsDetails(
     try {
       const res = await fetch(
         `https://api.vagalume.com.br/search.php?musid=${item.id}`,
+        { signal: AbortSignal.timeout(5000), redirect: "error" },
       );
       if (res.ok) {
         const data = await res.json();

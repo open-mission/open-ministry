@@ -68,7 +68,7 @@ function normalizeTrustedOrigin(value: string): string | null {
  * Origens confiáveis para cookies/callbacks do Better Auth: URL base da app,
  * variáveis de ambiente da Vercel e domínios canônicos do OpenMinistry.
  */
-function getTrustedOrigins(): string[] {
+export function getTrustedOrigins(): string[] {
   const candidates = [
     getAppBaseUrl(),
     process.env.BETTER_AUTH_URL,

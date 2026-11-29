@@ -36,7 +36,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -99,7 +100,19 @@ async function MemberPageContent({
   });
 
   if (!canView) {
-    notFound();
+    return (
+      <div className="mx-auto w-full max-w-6xl py-8">
+        <ErrorState
+          variant="forbidden"
+          description="Seu perfil não tem permissão para ver a ficha ministerial e os dados pastorais desta pessoa. Fale com a liderança se precisar de acesso."
+          primaryAction={
+            <Button asChild>
+              <Link href="/members">Voltar para Pessoas</Link>
+            </Button>
+          }
+        />
+      </div>
+    );
   }
 
   const [
@@ -677,17 +690,5 @@ async function MemberPageContent({
 }
 
 function MemberPageSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8" aria-hidden>
-      <Skeleton className="h-4 w-32" />
-      <Skeleton className="h-44 w-full rounded-2xl" />
-      <div className="grid grid-cols-4 gap-3">
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-        <Skeleton className="h-20 rounded-xl" />
-      </div>
-      <Skeleton className="h-80 w-full rounded-2xl" />
-    </div>
-  );
+  return <PageSkeleton variant="detail" />;
 }

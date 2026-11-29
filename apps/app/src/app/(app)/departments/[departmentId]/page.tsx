@@ -15,7 +15,7 @@ import { PeopleSection } from "@/components/departments/people-section";
 import { AnnouncementDialog } from "@/components/notifications/announcement-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { listDepartmentGrantsAction } from "@/app/actions/department-permissions";
 import { RehearsalsTab } from "@/features/rehearsals/components/rehearsals-tab";
@@ -315,19 +315,5 @@ async function DepartmentContent({
 }
 
 function DepartmentSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8" aria-hidden>
-      <Skeleton className="h-4 w-32" />
-      <div className="space-y-3">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-4 w-96 max-w-full" />
-        <Skeleton className="h-4 w-72 max-w-full" />
-      </div>
-      <Skeleton className="h-11 w-full rounded-xl sm:h-10 sm:w-96" />
-      <div className="grid gap-4 lg:grid-cols-[1.25fr_0.75fr]">
-        <Skeleton className="h-72 rounded-xl" />
-        <Skeleton className="h-72 rounded-xl" />
-      </div>
-    </div>
-  );
+  return <PageSkeleton variant="detail" />;
 }

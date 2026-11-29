@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { resolveHeaderScaffoldLevel } from "./header-scaffold-config";
 
 const HEADER_BASE_CLASS =
   "sticky top-0 z-20 flex min-h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-0 bg-background/85 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-xl sm:gap-3 sm:px-6";
@@ -12,6 +13,11 @@ const HEADER_BASE_CLASS =
 export function isCalendarRoute(pathname: string | null | undefined) {
   if (!pathname) return false;
   return pathname === "/calendar" || pathname.startsWith("/calendar/");
+}
+
+/** Rota principal de Repertório que usa cabeçalho próprio no mobile igual ao da Agenda. */
+export function isSongsListRoute(pathname: string | null | undefined) {
+  return pathname === "/songs";
 }
 
 /** Considera rolado a partir de 4px para evitar flicker com sub-pixel scroll. */
@@ -40,6 +46,7 @@ export function HomeAwareHeader({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
   const isCalendar = isCalendarRoute(pathname);
+  const isSongsList = isSongsListRoute(pathname);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -60,6 +67,19 @@ export function HomeAwareHeader({ children }: { children: ReactNode }) {
       <header
         data-calendar-active=""
         className="pointer-events-none sticky top-0 z-20 -mb-[calc(3.5rem+env(safe-area-inset-top))] flex h-[calc(3.5rem+env(safe-area-inset-top))] shrink-0 items-center justify-between overflow-visible border-0 bg-transparent px-4 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 md:mb-0 md:h-11 md:pt-1.5 lg:px-8"
+      >
+        {children}
+      </header>
+    );
+  }
+
+  if (isSongsList) {
+    return (
+      <header
+        className={cn(
+          getHeaderClassName(isHome, scrolled),
+          "max-md:pointer-events-none max-md:relative max-md:top-auto max-md:-mb-[calc(3.5rem+env(safe-area-inset-top))] max-md:justify-end max-md:bg-transparent max-md:pt-[max(0.75rem,env(safe-area-inset-top))] max-md:backdrop-blur-none",
+        )}
       >
         {children}
       </header>
@@ -113,6 +133,9 @@ export function HomeAwareHeaderFallback() {
 export function CalendarHiddenSlot({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   if (isCalendarRoute(pathname)) return null;
+  if (isSongsListRoute(pathname)) {
+    return <div className="hidden md:contents">{children}</div>;
+  }
   return <>{children}</>;
 }
 
@@ -130,6 +153,10 @@ export function HeaderCenterSlot({ children }: { children: ReactNode }) {
     return null;
   }
 
+  if (isSongsListRoute(pathname)) {
+    return <div className="hidden md:block lg:hidden">{children}</div>;
+  }
+
   return <div className="lg:hidden">{children}</div>;
 }
 
@@ -138,4 +165,25 @@ export function HeaderCenterSlot({ children }: { children: ReactNode }) {
  */
 export function HeaderUserSlot({ children }: { children: ReactNode }) {
   return <div className="flex items-center">{children}</div>;
+}
+
+/**
+ * Controla a visibilidade do grupo global (Sino + Avatar) no canto direito.
+ * No mobile (< 768px) em páginas internas/detalhe (`detail`), oculta o grupo
+ * global seguindo o padrão iOS para dar espaço às ações contextuais da tela.
+ */
+export function HeaderGlobalActionsSlot({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const level = resolveHeaderScaffoldLevel(pathname);
+
+  return (
+    <div
+      className={cn(
+        "pointer-events-auto ml-auto flex items-center gap-1.5 sm:gap-2",
+        level === "detail" && "max-md:hidden",
+      )}
+    >
+      {children}
+    </div>
+  );
 }
