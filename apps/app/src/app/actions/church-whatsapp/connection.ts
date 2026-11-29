@@ -15,6 +15,7 @@ import {
   connectEvolutionInstance,
   createEvolutionInstance,
   getEvolutionInstanceQr,
+  listEvolutionInstances,
 } from "@/lib/evolution-api";
 import { encryptSecret, decryptSecret } from "@/lib/secret-crypto";
 import {
@@ -26,6 +27,16 @@ import {
   webhookUrl,
 } from "./shared";
 
+/**
+ * A Evolution responde HTTP 500 quando o nome já existe (o erro interno é
+ * genérico), então cada tentativa usa um nome único. Mantemos o prefixo
+ * legível por igreja e um sufixo curto aleatório.
+ */
+function buildChurchWhatsAppInstanceName(slug: string): string {
+  const base = `om-${slug}`.slice(0, 51);
+  return `${base}-${randomUUID().slice(0, 8)}`;
+}
+
 type ChurchWhatsAppProvisionResult =
   | { ok: true; qrCode?: string; pairingCode?: string }
   | { ok: false; error?: string };
@@ -36,48 +47,48 @@ type ChurchWhatsAppProvisionResult =
  */
 async function provisionChurchWhatsAppInstance({
   organizationId,
-  instanceName,
+  slug,
   channel,
   platform,
 }: {
   organizationId: string;
-  instanceName: string;
+  slug: string;
   channel: { id: string } | null;
   platform: { apiUrl: string; globalApiKey: string };
 }): Promise<ChurchWhatsAppProvisionResult> {
   const secret = randomUUID();
   const hook = webhookUrl(secret);
 
-  const created = await createEvolutionInstance({
+  // Se a instância já foi criada na Evolution (por uma tentativa anterior ou
+  // pelo admin), adotamos ela em vez de criar outra e colidir com o nome.
+  const listed = await listEvolutionInstances({
     apiUrl: platform.apiUrl,
     globalApiKey: platform.globalApiKey,
-    instanceName,
-    webhookUrl: hook,
   });
-  if (!created.ok) return { ok: false, error: created.error };
+  const prefix = `om-${slug}-`;
+  const existing = listed.instances.find(
+    (item) => item.name.startsWith(prefix) && Boolean(item.token),
+  );
 
-  const token = created.instanceToken;
+  const instanceName = existing?.name ?? buildChurchWhatsAppInstanceName(slug);
+  let token = existing?.token;
   if (!token) {
-    return { ok: false, error: "A Evolution não devolveu o token da instância." };
+    const created = await createEvolutionInstance({
+      apiUrl: platform.apiUrl,
+      globalApiKey: platform.globalApiKey,
+      instanceName,
+      webhookUrl: hook,
+    });
+    if (!created.ok) return { ok: false, error: created.error };
+    token = created.instanceToken;
+    if (!token) {
+      return { ok: false, error: "A Evolution não devolveu o token da instância." };
+    }
   }
 
-  const connected = await connectEvolutionInstance({
-    apiUrl: platform.apiUrl,
-    globalApiKey: platform.globalApiKey,
-    instanceToken: token,
-    instanceName,
-    webhookUrl: hook,
-  });
-  if (!connected.ok) return { ok: false, error: connected.error };
-
-  // A Evolution Go publica o QR em /instance/qr; versões antigas já
-  // devolviam o QR na resposta de connect.
-  const qr =
-    connected.qrCode || connected.pairingCode
-      ? { ok: true as const, qrCode: connected.qrCode, pairingCode: connected.pairingCode }
-      : await getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
-  if (!qr.ok) return { ok: false, error: qr.error ?? "Não foi possível obter o QR Code." };
-
+  // Gravamos nome e token antes de conectar: se o connect ou o QR falharem, a
+  // linha já aponta para esta instância e a próxima tentativa a reaproveita em
+  // vez de criar outra.
   const values = {
     instanceName,
     instanceToken: encryptSecret(token),
@@ -106,6 +117,24 @@ async function provisionChurchWhatsAppInstance({
   }
 
   await invalidateOrganizationEntitlements(organizationId);
+
+  const connected = await connectEvolutionInstance({
+    apiUrl: platform.apiUrl,
+    globalApiKey: platform.globalApiKey,
+    instanceToken: token,
+    instanceName,
+    webhookUrl: hook,
+  });
+  if (!connected.ok) return { ok: false, error: connected.error };
+
+  // A Evolution Go publica o QR em /instance/qr; versões antigas já
+  // devolviam o QR na resposta de connect.
+  const qr =
+    connected.qrCode || connected.pairingCode
+      ? { ok: true as const, qrCode: connected.qrCode, pairingCode: connected.pairingCode }
+      : await getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
+  if (!qr.ok) return { ok: false, error: qr.error ?? "Não foi possível obter o QR Code." };
+
   return { ok: true, qrCode: qr.qrCode, pairingCode: qr.pairingCode };
 }
 
@@ -132,7 +161,7 @@ export async function createChurchWhatsAppInstanceAction(): Promise<{
 
   return provisionChurchWhatsAppInstance({
     organizationId: context.organization.id,
-    instanceName: `om-${context.organization.slug}`.slice(0, 60),
+    slug: context.organization.slug,
     channel: channel ?? null,
     platform,
   });
@@ -179,7 +208,7 @@ export async function refreshChurchWhatsAppQrAction(): Promise<{
   if (!token) {
     return provisionChurchWhatsAppInstance({
       organizationId: context.organization.id,
-      instanceName: `om-${context.organization.slug}`.slice(0, 60),
+      slug: context.organization.slug,
       channel,
       platform,
     });

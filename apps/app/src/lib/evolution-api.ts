@@ -20,6 +20,7 @@ export {
 export type {
   EvolutionHealthResult,
   EvolutionInstanceResult,
+  EvolutionInstanceSummary,
   EvolutionConnectResult,
   EvolutionQrResult,
   EvolutionStatusResult,
@@ -27,6 +28,7 @@ export type {
 export {
   checkEvolutionPlatformHealth,
   createEvolutionInstance,
+  listEvolutionInstances,
   connectEvolutionInstance,
   getEvolutionInstanceQr,
   getEvolutionInstanceStatus,
