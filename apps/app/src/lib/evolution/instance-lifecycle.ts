@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+
 import { parseEvolutionApiUrl, assertEvolutionUrlResolvedSafe } from "./url-safety";
 
 /** Ciclo de vida da instância e saúde do servidor Evolution Go. */
@@ -116,6 +118,11 @@ export async function createEvolutionInstance({
     return { ok: false, error: "Configuração da Evolution incompleta." };
   }
 
+  // Evolution Go: /instance/create usa GLOBAL_API_KEY e espera `name` e
+  // `token`. Geramos o token aqui para garantir que sempre haja um segredo
+  // utilizável mesmo se a resposta não o devolver.
+  const instanceToken = randomUUID();
+
   try {
     const response = await fetch(`${baseUrl}/instance/create`, {
       method: "POST",
@@ -124,10 +131,10 @@ export async function createEvolutionInstance({
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        instanceName: name,
-        webhookUrl,
+        name,
+        token: instanceToken,
         webhook: webhookUrl,
-        qrcode: true,
+        webhookEvents: ["messages.upsert", "connection.update"],
       }),
       redirect: "error",
       signal: AbortSignal.timeout(12000),
@@ -147,7 +154,7 @@ export async function createEvolutionInstance({
         readToken(body?.token) ??
         readToken(body?.data?.token) ??
         readToken(body?.instance?.token) ??
-        undefined,
+        instanceToken,
     };
   } catch (error) {
     return {
@@ -185,14 +192,18 @@ export async function connectEvolutionInstance({
   if (!token) return { ok: false, error: "Token da instância ausente." };
 
   try {
+    // Evolution Go identifica a instância pelo token no header `apikey` —
+    // não há header `instanceId`. O QR é publicado em /instance/qr.
     const response = await fetch(`${baseUrl}/instance/connect`, {
       method: "POST",
       headers: {
         apikey: token,
         "Content-Type": "application/json",
-        instanceId: instanceName.trim(),
       },
-      body: JSON.stringify({ webhookUrl }),
+      body: JSON.stringify({
+        webhookUrl,
+        subscribe: ["messages.upsert", "connection.update"],
+      }),
       redirect: "error",
       signal: AbortSignal.timeout(12000),
     });
@@ -200,19 +211,74 @@ export async function connectEvolutionInstance({
     if (!response.ok) {
       return {
         ok: false,
-        error: `Falha ao gerar QR Code (HTTP ${response.status}).`,
+        error: `Falha ao conectar a instância (HTTP ${response.status}).`,
       };
     }
 
     const body = await response.json().catch(() => null);
+    // Versões antigas devolvem o QR aqui; a Evolution Go não.
     const qrCode =
       readToken(body?.base64) ??
       readToken(body?.qrcode) ??
       readToken(body?.data?.base64) ??
       readToken(body?.data?.qrcode) ??
+      readToken(body?.data?.code) ??
       undefined;
     const pairingCode =
       readToken(body?.pairingCode) ?? readToken(body?.code) ?? undefined;
+
+    return { ok: true, qrCode, pairingCode };
+  } catch (error) {
+    return {
+      ok: false,
+      error: lifecycleError(error, "Erro ao conectar a instância."),
+    };
+  }
+}
+
+export type EvolutionQrResult = {
+  ok: boolean;
+  qrCode?: string;
+  pairingCode?: string;
+  error?: string;
+};
+
+/** Busca o QR Code gerado pela Evolution Go após /instance/connect. */
+export async function getEvolutionInstanceQr({
+  apiUrl,
+  instanceToken,
+}: {
+  apiUrl: string;
+  instanceToken: string;
+}): Promise<EvolutionQrResult> {
+  const baseUrl = parseEvolutionApiUrl(apiUrl);
+  if (!baseUrl || !instanceToken.trim()) {
+    return { ok: false, error: "Token da instância ausente." };
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}/instance/qr`, {
+      method: "GET",
+      headers: { apikey: instanceToken.trim() },
+      redirect: "error",
+      signal: AbortSignal.timeout(12000),
+      cache: "no-store",
+    });
+
+    if (!response.ok) {
+      return { ok: false, error: `Falha ao obter QR Code (HTTP ${response.status}).` };
+    }
+
+    const body = await response.json().catch(() => null);
+    const qrCode =
+      readToken(body?.data?.code) ??
+      readToken(body?.data?.base64) ??
+      readToken(body?.data?.qrcode) ??
+      readToken(body?.code) ??
+      readToken(body?.qrcode) ??
+      readToken(body?.base64) ??
+      undefined;
+    const pairingCode = readToken(body?.data?.pairingCode) ?? undefined;
 
     if (!qrCode && !pairingCode) {
       return { ok: false, error: "A Evolution não retornou QR Code nem código de pareamento." };
@@ -222,7 +288,7 @@ export async function connectEvolutionInstance({
   } catch (error) {
     return {
       ok: false,
-      error: lifecycleError(error, "Erro ao conectar a instância."),
+      error: lifecycleError(error, "Erro ao obter o QR Code da Evolution."),
     };
   }
 }
