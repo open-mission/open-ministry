@@ -198,6 +198,40 @@ describe("ciclo de vida Evolution Go", () => {
     expect(headers.apikey).toBe("instance-token");
   });
 
+  it("tenta novamente até a Evolution publicar o QR Code", async () => {
+    let attempt = 0;
+    responder = async () => {
+      attempt += 1;
+      return attempt === 1
+        ? json({ message: "success", data: {} })
+        : json({ message: "success", data: { qrcode: "2@abc", code: "data:image/png;base64,QRBASE64" } });
+    };
+
+    const result = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [0, 0],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.qrCode).toBe("data:image/png;base64,QRBASE64");
+    expect(attempt).toBe(2);
+  });
+
+  it("devolve a mensagem da Evolution quando o QR não está pronto", async () => {
+    responder = async () =>
+      json({ error: "no QR code available. Please wait a moment and try again" }, 400);
+
+    const result = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [0, 0],
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("no QR code available");
+  });
+
   it("retorna status conectado com telefone", async () => {
     responder = async () =>
       json({ data: { Connected: true, state: "open", jid: "5511999999999@s.whatsapp.net", name: "Igreja PCM" } });

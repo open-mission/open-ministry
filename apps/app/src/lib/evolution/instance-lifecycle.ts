@@ -294,54 +294,81 @@ export type EvolutionQrResult = {
   error?: string;
 };
 
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /** Busca o QR Code gerado pela Evolution Go após /instance/connect. */
 export async function getEvolutionInstanceQr({
   apiUrl,
   instanceToken,
+  retryDelaysMs = [1000, 2000],
 }: {
   apiUrl: string;
   instanceToken: string;
+  /** Intervalos entre tentativas; injetável em testes. */
+  retryDelaysMs?: number[];
 }): Promise<EvolutionQrResult> {
   const baseUrl = parseEvolutionApiUrl(apiUrl);
   if (!baseUrl || !instanceToken.trim()) {
     return { ok: false, error: "Token da instância ausente." };
   }
 
-  try {
-    const response = await fetch(`${baseUrl}/instance/qr`, {
-      method: "GET",
-      headers: { apikey: instanceToken.trim() },
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
-      cache: "no-store",
-    });
+  const attempts = 1 + retryDelaysMs.length;
+  let lastError = "A Evolution não retornou QR Code nem código de pareamento.";
 
-    if (!response.ok) {
-      return { ok: false, error: `Falha ao obter QR Code (HTTP ${response.status}).` };
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      const response = await fetch(`${baseUrl}/instance/qr`, {
+        method: "GET",
+        headers: { apikey: instanceToken.trim() },
+        redirect: "error",
+        signal: AbortSignal.timeout(12000),
+        cache: "no-store",
+      });
+
+      const body = await response.json().catch(() => null);
+      const detail = readToken(body?.error) ?? readToken(body?.message);
+
+      if (!response.ok) {
+        lastError = detail
+          ? `A Evolution não retornou QR Code: ${detail.slice(0, 200)}`
+          : `Falha ao obter QR Code (HTTP ${response.status}).`;
+        // Erro de autenticação não melhora com nova tentativa.
+        if (response.status === 401 || response.status === 403) return { ok: false, error: lastError };
+      } else {
+        const qrCode =
+          readToken(body?.data?.code) ??
+          readToken(body?.data?.base64) ??
+          readToken(body?.data?.qrcode) ??
+          readToken(body?.code) ??
+          readToken(body?.qrcode) ??
+          readToken(body?.base64) ??
+          undefined;
+        const pairingCode =
+          readToken(body?.data?.pairingCode) ?? readToken(body?.pairingCode) ?? undefined;
+
+        if (qrCode || pairingCode) return { ok: true, qrCode, pairingCode };
+
+        const passkeyStage = readToken(body?.data?.passkeyStage) ?? readToken(body?.passkeyStage);
+        if (passkeyStage) {
+          return {
+            ok: false,
+            error: "A Evolution iniciou a autenticação por passkey. Conclua no WhatsApp Web e tente novamente.",
+          };
+        }
+
+        if (detail) lastError = `A Evolution não retornou QR Code: ${detail.slice(0, 200)}`;
+      }
+
+      if (attempt < attempts - 1) await wait(retryDelaysMs[attempt]);
+    } catch (error) {
+      lastError = lifecycleError(error, "Erro ao obter o QR Code da Evolution.");
+      if (attempt < attempts - 1) await wait(retryDelaysMs[attempt]);
     }
-
-    const body = await response.json().catch(() => null);
-    const qrCode =
-      readToken(body?.data?.code) ??
-      readToken(body?.data?.base64) ??
-      readToken(body?.data?.qrcode) ??
-      readToken(body?.code) ??
-      readToken(body?.qrcode) ??
-      readToken(body?.base64) ??
-      undefined;
-    const pairingCode = readToken(body?.data?.pairingCode) ?? undefined;
-
-    if (!qrCode && !pairingCode) {
-      return { ok: false, error: "A Evolution não retornou QR Code nem código de pareamento." };
-    }
-
-    return { ok: true, qrCode, pairingCode };
-  } catch (error) {
-    return {
-      ok: false,
-      error: lifecycleError(error, "Erro ao obter o QR Code da Evolution."),
-    };
   }
+
+  return { ok: false, error: lastError };
 }
 
 export type EvolutionStatusResult = {
