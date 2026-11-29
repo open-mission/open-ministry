@@ -71,11 +71,13 @@ const fetchCalls: { url: string; init?: RequestInit }[] = [];
 globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   fetchCalls.push({ url, init });
-  const body = url.endsWith("/instance/connect")
-    ? { base64: "QRBASE64" }
-    : url.includes("/instance/create")
-      ? { token: "token-criado" }
-      : { data: [] };
+  const body = url.endsWith("/instance/qr")
+    ? { data: { qrcode: "QRBASE64" } }
+    : url.endsWith("/instance/connect")
+      ? { message: "success" }
+      : url.includes("/instance/create")
+        ? { token: "token-criado" }
+        : { data: [] };
   return new Response(JSON.stringify(body), {
     status: 200,
     headers: { "content-type": "application/json" },
@@ -183,6 +185,19 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(result.qrCode).toBe("QRBASE64");
     expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
     expect(fetchCalls.some((call) => call.url.includes("/instance/connect"))).toBe(true);
+    expect(fetchCalls.some((call) => call.url.endsWith("/instance/qr"))).toBe(true);
+
+    const createCall = fetchCalls.find((call) => call.url.includes("/instance/create"));
+    const createBody = JSON.parse(String(createCall?.init?.body)) as Record<string, unknown>;
+    expect(createBody.name).toBe("om-igreja-pcm");
+    expect(createBody.token).toBeTruthy();
+    expect(createBody).not.toHaveProperty("instanceName");
+
+    const connectCall = fetchCalls.find((call) => call.url.includes("/instance/connect"));
+    const connectHeaders = (connectCall?.init?.headers ?? {}) as Record<string, string>;
+    expect(connectHeaders.apikey).toBeTruthy();
+    expect(connectHeaders.instanceId).toBeUndefined();
+
     const serialized = JSON.stringify(result) + JSON.stringify(inserted);
     expect(serialized).not.toContain("GLOBAL_SECRET_DO_NOT_LEAK");
     expect(serialized).not.toContain("https://evo.example.com");
@@ -241,6 +256,51 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(update?.webhookSecret).not.toBeNull();
   });
 
+  it("recria a instância quando o token armazenado está ausente", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    channel = {
+      id: "ch-sem-token",
+      organizationId: "org-1",
+      instanceName: "igreja-pcm",
+      instanceToken: null,
+      webhookSecret: null,
+      managedByPlatform: true,
+    };
+
+    const result = await refreshChurchWhatsAppQrAction();
+
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
+    expect(fetchCalls.some((call) => call.url.includes("/instance/connect"))).toBe(true);
+
+    const createCall = fetchCalls.find((call) => call.url.includes("/instance/create"));
+    expect(createCall).toBeDefined();
+    const createBody = JSON.parse(String(createCall?.init?.body)) as Record<string, unknown>;
+    expect(createBody.name).toBe("om-igreja-pcm");
+    expect(createBody.name).not.toBe("igreja-pcm");
+    expect(createBody.token).toBeTruthy();
+
+    expect(result.ok).toBe(true);
+    expect(result.qrCode).toBe("QRBASE64");
+
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update).toMatchObject({
+      instanceName: "om-igreja-pcm",
+      managedByPlatform: true,
+      connectionStatus: "disconnected",
+    });
+    expect(update?.instanceToken).toBe("enc:token-criado");
+    expect(update?.webhookSecret).toBeTruthy();
+    expect(update?.webhookSecret).not.toBeNull();
+
+    const serialized = JSON.stringify(result) + JSON.stringify(update);
+    expect(JSON.stringify(result)).not.toContain("token-criado");
+    expect(update?.instanceToken).not.toBe("token-criado");
+    expect(serialized).not.toContain("GLOBAL_SECRET");
+    expect(serialized).not.toContain("https://evo.example.com");
+  });
+
   it("orienta a criar a conexão quando não há canal ou instanceName", async () => {
     entitlementsEnabled = true;
 
@@ -284,20 +344,41 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(result.error).not.toContain("GLOBAL_SECRET");
   });
 
-  it("avisa quando o token da instância está ausente ou indecifrável", async () => {
+  it("recria a instância quando o token armazenado é indecifrável", async () => {
     entitlementsEnabled = true;
     decryptSecretImpl = () => null;
+    fetchCalls.length = 0;
+    lastUpdate = null;
     channel = {
-      id: "ch-token-invalido",
+      id: "ch-token-corrompido",
+      organizationId: "org-1",
       instanceName: "igreja-pcm",
       instanceToken: "enc:corrompido",
       webhookSecret: "secret-1",
+      managedByPlatform: true,
     };
+
     const result = await refreshChurchWhatsAppQrAction();
-    expect(result.ok).toBe(false);
-    expect(result.error).toBe(
-      "Token da instância inválido. Reconfigure ou recrie a conexão do WhatsApp.",
-    );
-    expect(result.error).not.toContain("corrompido");
+
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
+    expect(fetchCalls.some((call) => call.url.includes("/instance/connect"))).toBe(true);
+    expect(result.ok).toBe(true);
+    expect(result.qrCode).toBe("QRBASE64");
+
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update).toMatchObject({
+      instanceName: "om-igreja-pcm",
+      managedByPlatform: true,
+      connectionStatus: "disconnected",
+    });
+    expect(update?.instanceToken).toBe("enc:token-criado");
+    expect(update?.webhookSecret).toBeTruthy();
+    expect(update?.webhookSecret).not.toBeNull();
+
+    const serialized = JSON.stringify(result) + JSON.stringify(update);
+    expect(JSON.stringify(result)).not.toContain("token-criado");
+    expect(serialized).not.toContain("corrompido");
+    expect(serialized).not.toContain("GLOBAL_SECRET");
+    expect(serialized).not.toContain("https://evo.example.com");
   });
 });

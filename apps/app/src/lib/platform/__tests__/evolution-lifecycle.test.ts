@@ -41,6 +41,7 @@ const {
   checkEvolutionPlatformHealth,
   createEvolutionInstance,
   connectEvolutionInstance,
+  getEvolutionInstanceQr,
   getEvolutionInstanceStatus,
   disconnectEvolutionInstance,
   deleteEvolutionInstance,
@@ -118,7 +119,7 @@ describe("ciclo de vida Evolution Go", () => {
     expect(result.status).toBe("http_401");
   });
 
-  it("cria instância e extrai token", async () => {
+  it("cria instância no formato Evolution Go e extrai token", async () => {
     responder = async () => json({ token: "instance-token" });
     const result = await createEvolutionInstance({
       ...BASE,
@@ -126,10 +127,27 @@ describe("ciclo de vida Evolution Go", () => {
     });
     expect(result.ok).toBe(true);
     expect(result.instanceToken).toBe("instance-token");
-    expect(calls[0].init?.method).toBe("POST");
+    const headers = calls[0].init?.headers as Record<string, string>;
+    expect(headers.apikey).toBe("global-secret");
+    const body = JSON.parse(String(calls[0].init?.body)) as Record<string, unknown>;
+    expect(body.name).toBe("igreja-1");
+    expect(body.token).toBeTruthy();
+    expect(body.webhook).toBe("https://app.test/api/webhooks/evolution?token=abc");
+    expect(body).not.toHaveProperty("instanceName");
   });
 
-  it("conecta e retorna QR Code", async () => {
+  it("usa o token gerado quando a criação não devolve um", async () => {
+    responder = async () => json({ message: "success" });
+    const result = await createEvolutionInstance({
+      ...BASE,
+      webhookUrl: "https://app.test/hook",
+    });
+    expect(result.ok).toBe(true);
+    expect(result.instanceToken).toBeTruthy();
+    expect(result.instanceToken).not.toBe("global-secret");
+  });
+
+  it("conecta com o token da instância e sem header instanceId", async () => {
     responder = async () => json({ base64: "QRBASE64" });
     const result = await connectEvolutionInstance({
       ...BASE,
@@ -139,6 +157,33 @@ describe("ciclo de vida Evolution Go", () => {
     expect(result.ok).toBe(true);
     expect(result.qrCode).toBe("QRBASE64");
     const headers = calls[0].init?.headers as Record<string, string>;
+    expect(headers.apikey).toBe("instance-token");
+    expect(headers.instanceId).toBeUndefined();
+    const body = JSON.parse(String(calls[0].init?.body)) as Record<string, unknown>;
+    expect(body.webhookUrl).toBe("https://app.test/hook");
+  });
+
+  it("busca o QR Code em /instance/qr quando connect não o devolve", async () => {
+    responder = async (url) =>
+      url.endsWith("/instance/qr")
+        ? json({ data: { qrcode: "2@abc", code: "data:image/png;base64,QRBASE64" } })
+        : json({ message: "success", data: { connected: true } });
+
+    const connected = await connectEvolutionInstance({
+      ...BASE,
+      instanceToken: "instance-token",
+      webhookUrl: "https://app.test/hook",
+    });
+    expect(connected.ok).toBe(true);
+    expect(connected.qrCode).toBeUndefined();
+
+    const qr = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+    });
+    expect(qr.ok).toBe(true);
+    expect(qr.qrCode).toBe("data:image/png;base64,QRBASE64");
+    const headers = calls[1].init?.headers as Record<string, string>;
     expect(headers.apikey).toBe("instance-token");
   });
 
