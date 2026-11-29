@@ -63,18 +63,49 @@ describe("buildSecurityHeaders", () => {
     expect(csp?.value).toContain("unsafe-eval");
   });
 
-  it("inclui o origin do realtime no connect-src quando configurado", () => {
+  it("inclui os origins https e wss do realtime no connect-src (URL wss)", () => {
     const value = getCspValue({
       nodeEnv: "production",
       realtimeUrl: "wss://ep-cool-darkness-a1b2.neon-realtime.tech",
     });
 
     expectConnectSources(value, [
+      "https://ep-cool-darkness-a1b2.neon-realtime.tech",
       "wss://ep-cool-darkness-a1b2.neon-realtime.tech",
     ]);
     expect(getConnectDirective(value)).toBe(
-      `connect-src 'self' ${UPLOADTHING_SOURCES.join(" ")} wss://ep-cool-darkness-a1b2.neon-realtime.tech`,
+      `connect-src 'self' ${UPLOADTHING_SOURCES.join(" ")} https://ep-cool-darkness-a1b2.neon-realtime.tech wss://ep-cool-darkness-a1b2.neon-realtime.tech`,
     );
+  });
+
+  it("inclui os origins https e wss do realtime no connect-src (URL https)", () => {
+    const host = "ep-tiny-frost-bbweoc6y.rt.c-15.us-east-1.aws.neon.tech";
+    const value = getCspValue({
+      nodeEnv: "production",
+      realtimeUrl: `https://${host}`,
+    });
+
+    const directive = getConnectDirective(value);
+    expect(directive).toContain(`https://${host}`);
+    expect(directive).toContain(`wss://${host}`);
+    expect(directive.split(" ").filter((source) => source === `https://${host}`)).toHaveLength(1);
+    expect(directive.split(" ").filter((source) => source === `wss://${host}`)).toHaveLength(1);
+  });
+
+  it("libera http e ws para realtime http apenas fora de produção", () => {
+    const devCsp = getCspValue({
+      nodeEnv: "development",
+      realtimeUrl: "http://localhost:8787",
+    });
+    expect(getConnectDirective(devCsp)).toContain("http://localhost:8787");
+    expect(getConnectDirective(devCsp)).toContain("ws://localhost:8787");
+
+    const prodCsp = getCspValue({
+      nodeEnv: "production",
+      realtimeUrl: "http://localhost:8787",
+    });
+    expect(getConnectDirective(prodCsp)).not.toContain("http://localhost:8787");
+    expect(getConnectDirective(prodCsp)).not.toContain("ws://localhost:8787");
   });
 
   it("sem realtime, connect-src mantém self e os domínios do UploadThing", () => {
@@ -108,7 +139,7 @@ describe("buildSecurityHeaders", () => {
     });
 
     expect(getConnectDirective(value)).toBe(
-      `connect-src 'self' ${UPLOADTHING_SOURCES.join(" ")} https://kv.better-auth.com`,
+      `connect-src 'self' ${UPLOADTHING_SOURCES.join(" ")} https://kv.better-auth.com wss://kv.better-auth.com`,
     );
   });
 
