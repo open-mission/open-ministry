@@ -2,18 +2,22 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { getChurchWhatsAppViewAction } from "@/app/actions/church-whatsapp";
-import { getOrganizationPermissionSettingsAction } from "@/app/actions/permissions";
-import {
-  getUserPasskeysAction,
-  getUserSessionsAction,
-} from "@/app/actions/settings";
+import type {
+  OrganizationPermissionSettingsData,
+  OrganizationModuleSetting,
+} from "@/app/actions/permissions";
+import type { PasskeyViewItem, SessionItem } from "@/app/actions/settings";
 import {
   SettingsView,
   type SettingsScope,
 } from "@/components/settings/settings-view";
 import { PageSkeleton } from "@/components/ui/loading-state";
-import { loadCalendarFeedViews } from "@/lib/calendar-feed-data";
+import { apiV1Server } from "@/lib/api-v1-server";
+import {
+  toChurchWhatsAppView,
+  type WhatsAppIntegrationPayload,
+} from "@/lib/settings-view-adapters";
+import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 import { listDepartments } from "@/lib/departments";
 import { getOrganizationMessageTemplates } from "@/lib/message-templates-server";
 import { requireOrganizationContext } from "@/lib/organizations";
@@ -52,33 +56,53 @@ async function SettingsContent({
   const { organization, session, role, isAdmin } =
     await requireOrganizationContext();
 
+  type CalendarSettingsPayload = {
+    preferences: { weekStartsOn: number; timezone: string };
+    feeds: CalendarFeedView[];
+  };
+  type PermissionPayload = {
+    modules: OrganizationModuleSetting[];
+    policy: OrganizationPermissionSettingsData["policy"];
+  };
+
   const [
     userRecord,
     initialSessions,
     initialPasskeys,
     people,
     departments,
-    calendarFeeds,
+    calendarSettings,
   ] = await Promise.all([
     getUserRecord(session.user.id),
-    getUserSessionsAction(),
-    getUserPasskeysAction(),
+    apiV1Server<SessionItem[]>("/settings/sessions").catch(() => []),
+    apiV1Server<PasskeyViewItem[]>("/settings/passkeys").catch(() => []),
     listPeople(organization.id),
     listDepartments(organization.id),
-    loadCalendarFeedViews(),
+    apiV1Server<CalendarSettingsPayload>("/settings/calendar").catch(() => null),
   ]);
 
-  const [churchWhatsapp, messageTemplates, permissionSettingsResult] = isAdmin
+  const [whatsapp, messageTemplates, permissionPayload] = isAdmin
     ? await Promise.all([
-        getChurchWhatsAppViewAction().catch(() => null),
+        apiV1Server<WhatsAppIntegrationPayload>("/settings/whatsapp").catch(
+          () => null,
+        ),
         getOrganizationMessageTemplates(organization.id),
-        getOrganizationPermissionSettingsAction(),
+        apiV1Server<PermissionPayload>("/settings/permissions").catch(
+          () => null,
+        ),
       ])
     : [null, [], null];
 
-  const permissionSettings =
-    permissionSettingsResult && permissionSettingsResult.ok
-      ? permissionSettingsResult.data
+  const calendarFeeds: CalendarFeedView[] = calendarSettings?.feeds ?? [];
+
+  const churchWhatsapp = toChurchWhatsAppView({
+    organizationId: organization.id,
+    whatsapp,
+  });
+
+  const permissionSettings: OrganizationPermissionSettingsData | null =
+    permissionPayload
+      ? { modules: permissionPayload.modules, policy: permissionPayload.policy }
       : null;
 
   const userData = {
