@@ -3,6 +3,15 @@ import { assertEvolutionUrlResolvedSafe, parseEvolutionApiUrl } from "./url-safe
 /**
  * Único ponto de saída HTTP para a API da Evolution.
  *
+ * TOCTOU conhecido: `assertEvolutionUrlResolvedSafe` resolve o host e o
+ * `fetch` resolve de novo, então existe uma janela de DNS rebinding entre as
+ * duas consultas. O runtime atual (fetch do Next/Bun) não expõe conector com
+ * `lookup`/dispatcher para pinar o IP resolvido, e trocar por `node:https`
+ * quebraria o bundle. Mitigações aplicadas: revalidação a cada chamada (não
+ * só no save), `redirect: "error"`, bloqueio de faixas privadas/loopback/
+ * metadata e de IPv6 64:ff9b::/96 e 2002::/16. Fechar de vez exige egress
+ * allowlist ou conector com IP pinado — registrado como pendência.
+ *
  * Toda chamada (list/create/connect/qr/status/logout/delete/health/mensagens)
  * revalida a URL imediatamente antes de conectar: o `parseEvolutionApiUrl`
  * barra hosts internos literais e `assertEvolutionUrlResolvedSafe` repete a

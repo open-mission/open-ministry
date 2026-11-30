@@ -245,10 +245,13 @@ describe("ciclo de vida Evolution Go", () => {
   it("rejeita link de passkey fora do WhatsApp Web (allowlist de host)", async () => {
     const rejected = [
       "https://evil.test/passkey?session=1",
+      "https://evil-whatsapp.com/passkey",
       "https://web.whatsapp.com.evil.test/passkey",
       "https://user@web.whatsapp.com/passkey",
       "https://user:pass@web.whatsapp.com/passkey",
       "http://web.whatsapp.com/passkey",
+      "https://web.whatsapp.com:444/passkey",
+      "https://web.whatsapp.com:8443/passkey",
       "javascript:alert(1)",
       "data:text/html,<script>alert(1)</script>",
     ];
@@ -363,6 +366,60 @@ describe("ciclo de vida Evolution Go", () => {
       instanceName: "igreja-1",
     });
     expect(invalid).toBe(false);
+  });
+
+  it("falha fechado para corpo vazio, HTML, global key, 302 e timeout", async () => {
+    const validate = (token = "instance-token") =>
+      validateEvolutionInstanceToken({
+        apiUrl: BASE.apiUrl,
+        instanceToken: token,
+        instanceName: "igreja-1",
+        globalApiKey: "global-secret",
+      });
+
+    responder = async () => json({});
+    expect(await validate()).toBe(false);
+
+    responder = async () =>
+      new Response("<html>ok</html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    expect(await validate()).toBe(false);
+
+    calls.length = 0;
+    responder = async () => json({ data: { state: "close" } });
+    expect(await validate("global-secret")).toBe(false);
+    expect(calls).toHaveLength(0);
+
+    responder = async () =>
+      new Response(null, { status: 302, headers: { location: "https://x.test" } });
+    expect(await validate()).toBe(false);
+
+    responder = async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    };
+    expect(await validate()).toBe(false);
+  });
+
+  it("recusa token cujo status expõe nome de instância diferente", async () => {
+    responder = async () =>
+      json({ data: { Connected: true, Name: "om-outra-igreja-123" } });
+    const mismatch = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "om-igreja-1-abc",
+    });
+    expect(mismatch).toBe(false);
+
+    responder = async () =>
+      json({ data: { Connected: true, Name: "om-igreja-1-abc" } });
+    const match = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "om-igreja-1-abc",
+    });
+    expect(match).toBe(true);
   });
 
   it("revalida a resolução DNS no runtime antes de qualquer fetch", async () => {

@@ -18,6 +18,8 @@ export function sanitizeWhatsAppWebUrl(value: unknown): string | null {
     if (parsed.protocol !== "https:") return null;
     // credenciais embutidas (`https://user@web.whatsapp.com`) mudam o host real.
     if (parsed.username || parsed.password) return null;
+    // Porta arbitrária não muda o host, mas não faz parte do fluxo real.
+    if (parsed.port && parsed.port !== "443") return null;
     const host = parsed.hostname.toLowerCase().replace(/\.$/, "");
     if (!ALLOWED_HOSTS.has(host) && !host.endsWith(ALLOWED_SUFFIX)) return null;
     return parsed.toString();

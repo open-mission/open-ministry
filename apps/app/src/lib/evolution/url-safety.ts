@@ -13,6 +13,9 @@ function isBlockedIpAddress(address: string): boolean {
   // O WHATWG URL normaliza ::ffff:127.0.0.1 para ::ffff:7f00:1, que escapa do
   // parser decimal. Qualquer IPv4-mapped IPv6 é host interno por definição.
   if (hostname.startsWith("::ffff:")) return true;
+  // Faixas de tradução/encapsulamento IPv6 que podem esconder um IPv4 interno.
+  if (hostname.startsWith("64:ff9b:")) return true; // NAT64
+  if (hostname.startsWith("2002:")) return true; // 6to4
   if (/^fe[89ab][0-9a-f]:/i.test(hostname) || hostname.startsWith("fe80:")) return true;
   if (/^f[cd][0-9a-f]{2}:/i.test(hostname)) return true;
 

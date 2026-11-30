@@ -508,30 +508,84 @@ export async function getEvolutionInstanceStatus({
   }
 }
 
+/** Nome da instância quando o provedor o expõe no corpo (não confundir com o nome do perfil). */
+function readProviderInstanceName(body: unknown): string | null {
+  const root = asRecord(body);
+  if (!root) return null;
+  const data = asRecord(root.data);
+  const instance = asRecord(root.instance) ?? asRecord(data?.instance);
+  const candidates = [
+    root.instanceName,
+    root.Name,
+    data?.instanceName,
+    data?.Name,
+    instance?.name,
+    instance?.Name,
+  ];
+  for (const candidate of candidates) {
+    const value = readToken(candidate);
+    if (value) return value;
+  }
+  return null;
+}
+
+/** JSON de status tem de parecer status de instância; HTML/vazio não passam. */
+function hasExpectedStatusShape(body: unknown): boolean {
+  const root = asRecord(body);
+  if (!root) return false;
+  const data = asRecord(root.data);
+  if (data) return true;
+  return (
+    root.instance !== undefined ||
+    root.state !== undefined ||
+    root.Connected !== undefined ||
+    root.status !== undefined ||
+    root.instanceName !== undefined ||
+    root.Name !== undefined
+  );
+}
+
 /**
- * Confirma que um token veio de fato de uma instância viva: `GET /instance/status`
- * autenticado com esse token tem de responder 2xx. Tokens copiados de
- * `/instance/all` não são confiáveis por si só.
+ * Confirma que o token pertence de fato à instância esperada:
+ * - nunca aceita a chave global da plataforma como token de instância;
+ * - exige `GET /instance/status` 2xx com JSON em formato de status;
+ * - quando o provedor expõe `Name`/`instance`/`instanceName`, exige que case
+ *   com o nome gravado no canal.
+ * Tokens copiados de `/instance/all` não são confiáveis por si só.
  */
 export async function validateEvolutionInstanceToken({
   apiUrl,
   instanceToken,
   instanceName,
+  globalApiKey,
 }: {
   apiUrl: string;
   instanceToken: string;
   instanceName: string;
+  globalApiKey?: string;
 }): Promise<boolean> {
   const token = instanceToken.trim();
   const name = instanceName.trim();
   if (!token || !name) return false;
+  if (globalApiKey && token === globalApiKey.trim()) return false;
+
   const outcome = await evolutionFetch({
     apiUrl,
     path: "/instance/status",
     init: { method: "GET", headers: { apikey: token, instanceId: name } },
     timeoutMs: 8000,
   });
-  return outcome.ok && outcome.response.ok;
+  if (!outcome.ok || !outcome.response.ok) return false;
+
+  const body: unknown = await outcome.response.json().catch(() => null);
+  if (!hasExpectedStatusShape(body)) return false;
+
+  const providerName = readProviderInstanceName(body);
+  if (providerName && providerName.toLowerCase() !== name.toLowerCase()) {
+    console.error("[evolution] token de instância com nome divergente; recusado");
+    return false;
+  }
+  return true;
 }
 
 export async function disconnectEvolutionInstance({

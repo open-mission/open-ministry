@@ -252,9 +252,11 @@ describe("AdminEvolutionApiCard — WhatsApp gerenciado pela plataforma", () => 
 
     for (const hostileUrl of [
       "https://evil.test/passkey",
+      "https://evil-whatsapp.com/passkey",
       "https://web.whatsapp.com.evil.test/passkey",
       "https://user@web.whatsapp.com/passkey",
       "http://web.whatsapp.com/passkey",
+      "https://web.whatsapp.com:444/passkey",
     ]) {
       const hostileHtml = renderToStaticMarkup(
         createElement(AdminEvolutionApiCard, {
