@@ -22,6 +22,18 @@ export interface EventRecord {
   readonly departmentIds: readonly string[];
 }
 
+export interface CalendarFeedResult {
+  readonly feedId: string;
+  readonly organizationId: string;
+  readonly personId: string;
+  readonly ics: string;
+  readonly fileName: string;
+}
+
+export interface CalendarFeedPort {
+  loadByToken(token: string): Promise<CalendarFeedResult | null>;
+}
+
 export interface EventRepositoryPort {
   list(organizationId: string, filter: {
     from?: Date;

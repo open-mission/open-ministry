@@ -28,6 +28,14 @@ export async function assertRehearsalsEnabled(
   return organizationId;
 }
 
+export function assertCanReadRehearsalDepartment(actor: ActorContext, departmentId: string): void {
+  if (isOrganizationAdmin(actor)) return;
+  if (actor.ledDepartmentIds.includes(departmentId) || actor.departmentIds.includes(departmentId)) {
+    return;
+  }
+  throw forbiddenError("You do not belong to this department.");
+}
+
 export function assertCanManageRehearsal(actor: ActorContext, departmentId: string): void {
   requireNotImpersonating(actor);
   if (!isOrganizationAdmin(actor) && !actor.ledDepartmentIds.includes(departmentId)) {

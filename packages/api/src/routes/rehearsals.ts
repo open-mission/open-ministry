@@ -1,9 +1,14 @@
 import {
   createRehearsal,
   deleteRehearsal,
+  getRehearsal,
+  getRehearsalAlerts,
   listAttendance,
   listRehearsals,
   markAttendance,
+  resetRehearsalAlerts,
+  saveRehearsalAlerts,
+  updateRehearsal,
   type AppDeps,
 } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
@@ -25,15 +30,15 @@ export function registerRehearsalRoutes(
       method: "get",
       path: "/rehearsals",
       tags: ["Rehearsals"],
-      summary: "Rehearsals for a department",
+      summary: "Rehearsals for one department or all accessible departments",
       security: dualSecurity,
       middleware: auth(options),
-      request: { query: z.object({ departmentId: z.string().min(1) }) },
+      request: { query: z.object({ departmentId: z.string().min(1).optional() }) },
       responses: { 200: { description: "Rehearsals", content: jsonContent(data(z.array(z.unknown()))) }, ...errorResponses },
     }),
     async (c) =>
       c.json({
-        data: await listRehearsals(deps, c.get("identity").actor, c.req.query("departmentId") as string),
+        data: await listRehearsals(deps, c.get("identity").actor, c.req.query("departmentId")),
       }),
   );
 
@@ -50,6 +55,37 @@ export function registerRehearsalRoutes(
     }),
     async (c) =>
       c.json({ data: await createRehearsal(deps, c.get("identity").actor, await c.req.json()) }, 201),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/rehearsals/{id}",
+      tags: ["Rehearsals"],
+      summary: "Get rehearsal details",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: { 200: { description: "Rehearsal", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+    }),
+    async (c) => c.json({ data: await getRehearsal(deps, c.get("identity").actor, c.req.param("id")) }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/rehearsals/{id}",
+      tags: ["Rehearsals"],
+      summary: "Update a rehearsal (leaders/admins only)",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam, body: { content: jsonContent(z.unknown()), required: true } },
+      responses: { 200: { description: "Updated", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+    }),
+    async (c) =>
+      c.json({
+        data: await updateRehearsal(deps, c.get("identity").actor, c.req.param("id"), await c.req.json()),
+      }),
   );
 
   app.openapi(
@@ -97,5 +133,50 @@ export function registerRehearsalRoutes(
         data: await markAttendance(deps, c.get("identity").actor, c.req.param("id"), body),
       }, 201);
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/departments/{id}/rehearsals/alerts",
+      tags: ["Rehearsals"],
+      summary: "Get or seed department rehearsal alert rules",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: { 200: { description: "Rules", content: jsonContent(data(z.array(z.unknown()))) }, ...errorResponses },
+    }),
+    async (c) => c.json({ data: await getRehearsalAlerts(deps, c.get("identity").actor, c.req.param("id")) }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "put",
+      path: "/departments/{id}/rehearsals/alerts",
+      tags: ["Rehearsals"],
+      summary: "Save department rehearsal alert rules (leaders/admins only)",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam, body: { content: jsonContent(z.unknown()), required: true } },
+      responses: { 200: { description: "Rules", content: jsonContent(data(z.array(z.unknown()))) }, ...errorResponses },
+    }),
+    async (c) =>
+      c.json({
+        data: await saveRehearsalAlerts(deps, c.get("identity").actor, c.req.param("id"), await c.req.json()),
+      }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/departments/{id}/rehearsals/alerts",
+      tags: ["Rehearsals"],
+      summary: "Reset department rehearsal alert rules to defaults (leaders/admins only)",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: { 200: { description: "Rules", content: jsonContent(data(z.array(z.unknown()))) }, ...errorResponses },
+    }),
+    async (c) => c.json({ data: await resetRehearsalAlerts(deps, c.get("identity").actor, c.req.param("id")) }),
   );
 }

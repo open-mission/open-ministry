@@ -6,6 +6,8 @@ import {
   listDeliveryLogs,
   listMessageTemplates,
   listNotifications,
+  listWhatsappLogs,
+  listWhatsappLogsSchema,
   markAllNotificationsRead,
   markNotificationRead,
   retryDelivery,
@@ -90,6 +92,20 @@ export function registerCommunicationRoutes(
       const page = await listDeliveryLogs(deps, c.get("identity").actor, { ...c.req.query(), channel: "email" });
       return c.json({ data: page.items, meta: page.meta });
     },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/communication/whatsapp/logs",
+      tags: ["Communication"],
+      summary: "Evolution WhatsApp message logs (admins or department leaders scoped to their departments)",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { query: listWhatsappLogsSchema },
+      responses: { 200: { description: "WhatsApp message logs", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+    }),
+    async (c) => c.json({ data: await listWhatsappLogs(deps, c.get("identity").actor, c.req.query()) }),
   );
 
   app.openapi(

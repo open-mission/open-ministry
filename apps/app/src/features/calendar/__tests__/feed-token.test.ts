@@ -41,10 +41,10 @@ describe("calendar feed urls", () => {
     const urls = buildCalendarFeedUrls("token-123", "https://app.openministry.online/");
 
     expect(urls.url).toBe(
-      "https://app.openministry.online/api/calendar/feed/token-123",
+      "https://app.openministry.online/api/v1/calendar/feed/token-123",
     );
     expect(urls.webcalUrl).toBe(
-      "webcal://app.openministry.online/api/calendar/feed/token-123",
+      "webcal://app.openministry.online/api/v1/calendar/feed/token-123",
     );
   });
 });

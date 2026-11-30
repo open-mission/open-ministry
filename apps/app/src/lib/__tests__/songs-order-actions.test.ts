@@ -133,20 +133,6 @@ describe("song order persistence", () => {
     expect(state.inserts[0]?.sortOrder).toBe(9);
   });
 
-  it("appends REST creations after the current maximum", async () => {
-    const route = await import("@/app/api/songs/route");
-    const request = new Request("http://localhost/api/songs", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title: "Canção pela API" }),
-    });
-
-    const response = await route.POST(request as never);
-
-    expect(response.status).toBe(201);
-    expect(state.inserts[0]?.sortOrder).toBe(9);
-  });
-
   it("rejects duplicate IDs without writing positions", async () => {
     const result = await callReorder(["song-a", "song-a", "song-c"]);
 

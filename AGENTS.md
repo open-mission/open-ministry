@@ -29,6 +29,16 @@ This block is written and re-added by `turbo` before repository-scoped commands 
 - **Schema e migrations** vivem exclusivamente em `packages/db`
   (`@openministry/db`); `apps/app/src/db` apenas re-exporta. **Componentes base
   de UI** vivem exclusivamente em `packages/ui` (`@openministry/ui`).
+- **Fronteira da API (`/api/v1/*` vs Server Actions vs `/api/*`):**
+  - Todo endpoint REST de negócio (autenticado ou público por token, incluindo
+    feeds e PDFs) vive exclusivamente em `packages/api` + `packages/core` e é
+    servido sob `/api/v1/*` com escopo explícito em `scope.ts` e spec OpenAPI
+    3.1 automática (`/api/v1/openapi.json`).
+  - `apps/app/src/app/actions/` atua apenas como BFF interno de formulários e
+    mutações SSR/Next.js (`revalidatePath`/`redirect`).
+  - `apps/app/src/app/api/` fora de `v1/` fica restrito à infraestrutura
+    (`auth/[...all]`, `health`, `docs`, `uploadthing`, `webhooks/*`, `jobs/*`,
+    `workflows/*`). Nunca crie novas rotas REST de domínio soltas em `/api/*`.
 - **Tamanho:** fatie novos arquivos/componentes antes de ultrapassar ~450–500
   linhas ou acumular estado excessivo (muitos `useState`/responsabilidades).
 

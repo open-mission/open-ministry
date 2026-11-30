@@ -23,3 +23,4 @@ export * from "./modules/tasks";
 export * from "./modules/bible";
 export * from "./modules/jobs";
 export * from "./modules/media";
+export * from "./modules/offline";

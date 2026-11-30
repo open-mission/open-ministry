@@ -388,15 +388,16 @@ export function NotificationBell({
       }
 
       try {
-        const response = await fetch("/api/notifications/unread-count", {
+        const response = await fetch("/api/v1/notifications/unread-count", {
           cache: "no-store",
         });
 
         if (!response.ok) return;
 
-        const data = (await response.json()) as { count?: number };
-        if (active && typeof data.count === "number") {
-          if (data.count > count && count >= 0) {
+        const payload = (await response.json()) as { data?: { count?: number } };
+        const nextCount = payload?.data?.count;
+        if (active && typeof nextCount === "number") {
+          if (nextCount > count && count >= 0) {
             void revalidate(true).then(() => {
               const latest = notificationStore.getSnapshot().items[0];
               if (latest && !latest.read) {
@@ -414,7 +415,7 @@ export function NotificationBell({
               }
             });
           }
-          setCount(data.count);
+          setCount(nextCount);
         }
       } catch {
         // Tenta no próximo ciclo

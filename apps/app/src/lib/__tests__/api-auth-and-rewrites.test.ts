@@ -1,66 +1,34 @@
-import { describe, expect, it, mock } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import * as nextServer from "next/server";
-
-mock.module("next/server", () => ({
-  ...nextServer,
-  connection: async () => undefined,
-}));
-
-// Sem igreja ativa/sessão: a API deve responder 401 em vez de redirecionar.
-mock.module("@/lib/organizations", () => ({
-  getOrganizationContext: async () => null,
-  requireOrganizationContext: async () => {
-    throw new Error("requireOrganizationContext não deve ser usada em /api");
-  },
-  listUserMemberships: async () => [],
-}));
-
-type RouteModule = {
-  GET: (request: Request) => Promise<Response>;
-};
+import { createAppDeps } from "@openministry/core";
+import { createApiApp } from "@openministry/api";
 
 type RedirectRule = {
   source: string;
   destination: string;
 };
 
-const apiRoutes: Array<{ path: string; load: () => Promise<RouteModule> }> = [
-  {
-    path: "/api/songs",
-    load: () =>
-      import("@/app/api/songs/route") as unknown as Promise<RouteModule>,
-  },
-  {
-    path: "/api/events",
-    load: () =>
-      import("@/app/api/events/route") as unknown as Promise<RouteModule>,
-  },
-  {
-    path: "/api/departments",
-    load: () =>
-      import("@/app/api/departments/route") as unknown as Promise<RouteModule>,
-  },
-  {
-    path: "/api/people",
-    load: () =>
-      import("@/app/api/people/route") as unknown as Promise<RouteModule>,
-  },
+const apiPaths = [
+  "/api/v1/songs",
+  "/api/v1/events",
+  "/api/v1/departments",
+  "/api/v1/people",
+  "/api/v1/offline-data",
 ];
 
 describe("API routes without an active organization", () => {
-  for (const route of apiRoutes) {
-    it(`${route.path} responde 401 sem redirecionar`, async () => {
-      const { GET } = await route.load();
-      const response = await GET(
-        new Request(`http://localhost${route.path}`) as never,
-      );
+  for (const path of apiPaths) {
+    it(`${path} responde 401 sem redirecionar`, async () => {
+      const app = createApiApp(createAppDeps(), {
+        resolver: { async resolve() { return null; } },
+        basePath: "/api/v1",
+      });
+      const response = await app.request(`http://localhost${path}`);
 
       expect(response.status).toBe(401);
       expect(response.headers.get("location")).toBeNull();
-      expect(await response.json()).toEqual({
-        error: "Não autenticado ou nenhuma igreja ativa selecionada.",
-      });
+      const body = (await response.json()) as { error: { code: string } };
+      expect(body.error.code).toBe("UNAUTHENTICATED");
     });
   }
 });

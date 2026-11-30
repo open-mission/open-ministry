@@ -703,7 +703,7 @@ export async function retryFailedWhatsAppMessages(
       inArray(
         schema.whatsappMessageLog.personId,
         db
-          .select({ id: schema.person.id })
+          .select({ id: schema.departmentMember.personId })
           .from(schema.departmentMember)
           .where(inArray(schema.departmentMember.departmentId, departmentIds)),
       ),
@@ -794,7 +794,7 @@ export async function listEvolutionMessageLogs(
       inArray(
         schema.whatsappMessageLog.personId,
         db
-          .select({ id: schema.person.id })
+          .select({ id: schema.departmentMember.personId })
           .from(schema.departmentMember)
           .where(
             inArray(
@@ -819,7 +819,8 @@ export async function listEvolutionMessageLogs(
   }
 
   if (options?.search && options.search.trim()) {
-    const query = `%${options.search.trim()}%`;
+    const escapedSearch = options.search.trim().replace(/[\\%_]/g, "\\$&");
+    const query = `%${escapedSearch}%`;
     conditions.push(
       or(
         ilike(schema.whatsappMessageLog.recipientName, query),

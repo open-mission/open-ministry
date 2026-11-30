@@ -133,3 +133,10 @@ export function toggleModuleV1(
     },
   );
 }
+
+export function getOfflineDataV1<T = unknown>(options?: ApiV1RequestOptions) {
+  return apiV1Request<T>("/offline-data", {
+    ...options,
+    method: "GET",
+  });
+}

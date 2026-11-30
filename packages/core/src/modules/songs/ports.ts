@@ -75,3 +75,11 @@ export interface LyricsSearchPort {
   search(query: string): Promise<readonly OnlineSongResult[]>;
   getDetails(externalId: string): Promise<OnlineSongDetails | null>;
 }
+
+export interface SongUsagePort {
+  listUsage(organizationId: string): Promise<Record<string, unknown>>;
+  getSongUsage(
+    organizationId: string,
+    songId: string,
+  ): Promise<{ usage: unknown; planItems: readonly unknown[] }>;
+}

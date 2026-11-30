@@ -10,10 +10,10 @@ test.describe("Autenticação, rotas protegidas e endpoints públicos", () => {
     expect(typeof payload.timestamp).toBe("string");
   });
 
-  test("GET /api/calendar/feed/token-invalido-e2e responde 404", async ({
+  test("GET /api/v1/calendar/feed/token-invalido-e2e responde 404", async ({
     request,
   }) => {
-    const response = await request.get("/api/calendar/feed/token-invalido-e2e");
+    const response = await request.get("/api/v1/calendar/feed/token-invalido-e2e");
     expect(response.status()).toBe(404);
   });
 

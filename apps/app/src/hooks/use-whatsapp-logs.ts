@@ -12,6 +12,7 @@ import {
   retryAllFailedEvolutionMessagesAction,
   retryEvolutionMessageAction,
 } from "@/app/actions/settings";
+import { apiV1Request } from "@/lib/api-v1/client";
 import type { EvolutionMessageLogItem } from "@/lib/notification-service";
 
 export type WhatsAppLogsFilters = {
@@ -58,14 +59,12 @@ async function fetchWhatsAppLogs(
     params.set("batchId", filters.batchId);
   }
 
-  const res = await fetch(`/api/whatsapp/logs?${params.toString()}`);
-  if (!res.ok) {
-    const errorData = await res.json().catch(() => ({}));
-    throw new Error(
-      errorData.error || "Erro ao carregar histórico de mensagens.",
-    );
-  }
-  return res.json();
+  const query = params.toString();
+  const res = await apiV1Request<WhatsAppLogsResponse>(
+    query ? `/communication/whatsapp/logs?${query}` : "/communication/whatsapp/logs",
+    { method: "GET" },
+  );
+  return res.data;
 }
 
 export function useWhatsAppLogsQuery(
