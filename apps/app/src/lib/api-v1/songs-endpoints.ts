@@ -62,6 +62,23 @@ export function listSongCollectionsV1(options?: ApiV1RequestOptions) {
   });
 }
 
+export function listSongUsageV1(options?: ApiV1RequestOptions) {
+  return apiV1Request<Record<string, unknown>>("/songs/usage", {
+    ...options,
+    method: "GET",
+  });
+}
+
+export function getSongUsageV1(id: string, options?: ApiV1RequestOptions) {
+  return apiV1Request<{ usage: unknown; planItems: unknown[] }>(
+    `/songs/${encodeURIComponent(id)}/usage`,
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+}
+
 export function getSongV1(id: string, options?: ApiV1RequestOptions) {
   return apiV1Request<V1Song>(`/songs/${encodeURIComponent(id)}`, {
     ...options,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { getOfflineDataV1 } from "@/lib/api-v1/core-endpoints";
 import type { OfflinePayload } from "@/lib/offline-types";
 
 const OFFLINE_STORAGE_KEY = "openministry_offline_bundle";
@@ -41,15 +42,11 @@ export function useOfflineSync(
     setLastSyncError(null);
 
     try {
-      const response = await fetch("/api/offline-data", {
+      const response = await getOfflineDataV1<OfflinePayload>({
         headers: { "Cache-Control": "no-cache" },
       });
 
-      if (!response.ok) {
-        throw new Error(`Falha ao obter dados offline: ${response.status}`);
-      }
-
-      const bundle: OfflinePayload = await response.json();
+      const bundle = response.data;
       localStorage.setItem(OFFLINE_STORAGE_KEY, JSON.stringify(bundle));
       localStorage.setItem(OFFLINE_LAST_SYNC_KEY, String(Date.now()));
       setOfflineData(bundle);

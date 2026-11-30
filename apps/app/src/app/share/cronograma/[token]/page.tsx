@@ -136,7 +136,7 @@ async function PublicCronogramaContent({
             {event.publicShareAllowPdf ? (
               <Button asChild size="sm" variant="default" className="gap-1.5 h-8 text-xs font-medium">
                 <a
-                  href={`/api/events/${event.id}/plan/pdf?token=${token}`}
+                  href={`/api/v1/share/plans/${token}/pdf`}
                   target="_blank"
                   rel="noreferrer"
                 >

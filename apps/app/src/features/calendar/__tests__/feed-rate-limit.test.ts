@@ -1,59 +1,64 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
-import * as nextServer from "next/server";
-
-mock.module("next/server", () => ({
-  ...nextServer,
-  connection: async () => undefined,
-}));
+import { beforeEach, describe, expect, it } from "bun:test";
+import { createAppDeps, type CalendarFeedResult } from "@openministry/core";
+import { createApiApp } from "@openministry/api";
 
 let allowed = true;
-let feed: { ics: string; fileName: string } | null = {
+let feed: CalendarFeedResult | null = {
+  feedId: "feed-1",
+  organizationId: "org-1",
+  personId: "person-1",
   ics: "BEGIN:VCALENDAR\r\nEND:VCALENDAR",
   fileName: "calendario.ics",
 };
 let loadCalls = 0;
 
-mock.module("@/lib/rate-limit", () => ({
-  checkRateLimit: async () => ({
-    allowed,
-    retryAfter: allowed ? null : 45,
-  }),
-  extractClientIp: () => "203.0.113.9",
-  rateLimitHeaders: () => ({
-    "cache-control": "no-store",
-    "retry-after": "45",
-  }),
-  RATE_LIMIT_RULES: {},
-}));
+function setupApp() {
+  const deps = createAppDeps({
+    rateLimiter: {
+      async check() {
+        return {
+          allowed,
+          remaining: allowed ? 59 : 0,
+          retryAfterSeconds: allowed ? 0 : 45,
+        };
+      },
+    },
+    calendarFeed: {
+      async loadByToken() {
+        loadCalls++;
+        return feed;
+      },
+    },
+  });
 
-mock.module("@/features/calendar/services/personal-feed", () => ({
-  loadPersonalCalendarFeed: async () => {
-    loadCalls++;
-    return feed;
-  },
-}));
-
-const { GET } = await import("@/app/api/calendar/feed/[token]/route");
-
-function request(): Request {
-  return new Request("https://app.test/api/calendar/feed/token-123");
+  return createApiApp(deps, {
+    resolver: { async resolve() { return null; } },
+    basePath: "/api/v1",
+  });
 }
 
-function context() {
-  return { params: Promise.resolve({ token: "token-123" }) };
-}
+const VALID_TOKEN = "a".repeat(43);
 
 beforeEach(() => {
   allowed = true;
   loadCalls = 0;
-  feed = { ics: "BEGIN:VCALENDAR\r\nEND:VCALENDAR", fileName: "calendario.ics" };
+  feed = {
+    feedId: "feed-1",
+    organizationId: "org-1",
+    personId: "person-1",
+    ics: "BEGIN:VCALENDAR\r\nEND:VCALENDAR",
+    fileName: "calendario.ics",
+  };
 });
 
-describe("GET /api/calendar/feed/[token]", () => {
+describe("GET /api/v1/calendar/feed/[token]", () => {
   it("responde 429 com Retry-After e sem cache antes de consultar o banco", async () => {
     allowed = false;
+    const app = setupApp();
 
-    const response = await GET(request() as never, context());
+    const response = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`, {
+      headers: { "x-real-ip": "203.0.113.9" },
+    });
 
     expect(response.status).toBe(429);
     expect(response.headers.get("retry-after")).toBe("45");
@@ -61,10 +66,22 @@ describe("GET /api/calendar/feed/[token]", () => {
     expect(loadCalls).toBe(0);
   });
 
+  it("rejeita token curto com 404 opaco sem consultar o banco", async () => {
+    const app = setupApp();
+
+    const response = await app.request("/api/v1/calendar/feed/token-123");
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-robots-tag")).toBe("noindex, nofollow");
+    expect(loadCalls).toBe(0);
+  });
+
   it("mantém 404 opaco para token desconhecido quando o limite permite", async () => {
     feed = null;
+    const app = setupApp();
 
-    const response = await GET(request() as never, context());
+    const response = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`);
 
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("no-store");

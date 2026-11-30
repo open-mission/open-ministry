@@ -168,7 +168,7 @@ export function usePlanEditor({
   };
 
   const handleExportPdfDirect = () => {
-    window.open(`/api/events/${eventId}/plan/pdf`, "_blank");
+    window.open(`/api/v1/plans/${eventId}/pdf`, "_blank");
   };
 
   const handleExportPdfBackground = () => {

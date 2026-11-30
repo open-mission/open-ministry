@@ -46,7 +46,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Intercepta rota de dados offline para cachear respostas
-  if (url.pathname === "/api/offline-data") {
+  if (url.pathname === "/api/v1/offline-data") {
     event.respondWith(
       fetch(request)
         .then((response) => {
