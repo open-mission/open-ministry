@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, mock } from "bun:test";
 
 const testDbUrl = process.env.TEST_DATABASE_URL;
 
@@ -29,9 +29,18 @@ describe("Permissions Integration (Disposable Database)", () => {
   const testPersonId = `person_${testSuffix}`;
 
   beforeAll(async () => {
-    // Dynamic import after assigning DATABASE_URL
+    // Other suites mock `@/db` globally in this process. Rebind it to a client
+    // dedicated to TEST_DATABASE_URL so this live test never shares a stub or a
+    // production connection, and keep the `server-only` shim.
+    mock.module("server-only", () => ({}));
+    const { drizzle } = await import("drizzle-orm/neon-http");
+    const { neon } = await import("@neondatabase/serverless");
+    const schemaModule = await import("@openministry/db/schema");
+    const testDb = drizzle({ client: neon(testDbUrl), schema: schemaModule });
+    mock.module("@/db", () => ({ db: testDb, schema: schemaModule }));
+    mock.module("@/db/schema", () => schemaModule);
+
     const dbModule = await import("@/db");
-    const schemaModule = await import("@/db/schema");
     const evaluatorModule = await import("@/lib/permissions/evaluator");
     const provisioningModule = await import("@/lib/permissions/provisioning");
 
