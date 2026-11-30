@@ -1,8 +1,11 @@
 import {
   BookOpenIcon,
   CakeIcon,
+  CalendarCheckIcon,
   CalendarDaysIcon,
+  CalendarRangeIcon,
   CheckSquare2Icon,
+  ClipboardListIcon,
   HandHeartIcon,
   LayersIcon,
   LayoutDashboardIcon,
@@ -241,7 +244,25 @@ const desktopDomainTabs: Record<DesktopDomainKey, NavItem[]> = {
     {
       href: "/calendar",
       label: "Agenda",
+      icon: CalendarRangeIcon,
+      exact: false,
+    },
+    {
+      href: "/events",
+      label: "Cultos e eventos",
       icon: CalendarDaysIcon,
+      exact: false,
+    },
+    {
+      href: "/schedules",
+      label: "Escalas",
+      icon: ClipboardListIcon,
+      exact: false,
+    },
+    {
+      href: "/availability",
+      label: "Disponibilidade",
+      icon: CalendarCheckIcon,
       exact: false,
     },
   ],
@@ -256,6 +277,12 @@ const desktopDomainTabs: Record<DesktopDomainKey, NavItem[]> = {
   ],
   pessoas: [
     { href: "/members", label: "Pessoas", icon: UsersIcon, exact: false },
+    {
+      href: "/departments",
+      label: "Departamentos",
+      icon: HandHeartIcon,
+      exact: false,
+    },
     {
       href: "/birthdays",
       label: "Aniversariantes",
@@ -285,8 +312,8 @@ const desktopDomainConfig: {
   label: string;
   icon: LucideIcon;
   /**
-   * Rotas legadas do domínio que deixaram de ser sub-abas mas continuam
-   * válidas por deep link; mantêm o domínio destacado na navegação.
+   * Rotas legadas do domínio que continuam válidas por deep link;
+   * mantêm o domínio destacado na navegação.
    */
   matchAliases?: string[];
 }[] = [
@@ -294,7 +321,6 @@ const desktopDomainConfig: {
     key: "cultos",
     label: "Cultos & Escalas",
     icon: CalendarDaysIcon,
-    matchAliases: ["/events", "/schedules"],
   },
   { key: "louvor", label: "Louvor", icon: Music2Icon },
   { key: "pessoas", label: "Pessoas", icon: UsersIcon },
@@ -353,23 +379,9 @@ export function buildDesktopSidebarNavigation(
     });
   }
 
-  const departmentsItem: DesktopSidebarItem = {
-    href: "/departments",
-    label: "Departamentos",
-    icon: HandHeartIcon,
-    exact: false,
-    matchPrefixes: activeModuleKeys.includes("schedules")
-      ? ["/departments", "/availability"]
-      : ["/departments"],
-  };
-
-  const cultosIndex = domains.findIndex((item) => item.domain === "cultos");
-  const primaryDomains = [...domains];
-  primaryDomains.splice(cultosIndex >= 0 ? cultosIndex + 1 : 0, 0, departmentsItem);
-
   const primary: DesktopSidebarItem[] = [
     { href: "/", label: "Início", icon: LayoutDashboardIcon, exact: true },
-    ...primaryDomains,
+    ...domains,
     { href: "/bible", label: "Bíblia", icon: BookOpenIcon, exact: false },
   ];
 

@@ -44,7 +44,7 @@ describe("Onda F0 — Santuário Editorial tokens & canonical 236px shell", () =
     expect(MICROSTATE_CLASSES.focusRing).toContain("focus-visible:ring-2");
   });
 
-  it("uses canonical 236px (14.75rem) sidebar width in packages/ui and (app)/layout.tsx", async () => {
+  it("uses 264px (16.5rem) desktop sidebar width in (app)/layout.tsx and 56px collapsed rail in packages/ui", async () => {
     const sidebarSource = await Bun.file(
       new URL(
         "../../../../../../packages/ui/src/components/sidebar.tsx",
@@ -55,9 +55,9 @@ describe("Onda F0 — Santuário Editorial tokens & canonical 236px shell", () =
       new URL("../../../app/(app)/layout.tsx", import.meta.url),
     ).text();
 
-    expect(sidebarSource).toContain('SIDEBAR_WIDTH = "14.75rem"');
-    expect(layoutSource).toContain('"--sidebar-width": "14.75rem"');
-    expect(layoutSource).toContain("w-[236px]");
+    expect(sidebarSource).toContain('SIDEBAR_WIDTH_ICON = "3.5rem"');
+    expect(layoutSource).toContain('"--sidebar-width": "16.5rem"');
+    expect(layoutSource).toContain("w-[264px]");
   });
 
   it("maps the 24 -> 15 route consolidation across Hoje, Ministério and Organização", () => {

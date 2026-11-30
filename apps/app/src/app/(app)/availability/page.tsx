@@ -3,12 +3,11 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
-import { ArrowLeftIcon } from "lucide-react";
-
 import {
   getMyAvailabilityAction,
   getMyUnavailabilitiesAction,
 } from "@/app/actions/availability";
+import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
 import { AvailabilityEditor } from "@/components/availability/availability-editor";
 import { UnavailabilitySection } from "@/components/availability/unavailability-section";
 import { Button } from "@/components/ui/button";
@@ -59,15 +58,8 @@ async function AvailabilityContent() {
   if (!data) return null;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      <div>
-        <Button asChild variant="ghost" size="sm" className="-ml-2.5 gap-1.5 text-muted-foreground hover:text-foreground">
-          <Link href="/departments" prefetch={true}>
-            <ArrowLeftIcon className="size-4" aria-hidden="true" />
-            Voltar para Departamentos
-          </Link>
-        </Button>
-      </div>
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <DomainSubtabs domain="cultos" />
       <header className="space-y-1.5">
         <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
           Disponibilidade

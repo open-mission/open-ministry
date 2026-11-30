@@ -63,7 +63,7 @@ export function MobileHeaderLeading({
     return (
       <Link
         href="/"
-        className="flex items-center gap-2 lg:hidden transition-transform active:scale-95 shrink-0"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-2 lg:hidden transition-transform active:scale-95 shrink-0"
         aria-label={organizationName ?? "Início"}
       >
         {organizationLogo ? (

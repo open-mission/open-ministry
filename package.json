@@ -1,6 +1,6 @@
 {
   "name": "open-ministry-monorepo",
-  "version": "1.11.3",
+  "version": "1.12.0",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "workspaces": [
@@ -16,6 +16,7 @@
     "test:e2e": "bun --filter @openministry/app test:e2e",
     "db:generate": "turbo run db:generate",
     "db:migrate": "turbo run db:migrate",
+    "db:status": "turbo run db:status",
     "db:push": "turbo run db:push",
     "db:studio": "turbo run db:studio",
     "db:local:up": "docker compose up -d db",
