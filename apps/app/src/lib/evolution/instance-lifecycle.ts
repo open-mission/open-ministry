@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { parseEvolutionApiUrl, assertEvolutionUrlResolvedSafe } from "./url-safety";
+import { sanitizeWhatsAppWebUrl } from "@/lib/whatsapp-web-url";
+
+import { evolutionFetch, describeEvolutionNetworkError } from "./http";
+import { parseEvolutionApiUrl } from "./url-safety";
 
 /** Ciclo de vida da instância e saúde do servidor Evolution Go. */
 function lifecycleError(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.name === "TimeoutError") {
-    return "Tempo esgotado ao contatar o servidor Evolution.";
-  }
-  return fallback;
+  return describeEvolutionNetworkError(error, fallback);
 }
 
 function readToken(value: unknown): string | null {
@@ -25,17 +25,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 const EVOLUTION_GO_EVENTS = ["MESSAGE", "CONNECTION"] as const;
 
 export function sanitizePasskeyOpenUrl(value: unknown): string | undefined {
-  const raw = readToken(value);
-  if (!raw) return undefined;
-  try {
-    const parsed = new URL(raw);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
-      return undefined;
-    }
-    return parsed.toString();
-  } catch {
-    return undefined;
-  }
+  return sanitizeWhatsAppWebUrl(value) ?? undefined;
 }
 
 function extractEvolutionQrCode(
@@ -93,25 +83,24 @@ export async function checkEvolutionPlatformHealth({
       error: "URL da API ou chave global inválida.",
     };
   }
-  if (!(await assertEvolutionUrlResolvedSafe(new URL(baseUrl)))) {
-    return {
-      ok: false,
-      latencyMs: null,
-      instanceCount: 0,
-      status: "blocked_host",
-      error: "Host da API não permitido.",
-    };
-  }
-
   const started = Date.now();
   try {
-    const response = await fetch(`${baseUrl}/instance/all`, {
-      method: "GET",
-      headers: { apikey: globalApiKey.trim() },
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-      cache: "no-store",
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: "/instance/all",
+      init: { method: "GET", headers: { apikey: globalApiKey.trim() } },
+      timeoutMs: 8000,
     });
+    if (!outcome.ok) {
+      return {
+        ok: false,
+        latencyMs: Date.now() - started,
+        instanceCount: 0,
+        status: outcome.reason === "blocked_host" ? "blocked_host" : "unreachable",
+        error: outcome.error,
+      };
+    }
+    const response = outcome.response;
     const latencyMs = Date.now() - started;
 
     if (!response.ok) {
@@ -167,13 +156,15 @@ export async function listEvolutionInstances({
   }
 
   try {
-    const response = await fetch(`${baseUrl}/instance/all`, {
-      method: "GET",
-      headers: { apikey: globalApiKey.trim() },
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
-      cache: "no-store",
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: "/instance/all",
+      init: { method: "GET", headers: { apikey: globalApiKey.trim() } },
     });
+    if (!outcome.ok) {
+      return { ok: false, instances: [], error: outcome.error };
+    }
+    const response = outcome.response;
 
     if (!response.ok) {
       return { ok: false, instances: [], error: `Falha ao listar instâncias (HTTP ${response.status}).` };
@@ -227,21 +218,27 @@ export async function createEvolutionInstance({
   const instanceToken = randomUUID();
 
   try {
-    const response = await fetch(`${baseUrl}/instance/create`, {
-      method: "POST",
-      headers: {
-        apikey: globalApiKey.trim(),
-        "Content-Type": "application/json",
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: "/instance/create",
+      init: {
+        method: "POST",
+        headers: {
+          apikey: globalApiKey.trim(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name,
+          token: instanceToken,
+          webhook: webhookUrl,
+          webhookEvents: [...EVOLUTION_GO_EVENTS],
+        }),
       },
-      body: JSON.stringify({
-        name,
-        token: instanceToken,
-        webhook: webhookUrl,
-        webhookEvents: [...EVOLUTION_GO_EVENTS],
-      }),
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
     });
+    if (!outcome.ok) {
+      return { ok: false, error: outcome.error };
+    }
+    const response = outcome.response;
 
     if (!response.ok) {
       return {
@@ -299,19 +296,23 @@ export async function connectEvolutionInstance({
   try {
     // Evolution Go identifica a instância pelo token no header `apikey` —
     // não há header `instanceId`. O QR é publicado em /instance/qr.
-    const response = await fetch(`${baseUrl}/instance/connect`, {
-      method: "POST",
-      headers: {
-        apikey: token,
-        "Content-Type": "application/json",
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: "/instance/connect",
+      init: {
+        method: "POST",
+        headers: {
+          apikey: token,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          webhookUrl,
+          subscribe: [...EVOLUTION_GO_EVENTS],
+        }),
       },
-      body: JSON.stringify({
-        webhookUrl,
-        subscribe: [...EVOLUTION_GO_EVENTS],
-      }),
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
     });
+    if (!outcome.ok) return { ok: false, error: outcome.error };
+    const response = outcome.response;
 
     if (!response.ok) {
       return {
@@ -380,21 +381,25 @@ export async function getEvolutionInstanceQr({
 
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
-      const response = await fetch(`${baseUrl}/instance/qr`, {
-        method: "GET",
-        headers: { apikey: instanceToken.trim() },
-        redirect: "error",
-        signal: AbortSignal.timeout(12000),
-        cache: "no-store",
+      const outcome = await evolutionFetch({
+        apiUrl: baseUrl,
+        path: "/instance/qr",
+        init: { method: "GET", headers: { apikey: instanceToken.trim() } },
       });
-
+      if (!outcome.ok) {
+        lastError = outcome.error;
+        if (attempt < attempts - 1) await wait(retryDelaysMs[attempt]);
+        continue;
+      }
+      const response = outcome.response;
       const body = asRecord(await response.json().catch(() => null));
+      // O corpo de erro da Evolution fica só no log interno: nunca vai para o
+      // navegador (pode carregar detalhes de infraestrutura interna).
       const detail = readToken(body?.error) ?? readToken(body?.message);
 
       if (!response.ok) {
-        lastError = detail
-          ? `A Evolution não retornou QR Code: ${detail.slice(0, 200)}`
-          : `Falha ao obter QR Code (HTTP ${response.status}).`;
+        if (detail) console.error(`[evolution] QR HTTP ${response.status}: ${detail.slice(0, 200)}`);
+        lastError = `Falha ao obter QR Code (HTTP ${response.status}).`;
         // Erro de autenticação não melhora com nova tentativa.
         if (response.status === 401 || response.status === 403) return { ok: false, error: lastError };
       } else {
@@ -414,7 +419,8 @@ export async function getEvolutionInstanceQr({
           };
         }
 
-        if (detail) lastError = `A Evolution não retornou QR Code: ${detail.slice(0, 200)}`;
+        if (detail) console.error(`[evolution] QR indisponível: ${detail.slice(0, 200)}`);
+        lastError = "A Evolution não retornou QR Code nem código de pareamento.";
       }
 
       if (attempt < attempts - 1) await wait(retryDelaysMs[attempt]);
@@ -454,12 +460,19 @@ export async function getEvolutionInstanceStatus({
   const token = instanceToken.trim() || globalApiKey.trim();
 
   try {
-    const response = await fetch(`${baseUrl}/instance/status`, {
-      method: "GET",
-      headers: { apikey: token, instanceId: instanceName.trim() },
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: "/instance/status",
+      init: {
+        method: "GET",
+        headers: { apikey: token, instanceId: instanceName.trim() },
+      },
+      timeoutMs: 8000,
     });
+    if (!outcome.ok) {
+      return { ok: false, connected: false, state: "unreachable", error: outcome.error };
+    }
+    const response = outcome.response;
 
     if (!response.ok) {
       return {
@@ -495,6 +508,32 @@ export async function getEvolutionInstanceStatus({
   }
 }
 
+/**
+ * Confirma que um token veio de fato de uma instância viva: `GET /instance/status`
+ * autenticado com esse token tem de responder 2xx. Tokens copiados de
+ * `/instance/all` não são confiáveis por si só.
+ */
+export async function validateEvolutionInstanceToken({
+  apiUrl,
+  instanceToken,
+  instanceName,
+}: {
+  apiUrl: string;
+  instanceToken: string;
+  instanceName: string;
+}): Promise<boolean> {
+  const token = instanceToken.trim();
+  const name = instanceName.trim();
+  if (!token || !name) return false;
+  const outcome = await evolutionFetch({
+    apiUrl,
+    path: "/instance/status",
+    init: { method: "GET", headers: { apikey: token, instanceId: name } },
+    timeoutMs: 8000,
+  });
+  return outcome.ok && outcome.response.ok;
+}
+
 export async function disconnectEvolutionInstance({
   apiUrl,
   globalApiKey,
@@ -512,12 +551,14 @@ export async function disconnectEvolutionInstance({
   }
   const token = instanceToken.trim() || globalApiKey.trim();
   try {
-    const response = await fetch(`${baseUrl}/instance/logout`, {
-      method: "DELETE",
-      headers: { apikey: token },
-      redirect: "error",
-      signal: AbortSignal.timeout(10000),
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: "/instance/logout",
+      init: { method: "DELETE", headers: { apikey: token } },
+      timeoutMs: 10000,
     });
+    if (!outcome.ok) return { ok: false, error: outcome.error };
+    const response = outcome.response;
     if (!response.ok) {
       return { ok: false, error: `Falha ao desconectar (HTTP ${response.status}).` };
     }
@@ -544,15 +585,14 @@ export async function deleteEvolutionInstance({
   }
   const token = instanceToken.trim() || globalApiKey.trim();
   try {
-    const response = await fetch(
-      `${baseUrl}/instance/delete/${encodeURIComponent(instanceName.trim())}`,
-      {
-        method: "DELETE",
-        headers: { apikey: token },
-        redirect: "error",
-        signal: AbortSignal.timeout(10000),
-      },
-    );
+    const outcome = await evolutionFetch({
+      apiUrl: baseUrl,
+      path: `/instance/delete/${encodeURIComponent(instanceName.trim())}`,
+      init: { method: "DELETE", headers: { apikey: token } },
+      timeoutMs: 10000,
+    });
+    if (!outcome.ok) return { ok: false, error: outcome.error };
+    const response = outcome.response;
     if (!response.ok && response.status !== 404) {
       return { ok: false, error: `Falha ao excluir instância (HTTP ${response.status}).` };
     }

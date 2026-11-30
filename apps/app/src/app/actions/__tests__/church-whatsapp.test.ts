@@ -29,6 +29,7 @@ let decryptSecretImpl: (
 let evolutionInstances: { name: string; token: string }[] = [];
 let qrStatus = 200;
 let connectStatus = 200;
+let statusStatus = 200;
 let qrBodyOverride: Record<string, unknown> | null = null;
 
 beforeEach(() => {
@@ -38,6 +39,7 @@ beforeEach(() => {
   evolutionInstances = [];
   qrStatus = 200;
   connectStatus = 200;
+  statusStatus = 200;
   qrBodyOverride = null;
 });
 
@@ -81,15 +83,24 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   fetchCalls.push({ url, init });
   const body = url.endsWith("/instance/all")
     ? { data: evolutionInstances }
-    : url.endsWith("/instance/qr")
+    : url.endsWith("/instance/status")
+      ? { data: { state: "close" } }
+      : url.endsWith("/instance/qr")
       ? (qrBodyOverride ?? { data: { qrcode: "QRBASE64" } })
       : url.endsWith("/instance/connect")
         ? { message: "success" }
         : url.includes("/instance/create")
           ? { token: "token-criado" }
           : { data: [] };
+  const status = url.endsWith("/instance/qr")
+    ? qrStatus
+    : url.endsWith("/instance/connect")
+      ? connectStatus
+      : url.endsWith("/instance/status")
+        ? statusStatus
+        : 200;
   return new Response(JSON.stringify(body), {
-    status: url.endsWith("/instance/qr") ? qrStatus : url.endsWith("/instance/connect") ? connectStatus : 200,
+    status,
     headers: { "content-type": "application/json" },
   });
 }) as typeof fetch;
@@ -411,14 +422,18 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(serialized).not.toContain("https://evo.example.com");
   });
 
-  it("adota instância já criada na Evolution em vez de usar a antiga", async () => {
+  it("NÃO adota a instância de outra igreja por prefixo de slug (cross-tenant)", async () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;
     lastUpdate = null;
-    evolutionInstances = [{ name: "om-igreja-pcm-316069", token: "token-adotado" }];
+    // Instância de OUTRA igreja cujo nome começa com `om-igreja-pcm-`.
+    evolutionInstances = [
+      { name: "om-igreja-pcm-316069-deadbeef", token: "token-da-vitima" },
+    ];
     channel = {
       id: "ch-antigo",
       organizationId: "org-1",
+      // Nome gravado não corresponde a nenhuma instância da lista.
       instanceName: "claudio",
       instanceToken: null,
       webhookSecret: null,
@@ -427,18 +442,76 @@ describe("WhatsApp gerenciado da igreja", () => {
 
     const result = await refreshChurchWhatsAppQrAction();
 
-    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(false);
-    expect(fetchCalls.some((call) => call.url.endsWith("/instance/all"))).toBe(true);
+    // Nunca reutiliza o token alheio: cria a própria instância com nome novo.
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
     const connectCall = fetchCalls.find((call) => call.url.includes("/instance/connect"));
     const headers = (connectCall?.init?.headers ?? {}) as Record<string, string>;
-    expect(headers.apikey).toBe("token-adotado");
+    expect(headers.apikey).toBe("token-criado");
+    expect(headers.apikey).not.toBe("token-da-vitima");
     expect(result.ok).toBe(true);
-    expect(result.qrCode).toBe("QRBASE64");
 
     const update = lastUpdate as Record<string, unknown> | null;
-    expect(update?.instanceName).toBe("om-igreja-pcm-316069");
-    expect(update?.instanceToken).toBe("enc:token-adotado");
-    expect(JSON.stringify(update)).not.toContain("GLOBAL_SECRET");
+    expect(update?.instanceName).toMatch(/^om-igreja-pcm-[0-9a-f]{8}$/);
+    expect(update?.instanceName).not.toBe("om-igreja-pcm-316069-deadbeef");
+    expect(update?.instanceToken).toBe("enc:token-criado");
+    expect(JSON.stringify(result) + JSON.stringify(update)).not.toContain("token-da-vitima");
+  });
+
+  it("adota apenas a instância de nome exato do próprio canal, com token validado", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    evolutionInstances = [{ name: "om-igreja-pcm-abc12345", token: "token-validado" }];
+    channel = {
+      id: "ch-antigo",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-abc12345",
+      instanceToken: null,
+      webhookSecret: null,
+      managedByPlatform: true,
+    };
+
+    const result = await refreshChurchWhatsAppQrAction();
+
+    expect(fetchCalls.some((call) => call.url.endsWith("/instance/status"))).toBe(true);
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(false);
+    const connectCall = fetchCalls.find((call) => call.url.includes("/instance/connect"));
+    const headers = (connectCall?.init?.headers ?? {}) as Record<string, string>;
+    expect(headers.apikey).toBe("token-validado");
+    expect(result.ok).toBe(true);
+
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.instanceName).toBe("om-igreja-pcm-abc12345");
+    expect(update?.instanceToken).toBe("enc:token-validado");
+  });
+
+  it("não persiste token de /instance/all quando o status autenticado falha", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    statusStatus = 401;
+    evolutionInstances = [{ name: "om-igreja-pcm-abc12345", token: "token-ilegivel" }];
+    channel = {
+      id: "ch-antigo",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-abc12345",
+      instanceToken: null,
+      webhookSecret: null,
+      managedByPlatform: true,
+    };
+
+    const result = await refreshChurchWhatsAppQrAction();
+
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
+    const connectCall = fetchCalls.find((call) => call.url.includes("/instance/connect"));
+    const headers = (connectCall?.init?.headers ?? {}) as Record<string, string>;
+    expect(headers.apikey).toBe("token-criado");
+
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.instanceToken).toBe("enc:token-criado");
+    expect(update?.instanceName).toMatch(/^om-igreja-pcm-[0-9a-f]{8}$/);
+    const serialized = JSON.stringify(result) + JSON.stringify(update);
+    expect(serialized).not.toContain("token-ilegivel");
   });
 
   it("salva nome e token no banco mesmo se o connect falhar", async () => {

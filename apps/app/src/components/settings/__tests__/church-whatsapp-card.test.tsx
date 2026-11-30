@@ -249,6 +249,23 @@ describe("AdminEvolutionApiCard — WhatsApp gerenciado pela plataforma", () => 
     expect(unsafeHtml).toContain("Autenticação por passkey necessária");
     expect(unsafeHtml).not.toContain("javascript:alert(1)");
     expect(unsafeHtml).not.toContain("Abrir WhatsApp Web");
+
+    for (const hostileUrl of [
+      "https://evil.test/passkey",
+      "https://web.whatsapp.com.evil.test/passkey",
+      "https://user@web.whatsapp.com/passkey",
+      "http://web.whatsapp.com/passkey",
+    ]) {
+      const hostileHtml = renderToStaticMarkup(
+        createElement(AdminEvolutionApiCard, {
+          initialView: basePairing,
+          initialPasskeyStage: "waiting_browser",
+          initialPasskeyOpenUrl: hostileUrl,
+        }),
+      );
+      expect(hostileHtml).not.toContain(hostileUrl);
+      expect(hostileHtml).not.toContain("Abrir WhatsApp Web");
+    }
   });
 });
 
