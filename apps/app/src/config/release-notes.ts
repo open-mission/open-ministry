@@ -31,16 +31,85 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.11.2";
+export const CURRENT_APP_VERSION = "1.11.3";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.11.3",
+    title: "WhatsApp Seguro e API v1 Consolidada",
+    subtitle:
+      "O WhatsApp da igreja voltou a parear com QR Code e passkey, ganhou proteção contra tomada de instância entre igrejas e a API v1 passou a autenticar por token com os escopos do seu papel.",
+    releaseDate: "30 de novembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "WhatsApp da Igreja",
+        badge: "Correção",
+        features: [
+          {
+            title: "QR Code aparecendo de novo",
+            description:
+              "A conexão agora lê o QR Code do campo correto da Evolution e mostra a imagem para escanear. Quando o WhatsApp exige passkey, aparece o botão Abrir WhatsApp Web em vez de um erro.",
+            iconName: "SmartphoneIcon",
+            badge: "Conexão",
+          },
+          {
+            title: "Sua instância pertence só à sua igreja",
+            description:
+              "A conexão só adota a instância pelo nome exato já gravado no canal, valida o token antes de usar e confere a posse também no envio e na desconexão. Se a instância não for da igreja, nada é enviado e a tela pede um novo pareamento.",
+            iconName: "ShieldCheckIcon",
+            badge: "Segurança",
+          },
+          {
+            title: "Eventos e logout corretos",
+            description:
+              "A instância assina os eventos no formato do Evolution Go, então as mensagens recebidas voltam a chegar, e a desconexão usa o método correto do provedor.",
+            iconName: "BellIcon",
+            badge: "Estabilidade",
+          },
+        ],
+      },
+      {
+        moduleName: "API v1",
+        badge: "Novo",
+        features: [
+          {
+            title: "Uma API para todas as áreas",
+            description:
+              "Pessoas, departamentos, eventos, escalas, músicas, ensaios, tarefas, comunicação, Bíblia e arquivos passaram a viver em /api/v1, com documentação interativa em /api/docs.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Consolidação",
+          },
+          {
+            title: "Token com as permissões do seu papel",
+            description:
+              "O token de acesso agora carrega a chave correta e os escopos do seu papel na igreja, sem herdar permissões de plataforma. O mesmo token autoriza as chamadas de API com segurança.",
+            iconName: "ShieldCheckIcon",
+            badge: "Autenticação",
+          },
+        ],
+      },
+      {
+        moduleName: "Novo Front",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Caixa de entrada, tarefas, rotinas e Bíblia integradas",
+            description:
+              "As telas de inbox, tarefas, rotinas em segundo plano e Bíblia agora leem e gravam pela API v1, com estados de carregamento e erro consistentes.",
+            iconName: "CheckSquare2Icon",
+            badge: "Integração",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.11.2",
     title: "Cabeçalho Inteligente no Celular e no Computador",
     subtitle:
       "O topo das telas agora se adapta ao contexto de onde você está: mais foco nas páginas internas no celular e navegação clara no computador.",
     releaseDate: "27 de novembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Navegação & Experiência",
