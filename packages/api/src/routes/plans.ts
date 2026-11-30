@@ -21,8 +21,12 @@ import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { extractClientIp } from "../http/client-ip";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
+import { enforceRateLimit } from "../middleware/rate-limit";
 import { data } from "./schemas";
 import type { ApiEnv, ApiOptions } from "../types";
+
+const safeDispositionFilename = (value: string) =>
+  value.replace(/["\r\n\\]/g, "_").slice(0, 120) || "cronograma.pdf";
 
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
 const idParam = z.object({ id: z.string().min(1) });
@@ -235,11 +239,13 @@ export function registerPlanRoutes(
       },
     }),
     async (c) => {
-      const doc = await getAuthenticatedPlanPdf(deps, c.get("identity").actor, c.req.param("eventId"));
+      const actor = c.get("identity").actor;
+      await enforceRateLimit(deps, actor, "plans:pdf", 20, 60);
+      const doc = await getAuthenticatedPlanPdf(deps, actor, c.req.param("eventId"));
       return new Response(doc.stream as BodyInit, {
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `inline; filename="${doc.filename}"`,
+          "Content-Disposition": `inline; filename="${safeDispositionFilename(doc.filename)}"`,
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
         },
@@ -273,7 +279,10 @@ export function registerPlanRoutes(
       request: { params: z.object({ token: z.string().min(16) }) },
       responses: { 200: { description: "Public plan", content: jsonContent(data(z.unknown())) }, ...errorResponses },
     }),
-    async (c) => c.json({ data: await getPublicPlan(deps, c.req.param("token")) }),
+    async (c) =>
+      c.json({
+        data: await getPublicPlan(deps, c.req.param("token"), extractClientIp(c.req.raw.headers)),
+      }),
   );
 
   app.openapi(
@@ -295,7 +304,7 @@ export function registerPlanRoutes(
       return new Response(doc.stream as BodyInit, {
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `inline; filename="${doc.filename}"`,
+          "Content-Disposition": `inline; filename="${safeDispositionFilename(doc.filename)}"`,
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
           "X-Robots-Tag": "noindex, nofollow",

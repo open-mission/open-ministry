@@ -1,12 +1,13 @@
 import { isOrganizationAdmin, requireNotImpersonating, requireOrganizationId, type ActorContext } from "../../../shared/actor";
 import { notFoundError } from "../../../shared/errors";
 import { assertModuleEnabled } from "../../permissions/policy";
-import { assertCanManageRehearsal, assertRehearsalsEnabled } from "../policy";
+import { assertCanManageRehearsal, assertCanReadRehearsalDepartment, assertRehearsalsEnabled } from "../policy";
 import { rehearsalSchema, saveRehearsalAlertsSchema, updateRehearsalSchema } from "../schemas";
 import type { RehearsalDeps } from "./types";
 
 export async function listRehearsals(deps: RehearsalDeps, actor: ActorContext, departmentId?: string) {
   if (departmentId) {
+    assertCanReadRehearsalDepartment(actor, departmentId);
     const organizationId = await assertRehearsalsEnabled(deps, actor, departmentId);
     const events = await deps.events.list(organizationId, {
       kind: "rehearsal",
@@ -45,6 +46,7 @@ export async function getRehearsal(deps: RehearsalDeps, actor: ActorContext, eve
   if (!event || event.kind !== "rehearsal") throw notFoundError("Rehearsal");
   const departmentId = event.departmentIds[0];
   if (!departmentId) throw notFoundError("Rehearsal");
+  assertCanReadRehearsalDepartment(actor, departmentId);
   await assertRehearsalsEnabled(deps, actor, departmentId);
   return event;
 }
@@ -127,6 +129,7 @@ export async function getRehearsalAlerts(
   actor: ActorContext,
   departmentId: string,
 ) {
+  assertCanReadRehearsalDepartment(actor, departmentId);
   const organizationId = await assertRehearsalsEnabled(deps, actor, departmentId);
   return deps.rehearsalAlerts.listRules(organizationId, departmentId);
 }

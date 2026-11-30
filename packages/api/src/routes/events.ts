@@ -168,9 +168,10 @@ export function registerEventRoutes(
       }
 
       const etag = `"${await sha256Hex(feed.ics)}"`;
+      const safeFileName = feed.fileName.replace(/["\r\n\\]/g, "_").slice(0, 120) || "calendario.ics";
       const headers = {
         "content-type": "text/calendar; charset=utf-8",
-        "content-disposition": `inline; filename="${feed.fileName}"`,
+        "content-disposition": `inline; filename="${safeFileName}"`,
         "cache-control": "private, max-age=300",
         etag,
         "x-content-type-options": "nosniff",

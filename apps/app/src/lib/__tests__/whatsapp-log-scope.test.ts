@@ -64,8 +64,8 @@ describe("listEvolutionMessageLogs — escopo por departamentos", () => {
 
     await listEvolutionMessageLogs("org-1", { departmentIds: ["dep-1", "dep-2"] });
 
-    // A subquery de escopo seleciona os ids de person em departmentMember.
-    expect(state.selectFieldSets[0]?.id).toBe(schema.person.id);
+    // A subquery de escopo seleciona os personId de departmentMember.
+    expect(state.selectFieldSets[0]?.id).toBe(schema.departmentMember.personId);
     expect(state.fromTables[0]).toBe(schema.departmentMember);
     expect(state.innerWheres[0]).toBeTruthy();
 
@@ -104,7 +104,7 @@ describe("retryFailedWhatsAppMessages — escopo por departamentos", () => {
     ]);
 
     expect(result).toEqual({ total: 0, sent: 0, failed: 0 });
-    expect(state.selectFieldSets[0]?.id).toBe(schema.person.id);
+    expect(state.selectFieldSets[0]?.id).toBe(schema.departmentMember.personId);
     expect(state.fromTables[0]).toBe(schema.departmentMember);
     expect(state.innerWheres[0]).toBeTruthy();
   });

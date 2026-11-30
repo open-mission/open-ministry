@@ -9,7 +9,7 @@ import { eventKindLabels, type EventKind } from "@/lib/event-options";
 import { formatEventFullDate, formatEventTimeRange } from "@/lib/events";
 import { generateEventPlanPdfStream } from "@/lib/pdf/generator";
 import { computePlanItemTimes } from "@/lib/plan-utils";
-import { isPublicShareValid } from "../../helpers";
+import { isPublicShareValid, sanitizePublicItem } from "../../helpers";
 
 async function findEventWithPlan(where: SQL | undefined) {
   return db.query.event.findFirst({
@@ -84,7 +84,10 @@ export function createPlanPdfAdapter(): PlanPdfPort {
       if (!eventRow || !isPublicShareValid(eventRow.publicShareUpdatedAt, now)) {
         return null;
       }
-      return renderEventRowToPdf(eventRow);
+      return renderEventRowToPdf({
+        ...eventRow,
+        planItems: eventRow.planItems.map(sanitizePublicItem),
+      });
     },
   };
 }

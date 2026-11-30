@@ -6,6 +6,7 @@ import {
   type AppDeps,
 } from "@openministry/core";
 import { createApiApp } from "./app";
+import { extractClientIp } from "./http/client-ip";
 import { scopeForRequest } from "./middleware/scope";
 import type { ResolvedIdentity } from "./types";
 
@@ -77,7 +78,24 @@ describe("Consolidated v1 route scopes", () => {
 });
 
 describe("Consolidated v1 endpoints", () => {
-  it("serves offline-data only to authenticated tenant callers with me:read scope", async () => {
+  it("validates IPv4, IPv6 and IPv4-mapped IPv6 while rejecting malformed headers", () => {
+    expect(
+      extractClientIp(
+        new Headers({
+          "x-vercel-forwarded-for": "::ffff:203.0.113.5",
+          "x-forwarded-for": "198.51.100.1",
+        }),
+      ),
+    ).toBe("::ffff:203.0.113.5");
+    expect(
+      extractClientIp(new Headers({ "x-vercel-forwarded-for": ":" })),
+    ).toBe("unknown");
+    expect(
+      extractClientIp(new Headers({ "x-real-ip": "a:b" })),
+    ).toBe("unknown");
+  });
+
+  it("serves offline-data only to authenticated callers with full domain scopes", async () => {
     const { app, setIdentity } = setup();
     expect((await app.request("/offline-data")).status).toBe(401);
 
@@ -90,6 +108,17 @@ describe("Consolidated v1 endpoints", () => {
 
     setIdentity({
       actor: createActorContext({ ...admin, authType: "bearer", scopes: ["me:read"] }),
+      platformRole: "user",
+      platformStatements: [],
+    });
+    expect((await app.request("/offline-data")).status).toBe(403);
+
+    setIdentity({
+      actor: createActorContext({
+        ...admin,
+        authType: "bearer",
+        scopes: ["me:read", "events:read", "schedules:read", "plans:read", "people:read"],
+      }),
       platformRole: "user",
       platformStatements: [],
     });
@@ -158,7 +187,21 @@ describe("Consolidated v1 endpoints", () => {
     expect(alertsGet.status).toBe(200);
     expect(((await alertsGet.json()) as { data: unknown[] }).data).toHaveLength(1);
 
+    // Non-member of dept-1 must not read rehearsals or seed/read alert rules (IDOR prevention).
+    const outsider = createActorContext({
+      ...member,
+      userId: "outsider-1",
+      departmentIds: ["dept-other"],
+      ledDepartmentIds: [],
+    });
+    set(outsider);
+    expect((await app.request(`/rehearsals?departmentId=${dept.id}`)).status).toBe(403);
+    expect((await app.request(`/rehearsals/${createdBody.data.id}`)).status).toBe(403);
+    expect((await app.request(`/departments/${dept.id}/rehearsals/alerts`)).status).toBe(403);
+
     set(member);
+    expect((await app.request(`/rehearsals/${createdBody.data.id}`)).status).toBe(200);
+    expect((await app.request(`/departments/${dept.id}/rehearsals/alerts`)).status).toBe(200);
     const alertsPutDenied = await app.request(`/departments/${dept.id}/rehearsals/alerts`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
@@ -221,10 +264,14 @@ describe("Consolidated v1 endpoints", () => {
     });
 
     set(member);
+    expect((await app.request(`/plans/${event.id}/pdf`)).status).toBe(403);
+
+    await deps.permissions.setModuleEnabled("org-1", "schedules", true);
     const authPdf = await app.request(`/plans/${event.id}/pdf`);
     expect(authPdf.status).toBe(200);
     expect(authPdf.headers.get("content-type")).toBe("application/pdf");
 
+    await deps.permissions.setModuleEnabled("org-2", "schedules", true);
     set(createActorContext({ ...admin, organizationId: "org-2" }));
     expect((await app.request(`/plans/${event.id}/pdf`)).status).toBe(404);
 

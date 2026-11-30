@@ -1,6 +1,18 @@
 const IPV4_REGEX =
   /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
-const IPV6_REGEX = /^[0-9a-f:]+$/i;
+
+function isValidIpv6(candidate: string): boolean {
+  if (!candidate.includes(":") || candidate.includes("%") || candidate.includes("@")) {
+    return false;
+  }
+  if (!/^[0-9a-f:.]+$/i.test(candidate)) return false;
+  try {
+    const url = new URL(`http://[${candidate}]`);
+    return url.hostname.startsWith("[") && url.hostname.endsWith("]");
+  } catch {
+    return false;
+  }
+}
 
 function normalizeIp(raw: string | null): string | null {
   if (!raw || raw.length > 256) return null;
@@ -9,9 +21,7 @@ function normalizeIp(raw: string | null): string | null {
     const candidate = part.trim().replace(/^\[|\]$/g, "");
     if (!candidate || candidate.length > 45) continue;
     if (IPV4_REGEX.test(candidate)) return candidate;
-    if (candidate.includes(":") && IPV6_REGEX.test(candidate)) {
-      return candidate.toLowerCase();
-    }
+    if (isValidIpv6(candidate)) return candidate.toLowerCase();
   }
 
   return null;
