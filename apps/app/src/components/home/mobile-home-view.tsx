@@ -32,6 +32,7 @@ export type MobileHomeViewProps = {
   organizationName: string;
   greeting: string;
   firstName: string;
+  dateLabel?: string;
   hideHeader?: boolean;
   nextAssignment: HomeAssignmentSummary | null;
   featuredEvent: HomeEventSummary | null;
@@ -53,14 +54,20 @@ type Shortcut = {
   icon: typeof CalendarDaysIcon;
 };
 
-function HeroStatusPill({ label }: { label: string }) {
+const HERO_SURFACE =
+  "bg-linear-to-br from-santuario-hero-inicio to-santuario-hero-fim text-santuario-pergaminho";
+const HERO_KICKER =
+  "text-[11px] font-semibold tracking-[0.14em] text-santuario-pergaminho/75 uppercase";
+const HERO_META = "text-xs text-santuario-pergaminho/80";
+const HERO_PRIMARY =
+  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[13px] bg-santuario-pergaminho px-4 text-[13px] font-semibold text-santuario-pinho transition-colors hover:bg-santuario-pergaminho/90 focus-visible:ring-2 focus-visible:ring-santuario-pergaminho focus-visible:outline-none";
+const HERO_SECONDARY =
+  "flex min-h-11 shrink-0 items-center justify-center rounded-[13px] border border-santuario-pergaminho/25 bg-santuario-pergaminho/10 px-4 text-[13px] font-semibold text-santuario-pergaminho transition-colors hover:bg-santuario-pergaminho/15 focus-visible:ring-2 focus-visible:ring-santuario-pergaminho focus-visible:outline-none";
+
+function HeroBadge({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 px-2.5 py-0.5 text-[11px] font-semibold text-[#faf7ee]">
-      <span
-        className="size-1.5 shrink-0 rounded-full bg-[#9ec8ab]"
-        aria-hidden="true"
-      />
-      {label}
+    <span className="inline-flex items-center rounded-full bg-santuario-ambar-fundo px-2.5 py-1 text-[11px] font-bold text-santuario-ambar">
+      {children}
     </span>
   );
 }
@@ -73,41 +80,43 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
   return (
     <section
       aria-labelledby="home-mobile-hero-title"
-      className="flex h-full flex-col rounded-[18px] bg-[#1e472f] p-4.5 text-[#faf7ee] dark:border dark:border-[#2c5b3f] dark:bg-[#1a3c28]"
+      className={`flex h-full flex-col gap-3.5 rounded-[22px] p-5 ${HERO_SURFACE}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <HeroStatusPill label="Sua próxima escala" />
-        <p className="text-[11px] font-medium text-[#c7d9cc] tabular-nums">
+        <p className={HERO_KICKER}>
           {relativeDay ?? parts.weekday} ·{" "}
           {formatEventTimeRange(event.startsAt, event.endsAt)}
         </p>
+        <HeroBadge>Sua escala</HeroBadge>
       </div>
 
-      <h2
-        id="home-mobile-hero-title"
-        className="mt-2.5 font-heading text-xl leading-tight tracking-tight"
-      >
-        {event.title}
-      </h2>
-
-      <p className="mt-1 truncate text-xs text-[#c7d9cc]">
-        {assignment.department.name} · {assignment.function.name}
-      </p>
-
-      {event.location ? (
-        <p className="mt-0.5 flex items-center gap-1.5 text-xs text-[#c7d9cc]">
-          <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{event.location}</span>
-        </p>
-      ) : null}
-
-      <div className="mt-4 md:mt-auto md:pt-4">
-        <Link
-          href={`/events/${event.id}`}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-[#faf7ee] px-4 text-[13px] font-semibold text-[#16231a] transition-colors hover:bg-[#f1eade] focus-visible:ring-2 focus-visible:ring-[#faf7ee] focus-visible:outline-none"
+      <div className="space-y-1">
+        <h2
+          id="home-mobile-hero-title"
+          className="font-santuario-display text-[22px] leading-tight tracking-tight"
         >
+          {event.title}
+        </h2>
+
+        <p className={`${HERO_META} truncate`}>
+          {assignment.department.name} · {assignment.function.name}
+        </p>
+
+        {event.location ? (
+          <p className={`${HERO_META} flex items-center gap-1.5`}>
+            <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{event.location}</span>
+          </p>
+        ) : null}
+      </div>
+
+      <div className="mt-auto flex gap-2 pt-1">
+        <Link href={`/events/${event.id}`} className={HERO_PRIMARY}>
           Abrir minha escala
           <ArrowRightIcon className="size-4" aria-hidden="true" />
+        </Link>
+        <Link href="/schedules" className={HERO_SECONDARY}>
+          Escalas
         </Link>
       </div>
     </section>
@@ -118,37 +127,39 @@ function FeaturedEventCard({ event }: { event: HomeEventSummary }) {
   return (
     <section
       aria-labelledby="home-mobile-featured-title"
-      className="flex h-full flex-col rounded-[18px] bg-[#1e472f] p-4.5 text-[#faf7ee] dark:border dark:border-[#2c5b3f] dark:bg-[#1a3c28]"
+      className={`flex h-full flex-col gap-3.5 rounded-[22px] p-5 ${HERO_SURFACE}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <HeroStatusPill label="Próximo encontro da igreja" />
-        <p className="text-[11px] font-medium text-[#c7d9cc] tabular-nums">
+        <p className={HERO_KICKER}>
           {formatEventFullDate(event.startsAt)} ·{" "}
           {formatEventTimeRange(event.startsAt, event.endsAt)}
         </p>
+        <HeroBadge>Próximo encontro</HeroBadge>
       </div>
 
-      <h2
-        id="home-mobile-featured-title"
-        className="mt-2.5 font-heading text-xl leading-tight tracking-tight"
-      >
-        {event.title}
-      </h2>
-
-      {event.location ? (
-        <p className="mt-1 flex items-center gap-1.5 text-xs text-[#c7d9cc]">
-          <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{event.location}</span>
-        </p>
-      ) : null}
-
-      <div className="mt-4 md:mt-auto md:pt-4">
-        <Link
-          href={`/events/${event.id}`}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-[#faf7ee] px-4 text-[13px] font-semibold text-[#16231a] transition-colors hover:bg-[#f1eade] focus-visible:ring-2 focus-visible:ring-[#faf7ee] focus-visible:outline-none"
+      <div className="space-y-1">
+        <h2
+          id="home-mobile-featured-title"
+          className="font-santuario-display text-[22px] leading-tight tracking-tight"
         >
+          {event.title}
+        </h2>
+
+        {event.location ? (
+          <p className={`${HERO_META} flex items-center gap-1.5`}>
+            <MapPinIcon className="size-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{event.location}</span>
+          </p>
+        ) : null}
+      </div>
+
+      <div className="mt-auto flex gap-2 pt-1">
+        <Link href={`/events/${event.id}`} className={HERO_PRIMARY}>
           Ver detalhes
           <ArrowRightIcon className="size-4" aria-hidden="true" />
+        </Link>
+        <Link href="/calendar" className={HERO_SECONDARY}>
+          Agenda
         </Link>
       </div>
     </section>
@@ -163,33 +174,29 @@ function FirstStepsCard({
   return (
     <section
       aria-labelledby="home-mobile-first-steps-title"
-      className="flex h-full flex-col rounded-[18px] bg-[#1e472f] p-4.5 text-[#faf7ee] dark:border dark:border-[#2c5b3f] dark:bg-[#1a3c28]"
+      className={`flex h-full flex-col gap-3 rounded-[22px] p-5 ${HERO_SURFACE}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <HeroStatusPill label="Primeiros passos" />
-      </div>
+      <p className={HERO_KICKER}>Primeiros passos</p>
 
       <h2
         id="home-mobile-first-steps-title"
-        className="mt-2.5 font-heading text-xl leading-tight tracking-tight"
+        className="font-santuario-display text-[22px] leading-tight tracking-tight"
       >
         Nenhuma escala agendada ainda
       </h2>
 
-      <p className="mt-1 text-xs leading-relaxed text-[#c7d9cc]">
+      <p className={`${HERO_META} leading-relaxed`}>
         {canManageAvailability
           ? "Conte quando você costuma estar livre para servir."
           : "Acompanhe a agenda da igreja para não perder os próximos encontros."}
       </p>
 
-      <div className="mt-4 md:mt-auto md:pt-4">
+      <div className="mt-auto flex gap-2 pt-1">
         <Link
           href={canManageAvailability ? "/availability" : "/calendar"}
-          className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl bg-[#faf7ee] px-4 text-[13px] font-semibold text-[#16231a] transition-colors hover:bg-[#f1eade] focus-visible:ring-2 focus-visible:ring-[#faf7ee] focus-visible:outline-none"
+          className={HERO_PRIMARY}
         >
-          {canManageAvailability
-            ? "Configurar disponibilidade"
-            : "Abrir agenda"}
+          {canManageAvailability ? "Configurar disponibilidade" : "Abrir agenda"}
           <ArrowRightIcon className="size-4" aria-hidden="true" />
         </Link>
       </div>
@@ -219,10 +226,10 @@ function Shortcuts({ shortcuts }: { shortcuts: Shortcut[] }) {
             >
               <Link
                 href={shortcut.href}
-                className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-border/70 bg-card px-1 py-2 text-[11px] font-medium text-foreground transition-colors hover:border-primary/30 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-12 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-0 md:text-xs"
+                className="flex min-h-11 flex-col items-center justify-center gap-1 rounded-xl border border-santuario-linha bg-santuario-cartao px-1 py-2 text-[11px] font-semibold text-santuario-tinta transition-colors hover:border-santuario-pinho/30 hover:text-santuario-pinho focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:min-h-12 md:flex-row md:justify-start md:gap-2 md:px-3 md:py-0 md:text-xs"
               >
                 <Icon
-                  className="size-4 shrink-0 text-primary"
+                  className="size-4 shrink-0 text-santuario-pinho"
                   aria-hidden="true"
                 />
                 {isSingleLabel ? (
@@ -250,34 +257,34 @@ function UpcomingEvents({ events }: { events: HomeEventSummary[] }) {
   return (
     <section
       aria-labelledby="home-mobile-events-title"
-      className="flex flex-col gap-3"
+      className="flex flex-col gap-2"
     >
       <div className="flex items-center justify-between gap-3">
         <h2
           id="home-mobile-events-title"
-          className="font-heading text-lg leading-tight font-medium tracking-tight text-foreground"
+          className="text-[11px] font-semibold tracking-[0.14em] text-santuario-tinta-suave uppercase"
         >
-          Próximos eventos
+          Sua semana
         </h2>
         <Button
           asChild
           variant="ghost"
           size="sm"
-          className="h-9 min-h-11 px-2 text-xs text-primary hover:text-primary"
+          className="h-9 min-h-9 px-2 text-xs font-semibold text-santuario-pinho hover:text-santuario-pinho"
         >
           <Link href="/calendar">
-            Agenda
+            Ver agenda
             <ArrowRightIcon data-icon="inline-end" aria-hidden="true" />
           </Link>
         </Button>
       </div>
 
       {events.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 rounded-xl border border-border/70 bg-card p-4">
-          <p className="font-heading text-base text-foreground">
+        <div className="flex flex-col items-start gap-2 rounded-2xl border border-santuario-linha bg-santuario-cartao p-4">
+          <p className="font-santuario-display text-base text-santuario-tinta">
             Nenhum evento próximo
           </p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-santuario-tinta-suave">
             Consulte a agenda para ver os encontros da igreja.
           </p>
           <Button
@@ -290,7 +297,7 @@ function UpcomingEvents({ events }: { events: HomeEventSummary[] }) {
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col divide-y divide-border/70 rounded-xl border border-border/70 bg-card px-4">
+        <div className="flex flex-col divide-y divide-santuario-linha rounded-[18px] border border-santuario-linha bg-santuario-cartao">
           {events.map((event) => {
             const parts = eventDateParts(event.startsAt);
 
@@ -298,32 +305,32 @@ function UpcomingEvents({ events }: { events: HomeEventSummary[] }) {
               <Link
                 key={event.id}
                 href={`/events/${event.id}`}
-                className="flex min-h-11 items-center gap-3 py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="flex min-h-11 items-center gap-3 px-3.5 py-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <span
-                  className="flex size-11 shrink-0 flex-col items-center justify-center rounded-lg bg-primary/10 text-primary"
+                  className="flex size-[42px] shrink-0 flex-col items-center justify-center rounded-[11px] bg-santuario-alabastro text-santuario-tinta"
                   aria-hidden="true"
                 >
-                  <span className="font-heading text-base leading-none font-semibold tabular-nums">
-                    {parts.day}
+                  <span className="text-[11px] font-semibold tracking-[0.06em] text-santuario-tinta-suave uppercase">
+                    {parts.weekday.slice(0, 3)}
                   </span>
-                  <span className="mt-0.5 text-[11px] font-semibold tracking-[0.08em]">
-                    {parts.monthShort}
+                  <span className="font-santuario-display text-[15px] leading-none font-semibold tabular-nums">
+                    {parts.day}
                   </span>
                 </span>
 
                 <span className="min-w-0 flex-1 space-y-0.5">
-                  <span className="block truncate text-sm font-medium text-foreground">
+                  <span className="block truncate text-sm font-semibold text-santuario-tinta">
                     {event.title}
                   </span>
-                  <span className="block truncate text-[11px] text-muted-foreground tabular-nums">
+                  <span className="block truncate text-xs text-santuario-tinta-suave tabular-nums">
                     {formatEventTimeRange(event.startsAt, event.endsAt)}
                     {event.location ? ` · ${event.location}` : ""}
                   </span>
                 </span>
 
                 <ChevronRightIcon
-                  className="size-4 shrink-0 text-primary"
+                  className="size-4 shrink-0 text-santuario-tinta-suave"
                   aria-hidden="true"
                 />
               </Link>
@@ -336,14 +343,15 @@ function UpcomingEvents({ events }: { events: HomeEventSummary[] }) {
 }
 
 /**
- * Direção A — Companhia Pastoral (< 1024px): saudação, próxima escala em
- * destaque, atalhos táteis, versículo do dia e blocos condicionais em um
- * ritmo vertical único para mobile e tablet.
+ * Santuário Editorial — Início (< 1024px): saudação editorial, hero do
+ * próximo culto, "Sua semana", atalhos táteis, disponibilidade, aviso da
+ * liderança, versículo e tarefas em um ritmo vertical único.
  */
 export function MobileHomeView({
   organizationName,
   greeting,
   firstName,
+  dateLabel,
   hideHeader = false,
   nextAssignment,
   featuredEvent,
@@ -394,11 +402,11 @@ export function MobileHomeView({
   return (
     <div className="flex flex-col gap-5">
       {hideHeader ? null : (
-        <header className="space-y-1">
-          <p className="truncate text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-            {organizationName}
+        <header className="space-y-0.5">
+          <p className="truncate text-xs font-medium text-santuario-tinta-suave">
+            {dateLabel ?? organizationName}
           </p>
-          <h1 className="font-heading text-2xl leading-tight tracking-tight text-foreground">
+          <h1 className="font-santuario-display text-[28px] leading-tight tracking-tight text-santuario-tinta">
             {greeting}, {firstName}
           </h1>
         </header>
@@ -421,6 +429,8 @@ export function MobileHomeView({
         </div>
       </div>
 
+      <UpcomingEvents events={events} />
+
       {showAvailability ? (
         <AvailabilityReminderWidget
           variant="home"
@@ -433,15 +443,9 @@ export function MobileHomeView({
         <WeekAttentionCard departments={weekCoverage} canManage />
       ) : null}
 
-      <NotificationsCard
-        announcements={notifications}
-        variant="mobile-strip"
-      />
+      <NotificationsCard announcements={notifications} variant="mobile-strip" />
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start">
-        <div className="min-w-0">{tasksSlot}</div>
-        <UpcomingEvents events={events} />
-      </div>
+      <div className="min-w-0">{tasksSlot}</div>
     </div>
   );
 }

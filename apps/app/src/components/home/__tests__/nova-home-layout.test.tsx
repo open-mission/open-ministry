@@ -1113,14 +1113,14 @@ function renderMobile(
   );
 }
 
-describe("MobileHomeView (Direção A)", () => {
+describe("MobileHomeView (Santuário Editorial)", () => {
   it("abre com saudação e nome da igreja, sem duplicar sino/avatar, e oculta header quando integrado", () => {
     const markup = renderMobile();
 
     expect(markup).toContain("Igreja Central");
     expect(markup).toContain("Boa tarde, Ana");
-    expect(markup).toContain("font-heading text-2xl");
-    expect(markup).toContain("text-[11px]");
+    expect(markup).toContain("font-santuario-display text-[28px]");
+    expect(markup).toContain("text-santuario-tinta");
     expect(markup).not.toContain("text-[10px]");
     expect(markup).not.toContain("BellIcon");
 
@@ -1129,15 +1129,14 @@ describe("MobileHomeView (Direção A)", () => {
     expect(integrated).not.toContain("Boa tarde, Ana");
   });
 
-  it("destaca a próxima escala no hero verde-floresta com pill translúcida e CTA de 44px", () => {
+  it("destaca a próxima escala no hero com gradiente Santuário e CTA de 44px", () => {
     const markup = renderMobile();
 
-    expect(markup).toContain("Sua próxima escala");
-    expect(markup).toContain("bg-white/12");
-    expect(markup).toContain("bg-[#9ec8ab]");
-    expect(markup).toContain("bg-[#1e472f]");
-    expect(markup).toContain("dark:bg-[#1a3c28]");
-    expect(markup).toContain("text-[#faf7ee]");
+    expect(markup).toContain("Sua escala");
+    expect(markup).toContain("from-santuario-hero-inicio");
+    expect(markup).toContain("to-santuario-hero-fim");
+    expect(markup).toContain("bg-santuario-ambar-fundo");
+    expect(markup).toContain("text-santuario-pergaminho");
     expect(markup).toContain("Abrir minha escala");
     expect(markup).toContain('href="/events/event-1"');
     expect(markup).toContain("min-h-11");
@@ -1173,7 +1172,7 @@ describe("MobileHomeView (Direção A)", () => {
   it("cai no próximo encontro da igreja quando não há escala", () => {
     const markup = renderMobile({ nextAssignment: null });
 
-    expect(markup).toContain("Próximo encontro da igreja");
+    expect(markup).toContain("Próximo encontro");
     expect(markup).toContain("Culto de domingo");
     expect(markup).toContain("Ver detalhes");
   });
@@ -1268,14 +1267,14 @@ function renderDesktop(
   );
 }
 
-describe("DesktopHomeView (Opção A — Caderno Pastoral)", () => {
+describe("DesktopHomeView (Santuário Editorial)", () => {
   it("tem cabeçalho editorial com data, igreja e saudação, sem abas", () => {
     const markup = renderDesktop();
 
     expect(markup).toContain("Terça-feira, 24 de novembro · Igreja Central");
     expect(markup).toContain("Boa tarde, Ana");
-    expect(markup).toContain("font-heading text-[30px]");
-    expect(markup).toContain("text-primary");
+    expect(markup).toContain("font-santuario-display text-[30px]");
+    expect(markup).toContain("text-santuario-tinta-suave");
     expect(markup).not.toContain('role="tablist"');
     expect(markup).not.toContain("Hoje");
     expect(markup).not.toContain("Minha Igreja");
@@ -1290,9 +1289,9 @@ describe("DesktopHomeView (Opção A — Caderno Pastoral)", () => {
     expect(markup).toContain("xl:gap-8");
     expect(markup).not.toContain("col-span-7");
     expect(markup).not.toContain("xl:col-span-4");
-    expect(markup).toContain("rounded-[18px]");
-    expect(markup).toContain("bg-muted/65");
-    expect(markup).toContain("divide-y divide-border/70");
+    expect(markup).toContain("rounded-2xl");
+    expect(markup).toContain("bg-santuario-alabastro");
+    expect(markup).toContain("divide-y divide-santuario-linha");
     expect(markup).toContain("TASKS_SLOT");
     expect(markup).toContain("VERSE_SLOT");
   });
@@ -1300,12 +1299,12 @@ describe("DesktopHomeView (Opção A — Caderno Pastoral)", () => {
   it("traz o hero da escala com CTA principal e link secundário", () => {
     const markup = renderDesktop();
 
-    expect(markup).toContain("Sua próxima escala");
+    expect(markup).toContain("Próxima escala");
     expect(markup).toContain("Abrir minha escala");
     expect(markup).toContain("Ver todas as escalas");
     expect(markup).toContain('href="/schedules"');
-    expect(markup).toContain("bg-[#1e472f]");
-    expect(markup).toContain("dark:border-[#2c5b3f]");
+    expect(markup).toContain("from-santuario-hero-inicio");
+    expect(markup).toContain("to-santuario-hero-fim");
   });
 
   it("mostra atenção da semana para liderança com até 3 pendências", () => {
@@ -1399,5 +1398,64 @@ describe("saudação e data da home", () => {
 
     expect(label).toContain("24 de novembro");
     expect(label.charAt(0)).toBe(label.charAt(0).toUpperCase());
+  });
+});
+
+describe("Início · Santuário Editorial (tokens e estados)", () => {
+  it("desktop usa a paleta Santuário em superfícies, texto e bordas", () => {
+    const markup = renderDesktop({
+      canManageSchedules: true,
+      weekCoverage: coverageWithGap,
+      birthdays: [birthday],
+    });
+
+    expect(markup).toContain("text-santuario-tinta");
+    expect(markup).toContain("text-santuario-tinta-suave");
+    expect(markup).toContain("border-santuario-linha");
+    expect(markup).toContain("bg-santuario-cartao");
+    expect(markup).toContain("bg-santuario-alabastro");
+    expect(markup).toContain("font-santuario-display");
+    expect(markup).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+
+  it("atenção da semana vira cartão com contagem e no máximo 3 pendências", () => {
+    const manyCoverage: DepartmentCoverage[] = [
+      ...coverageWithGap,
+      ...coverageWithGap.map((item) => ({
+        ...item,
+        departmentId: `${item.departmentId}-2`,
+        departmentName: `${item.departmentName} 2`,
+      })),
+    ];
+
+    const markup = renderDesktop({
+      canManageSchedules: true,
+      weekCoverage: manyCoverage,
+    });
+
+    expect(markup).toContain("Atenção da semana");
+    expect(markup).toMatch(/\d+ pendências/);
+    expect(markup.match(/Preencher/g)?.length).toBeLessThanOrEqual(3);
+  });
+
+  it("mobile agrupa os encontros em Sua semana e cobre o vazio", () => {
+    expect(renderMobile()).toContain("Sua semana");
+
+    const empty = renderMobile({ events: [] });
+    expect(empty).toContain("Sua semana");
+    expect(empty).toContain("Nenhum evento próximo");
+  });
+
+  it("aceita ação de cabeçalho no desktop sem alterar o resto do layout", () => {
+    const markup = renderDesktop({
+      headerAction: createElement(
+        "button",
+        { type: "button" },
+        "Novo culto",
+      ),
+    });
+
+    expect(markup).toContain("Novo culto");
+    expect(markup).toContain("Boa tarde, Ana");
   });
 });
