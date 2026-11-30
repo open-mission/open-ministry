@@ -393,3 +393,22 @@ export function splitEvents<T extends { startsAt: Date; endsAt: Date }>(
 
   return { upcoming, past };
 }
+
+/**
+ * Cobertura de funções de um encontro a partir da escala atual: quantas
+ * funções configuradas já têm pelo menos uma pessoa escalada e quantas
+ * seguem em aberto. Usado no cabeçalho do evento (`2.5` / `1.13`).
+ */
+export function summarizeFunctionCoverage(
+  assignments: { functionId: string }[],
+  functions: { functionId: string }[],
+) {
+  const total = new Set(functions.map((item) => item.functionId)).size;
+  const covered = new Set(assignments.map((item) => item.functionId)).size;
+
+  return {
+    total,
+    covered: Math.min(covered, total),
+    open: Math.max(total - covered, 0),
+  };
+}

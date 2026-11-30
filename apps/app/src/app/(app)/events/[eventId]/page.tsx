@@ -27,6 +27,7 @@ import {
   getEvent,
   getSeriesOccurrenceCount,
   recurrenceLabel,
+  summarizeFunctionCoverage,
   toInputDate,
   toInputTime,
 } from "@/lib/events";
@@ -239,6 +240,11 @@ async function EventContent({
       />
     ) : null;
 
+  const functionCoverage = summarizeFunctionCoverage(
+    assignments,
+    event.functions ?? [],
+  );
+
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <EventHeader
@@ -247,6 +253,7 @@ async function EventContent({
         backHref="/events"
         backLabel="Cultos e eventos"
         actions={actions}
+        functionCoverage={functionCoverage}
       />
 
       <EventTabs
@@ -301,13 +308,18 @@ function EventHeader({
   backHref,
   backLabel,
   actions,
+  functionCoverage,
 }: {
   event: EventRecord;
   parts: ReturnType<typeof eventDateParts>;
   backHref: string;
   backLabel: string;
   actions?: ReactNode;
+  functionCoverage?: { covered: number; total: number };
 }) {
+  const openFunctionCount = functionCoverage
+    ? Math.max(functionCoverage.total - functionCoverage.covered, 0)
+    : 0;
   return (
     <div className="flex flex-col gap-8">
       <div className="hidden sm:block">
@@ -335,7 +347,7 @@ function EventHeader({
 
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-heading text-2xl leading-tight tracking-tight sm:text-4xl">
+                <h1 className="font-santuario-display text-[26px] leading-tight font-semibold tracking-tight text-santuario-tinta sm:text-[34px]">
                   {event.title}
                 </h1>
                 <Badge
@@ -357,12 +369,33 @@ function EventHeader({
                 {actions}
               </div>
 
-              <p className="text-sm text-muted-foreground">
+              <p className="text-sm text-santuario-tinta-suave">
                 {parts.weekday}, {formatEventFullDate(event.startsAt)} ·{" "}
                 {formatEventTimeRange(event.startsAt, event.endsAt)}
               </p>
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {functionCoverage && functionCoverage.total > 0 ? (
+                <p className="text-xs font-semibold text-santuario-tinta">
+                  {functionCoverage.covered} de {functionCoverage.total}{" "}
+                  {functionCoverage.total === 1
+                    ? "função preenchida"
+                    : "funções preenchidas"}
+                  {openFunctionCount > 0 ? (
+                    <span className="font-normal text-santuario-ambar">
+                      {" "}
+                      · {openFunctionCount}{" "}
+                      {openFunctionCount === 1 ? "vaga" : "vagas"}
+                    </span>
+                  ) : (
+                    <span className="font-normal text-santuario-pinho">
+                      {" "}
+                      · equipe completa
+                    </span>
+                  )}
+                </p>
+              ) : null}
+
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-santuario-tinta-suave">
                 {event.location ? (
                   <span className="inline-flex items-center gap-1.5">
                     <MapPinIcon className="size-3.5" />

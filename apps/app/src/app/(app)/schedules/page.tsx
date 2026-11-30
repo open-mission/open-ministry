@@ -126,8 +126,11 @@ async function SchedulesContent({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 min-w-0">
       <DomainSubtabs domain="cultos" />
       <header className="space-y-2">
+        <p className="text-[11px] font-semibold tracking-[0.14em] text-santuario-tinta-suave uppercase">
+          Cultos &amp; escalas · {organization.name}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-heading text-4xl leading-none tracking-tight">
+          <h1 className="font-santuario-display text-[30px] leading-tight font-semibold tracking-tight text-santuario-tinta">
             Escalas
           </h1>
           <PageInfo
