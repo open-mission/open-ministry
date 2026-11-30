@@ -125,11 +125,11 @@ describe("Santuário Editorial tokens", () => {
   });
 
   test("the brand trio is present with the approved values", () => {
-    expect(SANTUARIO_PALETTE.light.pergaminho).toBe("#FAF9F6");
-    expect(SANTUARIO_PALETTE.light.alabastro).toBe("#F3F1EC");
+    expect(SANTUARIO_PALETTE.light.pergaminho).toBe("#FBF9F5");
+    expect(SANTUARIO_PALETTE.light.alabastro).toBe("#F3F0EA");
     expect(SANTUARIO_PALETTE.light.ouroSagrado).toBe("#D4A843");
     expect(SANTUARIO_PALETTE.dark.pergaminho).toBe("#0F1413");
-    expect(SANTUARIO_PALETTE.dark.alabastro).toBe("#171F1D");
+    expect(SANTUARIO_PALETTE.dark.alabastro).toBe("#1F2A27");
     expect(SANTUARIO_PALETTE.dark.ouroSagrado).toBe("#E5A952");
   });
 

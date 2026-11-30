@@ -32,8 +32,8 @@ Fonte visual: `new-open-ministry.pen` (frames `2.1 · Desktop · Início · Pano
 
 | Token (CSS) | Claro | Escuro | Uso |
 | --- | --- | --- | --- |
-| `--santuario-pergaminho` | `#FAF9F6` | `#0F1413` | fundo de página |
-| `--santuario-alabastro` | `#F3F1EC` | `#171F1D` | superfície elevada/inset |
+| `--santuario-pergaminho` | `#FBF9F5` | `#0F1413` | fundo de página |
+| `--santuario-alabastro` | `#F3F0EA` | `#1F2A27` | superfície elevada/inset |
 | `--santuario-cartao` | `#FFFFFF` | `#171F1D` | cartões sobre pergaminho |
 | `--santuario-tinta` | `#151E1B` | `#F4F1EA` | texto primário |
 | `--santuario-tinta-suave` | `#626E69` | `#A3B1AC` | texto secundário |
@@ -56,16 +56,16 @@ Fonte visual: `new-open-ministry.pen` (frames `2.1 · Desktop · Início · Pano
 
 | Par | Contraste | Requisito |
 | --- | --- | --- |
-| `#151E1B` sobre `#FAF9F6` | 16.2:1 | AA texto |
-| `#626E69` sobre `#FAF9F6` | 5.0:1 | AA texto |
-| `#151E1B` sobre `#F3F1EC` | 15.1:1 | AA texto |
-| `#626E69` sobre `#F3F1EC` | 4.7:1 | AA texto |
-| `#FAF9F6` sobre `#1F4E46` | 8.9:1 | AA texto |
+| `#151E1B` sobre `#FBF9F5` | 16.2:1 | AA texto |
+| `#626E69` sobre `#FBF9F5` | 5.1:1 | AA texto |
+| `#151E1B` sobre `#F3F0EA` | 15.0:1 | AA texto |
+| `#626E69` sobre `#F3F0EA` | 4.7:1 | AA texto |
+| `#FBF9F5` sobre `#1F4E46` | 8.9:1 | AA texto |
 | `#151E1B` sobre `#D4A843` | 7.7:1 | AA texto |
 | `#F4F1EA` / `#A3B1AC` sobre `#0F1413` | 16.5:1 / 8.4:1 | AA texto (dark) |
 | `#E5A952` sobre `#0F1413` | 9.0:1 | AA texto (dark) |
 
-**Proibido:** `--santuario-ouro-sagrado` como **texto** em superfície clara (`#D4A843` sobre `#FFFFFF` = 2.21:1 e sobre `#FAF9F6` = 2.10:1). No tema claro, ouro é fill/ícone/régua/badge; texto sobre ouro usa `--santuario-tinta`. No tema escuro o token é `#E5A952` e passa AA como texto.
+**Proibido:** `--santuario-ouro-sagrado` como **texto** em superfície clara (`#D4A843` sobre `#FFFFFF` = 2.21:1 e sobre `#FBF9F5` = 2.11:1). No tema claro, ouro é fill/ícone/régua/badge; texto sobre ouro usa `--santuario-tinta`. No tema escuro o token é `#E5A952` e passa AA como texto.
 
 **Regras de migração.** (1) A fatia de fundação não altera pixel nenhum: os antigos `--editorial-*` passam a derivar de `var(--santuario-*)` quando o valor é idêntico, e `--editorial-paper` (`#F4EFE6`), `--background`, `--card` e `--primary` seguem com os valores anteriores até a tela ser desenhada. (2) Tela nova ou redesenhada usa só `santuario-*`; nenhum hex literal novo é aceito — o teste `hardcoded-colors.baseline.json` trava a lista atual e falha em qualquer cor nova. (3) Fora do escopo dos tokens: e-mails transacionais (`apps/app/src/lib/email`) e o PDF de cronograma têm paleta própria por decisão registrada.
 
@@ -109,7 +109,7 @@ Fonte visual: `new-open-ministry.pen` (frames `2.1 · Desktop · Início · Pano
 
 - `2026-11-27` — Onda F0 (`feat/v2-frontend-wave-f0`): aplicados tokens `"Santuário Editorial"` (`--editorial-paper`, `--editorial-pine`, `--editorial-pine-soft`, `--editorial-pine-dark`, `--editorial-gold`, `--editorial-amber`, `--editorial-terra`, `--editorial-mint`, `--editorial-skeleton`, `JetBrains Mono` via `--font-mono` e `packages/ui/src/tokens/santuario-editorial.ts`), sidebar desktop canônica ajustada para `236px` (`14.75rem`), mapa centralizado de consolidação `24 → 15` rotas (`route-consolidation.ts`) e primitivos globais de estado `ST.1`–`ST.6` em `packages/ui` (`loading-state`, `error-state`, `resilience-state`, `empty-state`, `feedback-toast`) com re-exports finos em `apps/app/src/components/ui/*`.
 
-- `2026-11-30` — **Fatia 1 da Fase 2 — tokens Santuário Editorial** (`feat/design-tokens-santuario`): paleta canônica singular em `packages/ui/src/styles/santuario-tokens.css` (Pergaminho `#FAF9F6`/`#0F1413`, Alabastro `#F3F1EC`/`#171F1D`, Ouro Sagrado `#D4A843`/`#E5A952` + apoio), espelho tipado e de contraste em `packages/ui/src/tokens/santuario-editorial.ts`, `@theme inline` mapeando `santuario-*`, e `Inter` carregada como `--font-inter` (consumida só via `--santuario-fonte-corpo`). Zero mudança de pixel: `--editorial-*` passaram a derivar dos tokens novos apenas quando o hex era idêntico; `--editorial-paper`, `--background`, `--card` e `--primary` intocados. Regressão em `santuario-tokens.test.ts` + `hardcoded-colors.baseline.json` (falha em qualquer cor literal nova). Padrão Drawer/Sheet e `ST.1`–`ST.6` sem alteração.
+- `2026-11-30` — **Fatia 1 da Fase 2 — tokens Santuário Editorial** (`feat/design-tokens-santuario`): paleta canônica singular em `packages/ui/src/styles/santuario-tokens.css` (Pergaminho `#FBF9F5`/`#0F1413`, Alabastro `#F3F0EA`/`#1F2A27`, Ouro Sagrado `#D4A843`/`#E5A952` + apoio), espelho tipado e de contraste em `packages/ui/src/tokens/santuario-editorial.ts`, `@theme inline` mapeando `santuario-*`, e `Inter` carregada como `--font-inter` (consumida só via `--santuario-fonte-corpo`). Zero mudança de pixel: `--editorial-*` passaram a derivar dos tokens novos apenas quando o hex era idêntico; `--editorial-paper`, `--background`, `--card` e `--primary` intocados. Regressão em `santuario-tokens.test.ts` + `hardcoded-colors.baseline.json` (falha em qualquer cor literal nova). Padrão Drawer/Sheet e `ST.1`–`ST.6` sem alteração.
 
 ## Open questions
 - **Convergência entre cópias de UI (`packages/ui` vs `apps/app/src/components/ui` vs `apps/site`):** `packages/ui/src/components` (`63` arquivos) é a fonte oficial, mas `apps/app` hoje faz `774` imports em `257` arquivos de `apps/app/src/components/ui` (onde já existe `drawer.tsx` com `DrawerNestedContext` e `max-h-[85dvh]`). Falta executar a convergência em branch de código: sincronizar `drawer.tsx` + visual de `sheet.tsx` para `packages/ui`, trocar imports internos `@/components/ui/*` de `packages/ui` por relativos e escolher entre ponte (`re-export`) ou migração direta dos imports nos apps (e alinhar a redação da seção de modais no `AGENTS.md`).

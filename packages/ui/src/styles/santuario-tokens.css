@@ -18,8 +18,8 @@
 
 :root {
   /* Superfícies */
-  --santuario-pergaminho: #faf9f6; /* fundo de página */
-  --santuario-alabastro: #f3f1ec; /* superfície elevada/inset */
+  --santuario-pergaminho: #fbf9f5; /* fundo de página */
+  --santuario-alabastro: #f3f0ea; /* superfície elevada/inset */
   --santuario-cartao: #ffffff; /* cartão sobre pergaminho */
 
   /* Texto */
@@ -55,7 +55,7 @@
 
 .dark {
   --santuario-pergaminho: #0f1413;
-  --santuario-alabastro: #171f1d;
+  --santuario-alabastro: #1f2a27;
   --santuario-cartao: #171f1d;
 
   --santuario-tinta: #f4f1ea;

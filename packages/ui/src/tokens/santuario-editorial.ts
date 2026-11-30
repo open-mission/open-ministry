@@ -10,8 +10,8 @@
 /** Named palette introduced by the Santuário Editorial slices. */
 export const SANTUARIO_PALETTE = {
   light: {
-    pergaminho: "#FAF9F6",
-    alabastro: "#F3F1EC",
+    pergaminho: "#FBF9F5",
+    alabastro: "#F3F0EA",
     cartao: "#FFFFFF",
     tinta: "#151E1B",
     tintaSuave: "#626E69",
@@ -33,7 +33,7 @@ export const SANTUARIO_PALETTE = {
   },
   dark: {
     pergaminho: "#0F1413",
-    alabastro: "#171F1D",
+    alabastro: "#1F2A27",
     cartao: "#171F1D",
     tinta: "#F4F1EA",
     tintaSuave: "#A3B1AC",
@@ -104,11 +104,11 @@ export type SantuarioContrastPair = {
  * borders, focus rings) requires 3:1.
  */
 export const SANTUARIO_CONTRAST: readonly SantuarioContrastPair[] = [
-  { foreground: "#151E1B", background: "#FAF9F6", minRatio: 4.5, usage: "text · pergaminho" },
-  { foreground: "#626E69", background: "#FAF9F6", minRatio: 4.5, usage: "text · pergaminho" },
-  { foreground: "#151E1B", background: "#F3F1EC", minRatio: 4.5, usage: "text · alabastro" },
-  { foreground: "#626E69", background: "#F3F1EC", minRatio: 4.5, usage: "text · alabastro" },
-  { foreground: "#FAF9F6", background: "#1F4E46", minRatio: 4.5, usage: "text · pinho" },
+  { foreground: "#151E1B", background: "#FBF9F5", minRatio: 4.5, usage: "text · pergaminho" },
+  { foreground: "#626E69", background: "#FBF9F5", minRatio: 4.5, usage: "text · pergaminho" },
+  { foreground: "#151E1B", background: "#F3F0EA", minRatio: 4.5, usage: "text · alabastro" },
+  { foreground: "#626E69", background: "#F3F0EA", minRatio: 4.5, usage: "text · alabastro" },
+  { foreground: "#FBF9F5", background: "#1F4E46", minRatio: 4.5, usage: "text · pinho" },
   { foreground: "#151E1B", background: "#D4A843", minRatio: 4.5, usage: "text · ouro sagrado" },
   { foreground: "#D4A843", background: "#151E1B", minRatio: 4.5, usage: "text · tinta" },
   { foreground: "#F4F1EA", background: "#0F1413", minRatio: 4.5, usage: "dark · text · pergaminho" },
@@ -124,7 +124,7 @@ export const SANTUARIO_CONTRAST: readonly SantuarioContrastPair[] = [
  */
 export const SANTUARIO_FORBIDDEN_CONTRAST = [
   { foreground: "#D4A843", background: "#FFFFFF", ratio: 2.21 },
-  { foreground: "#D4A843", background: "#FAF9F6", ratio: 2.1 },
+  { foreground: "#D4A843", background: "#FBF9F5", ratio: 2.11 },
 ] as const;
 
 export const LAYOUT_METRICS = {
