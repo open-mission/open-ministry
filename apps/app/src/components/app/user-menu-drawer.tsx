@@ -140,7 +140,7 @@ export function UserMenuDrawer({
   };
 
   const avatarTriggerClassName =
-    "group relative flex size-8 sm:size-9 items-center justify-center rounded-full ring-2 ring-transparent transition-all hover:ring-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95 cursor-pointer shrink-0";
+    "group relative flex size-11 md:size-9 items-center justify-center rounded-full ring-2 ring-transparent transition-all hover:ring-primary/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-95 cursor-pointer shrink-0";
 
   const avatarTriggerContent = (
     <Avatar className="size-8 sm:size-9 border border-border/70 shadow-2xs">
@@ -394,7 +394,7 @@ export function UserMenuDrawer({
             </button>
           </DrawerTrigger>
 
-          <DrawerContent className="gap-0 rounded-t-[28px] border-x-0 border-b-0 bg-background p-0 sm:max-w-md sm:mx-auto">
+          <DrawerContent className="max-h-[85dvh] gap-0 rounded-t-xl border-x-0 border-b-0 bg-popover p-0 sm:max-w-md sm:mx-auto">
             <DrawerHeader className="sr-only">
               <DrawerTitle>Menu do usuário</DrawerTitle>
               <DrawerDescription>
@@ -402,7 +402,7 @@ export function UserMenuDrawer({
               </DrawerDescription>
             </DrawerHeader>
 
-            <div className="space-y-4 px-5 pt-4 pb-6">
+            <div className="min-h-0 flex-1 overflow-y-auto [-webkit-overflow-scrolling:touch] space-y-4 px-5 pt-4 pb-6">
               {/* User Profile Card (Clickable link to profile) */}
               <Link
                 href="/profile"
@@ -622,9 +622,9 @@ export function UserMenuDrawer({
                         type="button"
                         onClick={() => setTheme(opt.value)}
                         className={cn(
-                          "flex flex-col items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-medium transition-all cursor-pointer select-none",
+                          "flex min-h-11 flex-col items-center justify-center gap-1.5 rounded-xl py-2.5 px-2 text-xs font-medium transition-colors cursor-pointer select-none",
                           isSelected
-                            ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                            ? "bg-primary text-primary-foreground shadow-xs"
                             : "text-muted-foreground hover:bg-muted/60 hover:text-foreground active:scale-95",
                         )}
                       >

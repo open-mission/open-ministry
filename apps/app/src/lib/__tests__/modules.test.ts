@@ -253,8 +253,9 @@ describe("Menu Explorar (variante A+C)", () => {
       ...ALL_MODULES,
     ]).map((route) => route.href);
     expect(cultosRoutes).toContain("/calendar");
+    expect(cultosRoutes).toContain("/events");
     expect(cultosRoutes).toContain("/schedules");
-    expect(cultosRoutes).not.toContain("/events");
+    expect(cultosRoutes).toContain("/availability");
   });
 
   it("não vaza rotas bloqueadas por módulo ou permissão", () => {

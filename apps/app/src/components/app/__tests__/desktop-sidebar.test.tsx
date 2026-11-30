@@ -54,13 +54,12 @@ function findItem(items: DesktopSidebarItem[], label: string) {
 }
 
 describe("buildDesktopSidebarNavigation", () => {
-  it("returns the primary items (with Departamentos below Cultos & Escalas) and both secondary items with full access", () => {
+  it("returns the 6 approved domains and both secondary items with full access", () => {
     const nav = buildDesktopSidebarNavigation([...ALL_MODULES], FULL_OPTIONS);
 
     expect(labels(nav.primary)).toEqual([
       "Início",
       "Cultos & Escalas",
-      "Departamentos",
       "Louvor",
       "Pessoas",
       "Comunicação",
@@ -78,24 +77,21 @@ describe("buildDesktopSidebarNavigation", () => {
       "/calendar",
       "/events",
       "/schedules",
-    ]);
-    expect(cultos.badge).toBeUndefined();
-
-    const departamentos = findItem(nav.primary, "Departamentos");
-    expect(departamentos.href).toBe("/departments");
-    expect(departamentos.matchPrefixes).toEqual([
-      "/departments",
       "/availability",
     ]);
-    expect(departamentos.badge).toBeUndefined();
+    expect(cultos.badge).toBe("4");
 
     const louvor = findItem(nav.primary, "Louvor");
     expect(louvor.matchPrefixes).toEqual(["/songs", "/rehearsals"]);
     expect(louvor.badge).toBe("2");
 
     const pessoas = findItem(nav.primary, "Pessoas");
-    expect(pessoas.matchPrefixes).toEqual(["/members", "/birthdays"]);
-    expect(pessoas.badge).toBe("2");
+    expect(pessoas.matchPrefixes).toEqual([
+      "/members",
+      "/departments",
+      "/birthdays",
+    ]);
+    expect(pessoas.badge).toBe("3");
 
     const comunicacao = findItem(nav.primary, "Comunicação");
     expect(comunicacao.matchPrefixes).toEqual([
@@ -125,7 +121,6 @@ describe("buildDesktopSidebarNavigation", () => {
 
     expect(labels(nav.primary)).toEqual([
       "Início",
-      "Departamentos",
       "Pessoas",
       "Bíblia",
     ]);
@@ -136,7 +131,7 @@ describe("buildDesktopSidebarNavigation", () => {
     const cultos = findItem(nav.primary, "Cultos & Escalas");
 
     expect(cultos.matchPrefixes).toEqual(["/calendar", "/events"]);
-    expect(cultos.badge).toBeUndefined();
+    expect(cultos.badge).toBe("2");
     expect(labels(nav.primary)).not.toContain("Louvor");
     expect(labels(nav.primary)).not.toContain("Comunicação");
   });
@@ -149,11 +144,21 @@ describe("buildDesktopSidebarNavigation", () => {
 });
 
 describe("getAccessibleDomainTabs", () => {
-  it("returns only Agenda for Cultos & Escalas", () => {
+  it("returns Agenda, Cultos e eventos, Escalas and Disponibilidade for Cultos & Escalas", () => {
     const tabs = getAccessibleDomainTabs("cultos", [...ALL_MODULES]);
 
-    expect(tabs.map((tab) => tab.href)).toEqual(["/calendar"]);
-    expect(tabs.map((tab) => tab.label)).toEqual(["Agenda"]);
+    expect(tabs.map((tab) => tab.href)).toEqual([
+      "/calendar",
+      "/events",
+      "/schedules",
+      "/availability",
+    ]);
+    expect(tabs.map((tab) => tab.label)).toEqual([
+      "Agenda",
+      "Cultos e eventos",
+      "Escalas",
+      "Disponibilidade",
+    ]);
   });
 
   it("filters Louvor tabs by the music and rehearsals modules", () => {
@@ -181,10 +186,10 @@ describe("getAccessibleDomainTabs", () => {
     ).toEqual(["/announcements", "/whatsapp", "/emails"]);
   });
 
-  it("keeps Pessoas tabs available without Departamentos", () => {
+  it("keeps Pessoas tabs including Departamentos and Aniversariantes", () => {
     expect(
       getAccessibleDomainTabs("pessoas", []).map((tab) => tab.href),
-    ).toEqual(["/members", "/birthdays"]);
+    ).toEqual(["/members", "/departments", "/birthdays"]);
   });
 });
 
@@ -328,12 +333,15 @@ describe("desktop sidebar configuration", () => {
     expect(markup).not.toContain("text-[10px]");
   });
 
-  it("mantém respiro do header em AppSidebar e move o menu do usuário para o header sem duplicação na sidebar", async () => {
+  it("mantém respiro do header em AppSidebar, rodapé só com NavUser no desktop e sem duplicação no header desktop", async () => {
     const appSidebar = await Bun.file(
       new URL("../app-sidebar.tsx", import.meta.url),
     ).text();
     const userMenuDrawer = await Bun.file(
       new URL("../user-menu-drawer.tsx", import.meta.url),
+    ).text();
+    const navUser = await Bun.file(
+      new URL("../nav-user.tsx", import.meta.url),
     ).text();
     const homeHeaderSlot = await Bun.file(
       new URL("../home-header-slot.tsx", import.meta.url),
@@ -341,13 +349,15 @@ describe("desktop sidebar configuration", () => {
 
     expect(appSidebar).toContain("px-3 pt-4 pb-2 group-data-[collapsible=icon]:px-2");
     expect(appSidebar).toContain("px-1.5 py-1 group-data-[collapsible=icon]:mx-auto");
-    expect(appSidebar).not.toContain("NavUser");
-    expect(appSidebar).not.toContain("SidebarFooter");
-    expect(userMenuDrawer).toContain("hidden md:block");
-    expect(userMenuDrawer).toContain("DropdownMenu");
+    expect(appSidebar).toContain("NavUser");
+    expect(appSidebar).toContain("SidebarFooter");
+    expect(appSidebar).not.toContain("SidebarSettingsButton");
+    expect(navUser).not.toContain("text-[10px]");
+    expect(userMenuDrawer).toContain("max-h-[85dvh] gap-0 rounded-t-xl border-x-0 border-b-0 bg-popover");
+    expect(userMenuDrawer).not.toContain("rounded-t-[28px]");
     expect(userMenuDrawer).toContain("md:hidden");
     expect(userMenuDrawer).toContain("Drawer");
     expect(homeHeaderSlot).toContain("HeaderUserSlot");
-    expect(homeHeaderSlot).not.toContain("flex items-center md:hidden");
+    expect(homeHeaderSlot).toContain("lg:hidden");
   });
 });

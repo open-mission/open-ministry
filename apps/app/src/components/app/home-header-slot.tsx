@@ -161,10 +161,11 @@ export function HeaderCenterSlot({ children }: { children: ReactNode }) {
 }
 
 /**
- * Exibe o avatar e menu do usuário no header em todas as páginas (desktop e mobile).
+ * Exibe o avatar e menu do usuário no header em telas menores que desktop (< 1024px);
+ * no desktop o menu do usuário fica centralizado no rodapé da sidebar (`NavUser`).
  */
 export function HeaderUserSlot({ children }: { children: ReactNode }) {
-  return <div className="flex items-center">{children}</div>;
+  return <div className="flex items-center lg:hidden">{children}</div>;
 }
 
 /**
