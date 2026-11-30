@@ -40,12 +40,10 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import {
   createCalendarFeedAction,
-  listCalendarFeedsAction,
-  revokeCalendarFeedAction,
-  rotateCalendarFeedAction,
   updateCalendarFeedAction,
   type CalendarFeedLink,
 } from "@/features/calendar/actions/feed.actions";
+import { apiV1, ApiV1RequestError } from "@/lib/api-v1";
 import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 
 type ToggleKey =
@@ -81,17 +79,14 @@ export function CalendarSyncCard({ feeds }: { feeds: CalendarFeedView[] }) {
 
   function refreshFeeds() {
     startTransition(async () => {
-      const result = await listCalendarFeedsAction();
-      if (result.ok) setCurrentFeeds(result.feeds.map((feed) => ({
-        id: feed.id,
-        label: feed.label,
-        includeServices: feed.includeServices,
-        includeRehearsals: feed.includeRehearsals,
-        includeDepartmentEvents: feed.includeDepartmentEvents,
-        includeAssignments: feed.includeAssignments,
-        lastUsedAt: feed.lastUsedAt ? feed.lastUsedAt.toISOString() : null,
-        createdAt: feed.createdAt.toISOString(),
-      })));
+      try {
+        const result = await apiV1<{
+          feeds: CalendarFeedView[];
+        }>("/settings/calendar");
+        setCurrentFeeds(result.feeds);
+      } catch {
+        // Mantém a lista atual quando a v1 falha; o toast de erro vem da ação.
+      }
     });
   }
 
@@ -111,22 +106,45 @@ export function CalendarSyncCard({ feeds }: { feeds: CalendarFeedView[] }) {
 
   function handleRotate(feed: CalendarFeedView) {
     startTransition(async () => {
-      const result = await rotateCalendarFeedAction(feed.id);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
+      try {
+        const result = await apiV1<{
+          feed: CalendarFeedView;
+          token: string;
+          url: string;
+        }>(`/settings/calendar/${encodeURIComponent(feed.id)}`, {
+          method: "PATCH",
+          json: { rotate: true },
+        });
+        setNewLink({
+          id: result.feed.id,
+          url: result.url,
+          webcalUrl: result.url.replace(/^https?:/, "webcal:"),
+        });
+        toast.success("Novo link gerado. O anterior parou de funcionar.");
+        refreshFeeds();
+      } catch (error) {
+        toast.error(
+          error instanceof ApiV1RequestError
+            ? error.message
+            : "Não foi possível gerar um novo link.",
+        );
       }
-      setNewLink(result.feed);
-      toast.success("Novo link gerado. O anterior parou de funcionar.");
-      refreshFeeds();
     });
   }
 
   function handleRevoke(feed: CalendarFeedView) {
     startTransition(async () => {
-      const result = await revokeCalendarFeedAction(feed.id);
-      if (!result.ok) {
-        toast.error(result.error);
+      try {
+        await apiV1(
+          `/settings/calendar?feedId=${encodeURIComponent(feed.id)}`,
+          { method: "DELETE" },
+        );
+      } catch (error) {
+        toast.error(
+          error instanceof ApiV1RequestError
+            ? error.message
+            : "Não foi possível revogar o link.",
+        );
         return;
       }
       if (newLink?.id === feed.id) setNewLink(null);

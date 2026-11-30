@@ -6,28 +6,7 @@ import { getAppBaseUrl } from "@/lib/app-url";
 import { getOrganizationContext } from "@/lib/organizations";
 import { getOrganizationEntitlements } from "@/lib/platform/entitlements";
 
-export type ChurchWhatsAppView =
-  | {
-      state: "blocked";
-      organizationId: string;
-      planName: string | null;
-      reason: string;
-    }
-  | {
-      state: "ready";
-      organizationId: string;
-      steps: string[];
-    }
-  | {
-      state: "pairing" | "connected";
-      organizationId: string;
-      instanceName: string;
-      connectionStatus: string;
-      connectedPhone: string | null;
-      connectedProfileName: string | null;
-      lastError: string | null;
-      isActive: boolean;
-    };
+export type { ChurchWhatsAppView } from "@/lib/settings-view-types";
 
 /**
  * Mensagens administrativas por causa raiz. Nunca incluem segredos, URLs da

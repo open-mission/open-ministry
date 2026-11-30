@@ -30,18 +30,8 @@ export type RevokeDepartmentPermissionInput = {
   grantId: string;
 };
 
-export type DepartmentGrantViewItem = {
-  id: string;
-  departmentId: string;
-  granteeUserId: string;
-  granteeName: string;
-  granteeEmail: string;
-  moduleKey: ModuleKey;
-  action: string;
-  grantedByUserId: string;
-  grantedByName: string;
-  createdAt: Date;
-};
+export type { DepartmentGrantViewItem } from "@/lib/settings-view-types";
+import type { DepartmentGrantViewItem } from "@/lib/settings-view-types";
 
 /**
  * Concede uma permissão departamental aditiva a um membro do departamento.

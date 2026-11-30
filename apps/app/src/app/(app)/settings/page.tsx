@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import type {
   OrganizationPermissionSettingsData,
   OrganizationModuleSetting,
-} from "@/app/actions/permissions";
-import type { PasskeyViewItem, SessionItem } from "@/app/actions/settings";
+  PasskeyViewItem,
+  SessionItem,
+} from "@/lib/settings-view-types";
 import {
   SettingsView,
   type SettingsScope,
