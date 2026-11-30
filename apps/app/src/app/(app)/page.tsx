@@ -13,6 +13,7 @@ import {
   type HomeEventSummary,
 } from "@/components/home";
 import { Button } from "@/components/ui/button";
+import { CreateEventDialog } from "@/components/events/create-event-dialog";
 import { OnboardingChecklistCard } from "@/components/ui/empty-state";
 import { getMyAvailabilityAction } from "@/app/actions/availability";
 import { listTasks } from "@/features/tasks";
@@ -288,6 +289,7 @@ async function HomeContent() {
           organizationName={organization.name}
           greeting={greeting}
           firstName={firstName}
+          dateLabel={dateLabel}
           hideHeader
           nextAssignment={nextAssignment}
           featuredEvent={featuredEvent}
@@ -323,6 +325,22 @@ async function HomeContent() {
           events={homeEvents}
           birthdays={birthdayEntries}
           today={today}
+          headerAction={
+            isAdmin ? (
+              <CreateEventDialog
+                departments={adminDepartments.map((department) => ({
+                  id: department.id,
+                  name: department.name,
+                }))}
+                defaultDate={[
+                  today.year,
+                  String(today.month).padStart(2, "0"),
+                  String(today.day).padStart(2, "0"),
+                ].join("-")}
+                trigger={<Button>Novo culto</Button>}
+              />
+            ) : null
+          }
           tasksSlot={renderTasksCard("folio")}
           verseSlot={
             <Suspense fallback={<VerseCardSkeleton />}>

@@ -23,24 +23,6 @@
     "#F6F1E4",
     "#FFFFFF"
   ],
-  "apps/app/src/components/home/desktop-home-view.tsx": [
-    "#16231A",
-    "#1A3C28",
-    "#1E472F",
-    "#2C5B3F",
-    "#F1EADE",
-    "#FAF7EE"
-  ],
-  "apps/app/src/components/home/mobile-home-view.tsx": [
-    "#16231A",
-    "#1A3C28",
-    "#1E472F",
-    "#2C5B3F",
-    "#9EC8AB",
-    "#C7D9CC",
-    "#F1EADE",
-    "#FAF7EE"
-  ],
   "apps/app/src/components/home/verse-of-the-day-widget.tsx": [
     "#1A3C28",
     "#1E472F",

@@ -34,6 +34,8 @@
   --santuario-ouro-sagrado: #d4a843; /* acento editorial */
   --santuario-ouro-suave: #f6edda; /* fundo de destaque dourado */
   --santuario-menta: #7fd4c0; /* acento sobre pinho */
+  --santuario-hero-inicio: #16805a; /* gradiente do próximo culto */
+  --santuario-hero-fim: #0a4a33;
 
   /* Estados */
   --santuario-ambar: #b45309;
@@ -68,6 +70,8 @@
   --santuario-ouro-sagrado: #e5a952;
   --santuario-ouro-suave: #3a2c12;
   --santuario-menta: #7fd4c0;
+  --santuario-hero-inicio: #123f31;
+  --santuario-hero-fim: #0a241c;
 
   --santuario-ambar: #fbbf24;
   --santuario-ambar-fundo: #422006;
