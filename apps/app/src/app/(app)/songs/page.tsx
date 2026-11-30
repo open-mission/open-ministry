@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 
+import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
 import { SongsListView } from "@/components/songs/songs-list-view";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
@@ -58,6 +59,7 @@ async function SongsContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 min-w-0">
+      <DomainSubtabs domain="louvor" />
       <SongsListView
         songs={songs}
         existingCollections={collections}

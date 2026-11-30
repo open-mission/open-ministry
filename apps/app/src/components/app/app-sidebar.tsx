@@ -3,11 +3,13 @@ import { OpenMinistrySymbol } from "@/components/brand/openministry-logo";
 
 import type { NavGroup } from "@/components/app/nav-config";
 import type { ModuleKey } from "@/lib/modules/types";
+import { NavUser } from "@/components/app/nav-user";
 import { SidebarNav } from "@/components/app/sidebar-nav";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -34,6 +36,8 @@ type AppSidebarProps = {
 export function AppSidebar({
   organizationName,
   organizationLogo,
+  role,
+  user,
   activeModuleKeys,
   groups,
   canManageJobs,
@@ -85,6 +89,12 @@ export function AppSidebar({
           canAccessEmails={canAccessEmails}
         />
       </SidebarContent>
+
+      {user ? (
+        <SidebarFooter className="border-t border-sidebar-border/60 p-3 pt-2.5 group-data-[collapsible=icon]:p-2">
+          <NavUser user={user} role={role ?? "member"} />
+        </SidebarFooter>
+      ) : null}
 
       <SidebarRail />
     </Sidebar>

@@ -382,7 +382,7 @@ describe("header integrado da home", () => {
     expect(onSongs).not.toContain("data-calendar-active");
   });
 
-  it("HeaderUserSlot mantém avatar visível no header em todas as rotas (inclusive desktop e agenda)", () => {
+  it("HeaderUserSlot mantém avatar visível no header abaixo do desktop (lg:hidden, sem duplicar com NavUser da sidebar)", () => {
     for (const path of ["/", "/events", "/calendar"]) {
       currentPathname = path;
       const markup = renderToStaticMarkup(
@@ -393,7 +393,7 @@ describe("header integrado da home", () => {
         ),
       );
       expect(markup).toContain("AVATAR_USER");
-      expect(markup).not.toContain("md:hidden");
+      expect(markup).toContain("lg:hidden");
     }
   });
 });
@@ -1084,7 +1084,7 @@ describe("AvailabilityReminderWidget e Departamentos", () => {
       'requirePermission("schedules", "manageOwnAvailability")',
     );
     expect(deptPageSource).toContain("participatedDepartments");
-    expect(deptPageSource).not.toContain("DomainSubtabs");
+    expect(deptPageSource).toContain('DomainSubtabs domain="pessoas"');
   });
 });
 

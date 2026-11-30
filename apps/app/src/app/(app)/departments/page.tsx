@@ -7,6 +7,7 @@ import {
   getMyAvailabilityAction,
   getMyUnavailabilitiesAction,
 } from "@/app/actions/availability";
+import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
 import { DepartmentsWorkspace } from "@/components/availability/availability-reminder-widget";
 import { CreateDepartmentDialog } from "@/components/departments/create-department-dialog";
 import { DepartmentCard } from "@/components/departments/department-card";
@@ -56,6 +57,7 @@ async function DepartmentsContent() {
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
+      <DomainSubtabs domain="pessoas" />
       <DepartmentsWorkspace
         isAdmin={isAdmin}
         canManageAvailability={canManageAvailability}
