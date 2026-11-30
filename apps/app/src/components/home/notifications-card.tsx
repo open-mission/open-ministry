@@ -4,7 +4,7 @@ import { useState } from "react";
 import { BellIcon, ChevronRightIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { markNotificationReadAction } from "@/app/actions/notifications";
+import { apiV1 } from "@/lib/api-v1";
 import {
   NotificationDetailDialog,
   type NotificationDetailItem,
@@ -83,7 +83,7 @@ export function NotificationsCard({
       onMarkAsRead={(id) => {
         markAsRead(id);
         setItems((prev) => prev.filter((item) => item.id !== id));
-        void markNotificationReadAction(id).catch(() => {
+        void apiV1(`/notifications/${id}/read`, { method: "POST" }).catch(() => {
           toast.error("Não foi possível marcar o aviso como lido.");
         });
       }}

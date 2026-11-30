@@ -22,7 +22,7 @@ import {
   NotificationDetailDialog,
   type NotificationDetailItem,
 } from "@/components/notifications/notification-detail-dialog";
-import { markNotificationReadAction } from "@/app/actions/notifications";
+import { apiV1 } from "@/lib/api-v1";
 import { useNotificationStore } from "@/lib/notification-store";
 import { cn } from "@/lib/utils";
 
@@ -98,7 +98,7 @@ export function UnreadAnnouncementsWidget({
     try {
       markAsRead(id);
       setAnnouncements((prev) => prev.filter((a) => a.id !== id));
-      await markNotificationReadAction(id);
+      await apiV1(`/notifications/${id}/read`, { method: "POST" });
       toast.success("Aviso marcado como lido.");
     } catch {
       toast.error("Não foi possível marcar como lido.");

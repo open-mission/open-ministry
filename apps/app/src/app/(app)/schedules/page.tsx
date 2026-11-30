@@ -12,6 +12,7 @@ import { DepartmentCoverageBoard } from "@/components/events/department-coverage
 import { EventFilters } from "@/components/events/event-filters";
 import { PastEventsSheet } from "@/components/events/past-events-sheet";
 import { ScheduleList } from "@/components/events/schedule-list";
+import { SchedulesGrid } from "@/components/schedules/schedules-grid";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -170,6 +171,10 @@ async function SchedulesContent({
         </div>
       ) : (
         <>
+          <div className="hidden md:block">
+            <SchedulesGrid events={filteredUpcoming} />
+          </div>
+
           <DepartmentCoverageBoard
             departments={coverageBoard}
             eventsCount={upcoming.length}
