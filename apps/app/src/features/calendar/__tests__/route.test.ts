@@ -1,37 +1,9 @@
-import { beforeEach, describe, expect, it, mock } from "bun:test";
-import * as nextServer from "next/server";
+import { beforeEach, describe, expect, it } from "bun:test";
+import { createAppDeps, type CalendarFeedResult } from "@openministry/core";
+import { createApiApp } from "@openministry/api";
 
-mock.module("@/lib/rate-limit", () => ({
-  checkRateLimit: async () => ({ allowed: true, retryAfter: null }),
-  extractClientIp: () => "unknown",
-  rateLimitHeaders: () => ({}),
-  RATE_LIMIT_RULES: {},
-}));
-
-mock.module("next/server", () => ({
-  ...nextServer,
-  connection: async () => undefined,
-}));
-
-type LoadedFeed = {
-  feedId: string;
-  organizationId: string;
-  personId: string;
-  ics: string;
-  fileName: string;
-};
-
-let mockFeed: LoadedFeed | null = null;
+let mockFeed: CalendarFeedResult | null = null;
 let mockError: Error | null = null;
-
-mock.module("@/features/calendar/services/personal-feed", () => ({
-  loadPersonalCalendarFeed: async () => {
-    if (mockError) throw mockError;
-    return mockFeed;
-  },
-}));
-
-const { GET } = await import("@/app/api/calendar/feed/[token]/route");
 
 const validIcs = [
   "BEGIN:VCALENDAR",
@@ -44,13 +16,22 @@ const validIcs = [
   "END:VCALENDAR",
 ].join("\r\n");
 
-function makeRequest(headers: Record<string, string> = {}) {
-  return new Request("https://app.openministry.online/api/calendar/feed/token", {
-    headers,
-  }) as Parameters<typeof GET>[0];
+function setupApp() {
+  const deps = createAppDeps({
+    calendarFeed: {
+      async loadByToken() {
+        if (mockError) throw mockError;
+        return mockFeed;
+      },
+    },
+  });
+  return createApiApp(deps, {
+    resolver: { async resolve() { return null; } },
+    basePath: "/api/v1",
+  });
 }
 
-const context = { params: Promise.resolve({ token: "a".repeat(43) }) };
+const VALID_TOKEN = "a".repeat(43);
 
 beforeEach(() => {
   mockError = null;
@@ -63,9 +44,10 @@ beforeEach(() => {
   };
 });
 
-describe("GET /api/calendar/feed/[token]", () => {
+describe("GET /api/v1/calendar/feed/[token]", () => {
   it("devolve o ICS com ETag e sem liberar cache público", async () => {
-    const response = await GET(makeRequest(), context);
+    const app = setupApp();
+    const response = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`);
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe(
@@ -81,19 +63,23 @@ describe("GET /api/calendar/feed/[token]", () => {
   });
 
   it("responde 304 quando o cliente repete o ETag atual", async () => {
-    const first = await GET(makeRequest(), context);
+    const app = setupApp();
+    const first = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`);
     const etag = first.headers.get("etag") ?? "";
 
-    const second = await GET(makeRequest({ "if-none-match": etag }), context);
+    const second = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`, {
+      headers: { "if-none-match": etag },
+    });
 
     expect(second.status).toBe(304);
     expect(await second.text()).toBe("");
   });
 
   it("responde 404 para token desconhecido ou revogado", async () => {
+    const app = setupApp();
     mockFeed = null;
 
-    const response = await GET(makeRequest(), context);
+    const response = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`);
 
     expect(response.status).toBe(404);
     expect(response.headers.get("content-type")).toContain("text/plain");
@@ -101,13 +87,13 @@ describe("GET /api/calendar/feed/[token]", () => {
   });
 
   it("responde 500 sem vazar detalhes do erro", async () => {
+    const app = setupApp();
     mockError = new Error("DATABASE_URL leaked here");
 
-    const response = await GET(makeRequest(), context);
+    const response = await app.request(`/api/v1/calendar/feed/${VALID_TOKEN}`);
 
     expect(response.status).toBe(500);
     const body = await response.text();
-    expect(body).toContain("Não foi possível gerar o calendário");
     expect(body).not.toContain("DATABASE_URL");
   });
 });

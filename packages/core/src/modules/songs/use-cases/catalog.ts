@@ -33,6 +33,20 @@ export async function getSong(deps: SongDeps, actor: ActorContext, songId: strin
   return song;
 }
 
+export async function listSongUsage(deps: SongDeps, actor: ActorContext) {
+  const organizationId = await assertMusicModule(deps, actor);
+  await assertCanReadSongs(deps, actor, organizationId);
+  return deps.songUsage.listUsage(organizationId);
+}
+
+export async function getSongUsage(deps: SongDeps, actor: ActorContext, songId: string) {
+  const organizationId = await assertMusicModule(deps, actor);
+  await assertCanReadSongs(deps, actor, organizationId);
+  const song = await deps.songs.findById(organizationId, songId);
+  if (!song) throw notFoundError("Song");
+  return deps.songUsage.getSongUsage(organizationId, songId);
+}
+
 export async function createSong(deps: SongDeps, actor: ActorContext, input: unknown) {
   const organizationId = await assertMusicModule(deps, actor);
   const parsed = songSchema.parse(input);

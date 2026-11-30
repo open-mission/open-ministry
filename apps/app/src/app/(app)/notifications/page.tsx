@@ -15,7 +15,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StandardEmptyState } from "@/components/ui/empty-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { listDepartments, listUserLeaderDepartments } from "@/lib/departments";
 import { formatDateTime } from "@/lib/format";
 import {
@@ -132,20 +133,12 @@ async function NotificationsContent() {
       </header>
 
       {notifications.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-xl border border-dashed px-6 py-16 text-center">
-          <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
-            <BellIcon className="size-6" />
-          </span>
-          <div className="max-w-sm space-y-1.5">
-            <p className="font-heading text-xl tracking-tight">
-              Nenhuma notificação ainda
-            </p>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Quando você for escalado ou receber um aviso da liderança, a
-              mensagem aparece aqui.
-            </p>
-          </div>
-        </div>
+        <StandardEmptyState
+          variant="first-time"
+          icon={<BellIcon className="size-6" aria-hidden="true" />}
+          title="Nenhuma notificação ainda"
+          description="Quando você for escalado ou receber um aviso da liderança, a mensagem aparece aqui."
+        />
       ) : (
         <>
           {unread.length > 0 ? (
@@ -222,14 +215,5 @@ async function NotificationsContent() {
 }
 
 function NotificationsSkeleton() {
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8" aria-hidden>
-      <div className="space-y-2">
-        <Skeleton className="h-10 w-64" />
-        <Skeleton className="h-4 w-96 max-w-full" />
-      </div>
-      <Skeleton className="h-48 rounded-xl" />
-      <Skeleton className="h-48 rounded-xl" />
-    </div>
-  );
+  return <PageSkeleton variant="list" label="Carregando notificações" />;
 }

@@ -3,12 +3,14 @@ import type {
   CommunicationRepositoryPort,
   MailerPort,
   PushPort,
+  WhatsappLogsPort,
   WhatsappPort,
   WorkflowPort,
 } from "../ports";
 
 export interface CommunicationDeps {
   readonly communication: CommunicationRepositoryPort;
+  readonly whatsappLogs: WhatsappLogsPort;
   readonly permissions: PermissionRepositoryPort;
   readonly mailer: MailerPort;
   readonly whatsapp: WhatsappPort;

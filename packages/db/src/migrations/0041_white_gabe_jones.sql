@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "org_notif_channel_wa_instance_name_uidx" ON "organization_notification_channel" USING btree ("instance_name") WHERE "organization_notification_channel"."instance_name" is not null and "organization_notification_channel"."channel" = 'evolution_whatsapp';

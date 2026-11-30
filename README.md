@@ -228,10 +228,10 @@ para o Neon remoto, o comportamento é o de sempre.
 | `/dashboard/notifications` | Central de notificações e avisos |
 | `/api/docs` | Documentação da API (Scalar) |
 | `/api/auth/reference` | Referência dos endpoints do Better Auth (Scalar) |
-| `/api/openapi` | OpenAPI da aplicação |
+| `/api/v1/openapi.json` | OpenAPI 3.1 gerado da API v1 |
 | `/api/auth/open-api/generate-schema` | OpenAPI gerado pelo Better Auth |
 | `/api/health` | Health check da API |
-| `/api/notifications/unread-count` | Contagem de notificações não lidas do sino |
+| `/api/v1/notifications/unread-count` | Contagem de notificações não lidas do sino |
 | `/manifest.webmanifest` | Manifest PWA |
 | `/offline.html` | Página de fallback quando o app está sem conexão |
 

@@ -49,6 +49,16 @@ export interface JobPort {
   enqueuePlanPdf(input: { eventId: string; organizationId: string }): Promise<{ jobId: string }>;
 }
 
+export interface PlanPdfDocument {
+  readonly stream: ReadableStream<Uint8Array> | Uint8Array;
+  readonly filename: string;
+}
+
+export interface PlanPdfPort {
+  renderForEvent(organizationId: string, eventId: string): Promise<PlanPdfDocument | null>;
+  renderForShareToken(token: string, now: Date): Promise<PlanPdfDocument | null>;
+}
+
 export interface PlanRepositoryPort {
   listItems(organizationId: string, eventId: string): Promise<readonly PlanItemRecord[]>;
   findItem(organizationId: string, itemId: string): Promise<PlanItemRecord | null>;

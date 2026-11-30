@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { sanitizeWhatsAppWebUrl } from "@/lib/whatsapp-web-url";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -50,12 +51,24 @@ import { formatBrazilianPhone } from "@/lib/whatsapp-prompt";
 type AdminEvolutionApiCardProps = {
   initialView: ChurchWhatsAppView;
   initialQrCode?: string | null;
+  initialPasskeyStage?: string | null;
+  initialPasskeyOpenUrl?: string | null;
 };
 
 const DATA_IMAGE_QR_RE =
   /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/i;
 const STRICT_BASE64_RE =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$/;
+
+/**
+ * Mesma allowlist do servidor: só o próprio WhatsApp Web. Um provedor
+ * comprometido não consegue transformar "Abrir WhatsApp Web" em phishing.
+ */
+export function normalizePasskeyOpenUrl(
+  raw: string | null | undefined,
+): string | null {
+  return sanitizeWhatsAppWebUrl(raw);
+}
 
 /**
  * Valida estritamente o QR Code retornado pela Evolution API.
@@ -89,16 +102,26 @@ export function normalizeQrCodeSrc(
 export function AdminEvolutionApiCard({
   initialView,
   initialQrCode = null,
+  initialPasskeyStage = null,
+  initialPasskeyOpenUrl = null,
 }: AdminEvolutionApiCardProps) {
   const [view, setView] = useState<ChurchWhatsAppView>(initialView);
   const [qrCode, setQrCode] = useState<string | null>(initialQrCode);
   const [pairingCode, setPairingCode] = useState<string | null>(null);
+  const [passkeyStage, setPasskeyStage] = useState<string | null>(
+    initialPasskeyStage,
+  );
+  const [passkeyOpenUrl, setPasskeyOpenUrl] = useState<string | null>(
+    initialPasskeyOpenUrl,
+  );
   const [actionError, setActionError] = useState<string | null>(null);
   const [testPhone, setTestPhone] = useState("");
   const [disconnectOpen, setDisconnectOpen] = useState(false);
 
   const safeQrCodeSrc = normalizeQrCodeSrc(qrCode);
   const hasInvalidQrCode = Boolean(qrCode && !safeQrCodeSrc);
+  const safePasskeyOpenUrl = normalizePasskeyOpenUrl(passkeyOpenUrl);
+  const hasPasskeyAuth = Boolean(passkeyStage || safePasskeyOpenUrl);
 
   const [isMutating, startMutating] = useTransition();
   const [isCheckingStatus, startCheckingStatus] = useTransition();
@@ -113,13 +136,15 @@ export function AdminEvolutionApiCard({
       if (next.state === "connected") {
         setQrCode(null);
         setPairingCode(null);
+        setPasskeyStage(null);
+        setPasskeyOpenUrl(null);
       }
     }
   }
 
   // Atualização automática leve enquanto o QR Code válido está exibido na tela
   useEffect(() => {
-    if (view.state !== "pairing" || !safeQrCodeSrc) return;
+    if (view.state !== "pairing" || (!safeQrCodeSrc && !hasPasskeyAuth)) return;
 
     const timer = setInterval(() => {
       void checkChurchWhatsAppStatusAction()
@@ -127,6 +152,8 @@ export function AdminEvolutionApiCard({
           if (res.connected) {
             setQrCode(null);
             setPairingCode(null);
+            setPasskeyStage(null);
+            setPasskeyOpenUrl(null);
             await reloadView();
             toast.success("WhatsApp da igreja conectado!");
           }
@@ -137,26 +164,47 @@ export function AdminEvolutionApiCard({
     }, 5000);
 
     return () => clearInterval(timer);
-  }, [view.state, safeQrCodeSrc]);
+  }, [view.state, safeQrCodeSrc, hasPasskeyAuth]);
 
-  function applyQrCodeResponse(
-    nextQr: string | undefined,
-    nextPairing: string | undefined,
+  function applyPairingResponse(
+    res: {
+      qrCode?: string;
+      pairingCode?: string;
+      passkeyStage?: string;
+      passkeyOpenUrl?: string;
+    },
     successToast: string,
   ) {
+    const nextQr = res.qrCode;
+    const nextPairing = res.pairingCode;
     const validatedQr = nextQr ? normalizeQrCodeSrc(nextQr) : null;
     if (nextQr && !validatedQr) {
       const invalidMessage =
         "O QR Code retornado é inválido ou usa formato não suportado. Tente gerar novamente.";
       setQrCode(null);
       setPairingCode(nextPairing ?? null);
+      setPasskeyStage(null);
+      setPasskeyOpenUrl(null);
       setActionError(invalidMessage);
       toast.error(invalidMessage);
       return;
     }
 
+    const nextPasskeyUrl = normalizePasskeyOpenUrl(res.passkeyOpenUrl);
+    const nextPasskeyStage = res.passkeyStage ?? null;
+
     setQrCode(validatedQr);
     setPairingCode(nextPairing ?? null);
+    setPasskeyStage(validatedQr ? null : nextPasskeyStage);
+    setPasskeyOpenUrl(validatedQr ? null : nextPasskeyUrl);
+
+    if (!validatedQr && (nextPasskeyStage || nextPasskeyUrl)) {
+      toast.info(
+        "Autenticação por passkey necessária. Abra o WhatsApp Web para concluir.",
+      );
+      return;
+    }
+
     toast.success(successToast);
   }
 
@@ -172,9 +220,8 @@ export function AdminEvolutionApiCard({
         return;
       }
       await reloadView();
-      applyQrCodeResponse(
-        res.qrCode,
-        res.pairingCode,
+      applyPairingResponse(
+        res,
         "Conexão criada! Escaneie o QR Code com o celular.",
       );
     });
@@ -192,11 +239,7 @@ export function AdminEvolutionApiCard({
         return;
       }
       await reloadView();
-      applyQrCodeResponse(
-        res.qrCode,
-        res.pairingCode,
-        "Novo QR Code gerado.",
-      );
+      applyPairingResponse(res, "Novo QR Code gerado.");
     });
   }
 
@@ -208,6 +251,8 @@ export function AdminEvolutionApiCard({
       if (res.connected) {
         setQrCode(null);
         setPairingCode(null);
+        setPasskeyStage(null);
+        setPasskeyOpenUrl(null);
         toast.success("WhatsApp conectado e pronto para envios!");
       } else if (res.ok) {
         toast.info("Ainda aguardando leitura do QR Code no celular.");
@@ -249,6 +294,8 @@ export function AdminEvolutionApiCard({
       setDisconnectOpen(false);
       setQrCode(null);
       setPairingCode(null);
+      setPasskeyStage(null);
+      setPasskeyOpenUrl(null);
       await reloadView();
       toast.success("Número desconectado da igreja.");
     });
@@ -670,6 +717,44 @@ export function AdminEvolutionApiCard({
                     QR Code inválido ou em formato não suportado. Gere um novo
                     QR Code para conectar o aparelho.
                   </span>
+                </div>
+              ) : hasPasskeyAuth ? (
+                <div className="flex flex-col gap-4 rounded-2xl border border-amber-500/35 bg-amber-500/10 p-5 text-xs">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-heading text-base font-semibold text-foreground">
+                        Autenticação por passkey necessária
+                      </p>
+                      {passkeyStage ? (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-500/40 bg-background/60 font-mono text-[11px] text-amber-900 dark:text-amber-200"
+                        >
+                          {passkeyStage}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="text-muted-foreground">
+                      O WhatsApp solicitou confirmação por passkey para parear
+                      esta instância. Conclua a verificação no WhatsApp Web e
+                      depois clique em <strong>Verificar conexão</strong>.
+                    </p>
+                  </div>
+
+                  {safePasskeyOpenUrl ? (
+                    <div>
+                      <Button asChild className="min-h-11 gap-2 sm:min-h-9">
+                        <a
+                          href={safePasskeyOpenUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          <ExternalLinkIcon className="size-4" />
+                          Abrir WhatsApp Web
+                        </a>
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ) : (
                 <div className="rounded-xl border border-border/70 bg-muted/25 p-4 text-xs text-muted-foreground">

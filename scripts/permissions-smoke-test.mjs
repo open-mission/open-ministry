@@ -36,7 +36,7 @@ async function runSmokeTest() {
     // 1. Verificar existência das tabelas de permissões e módulos
     const requiredTables = [
       "organization_module",
-      "organization_permission_policy",
+      "organization_role_permission",
       "department_module",
       "department_permission_grant",
     ];
@@ -86,6 +86,28 @@ async function runSmokeTest() {
     const testAdminId = `smoke_admin_${suffix}`;
 
     await client.query("BEGIN;");
+
+    await client.query(
+      `INSERT INTO organization (id, name, slug, created_at) VALUES ($1, $2, $3, NOW());`,
+      [testOrgId, `Smoke Org ${suffix}`, `smoke-org-${suffix}`],
+    );
+    await client.query(
+      `INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at)
+       VALUES ($1, $2, $3, true, NOW(), NOW()), ($4, $5, $6, true, NOW(), NOW());`,
+      [
+        testUserId,
+        "Smoke User",
+        `smoke-user-${suffix}@example.com`,
+        testAdminId,
+        "Smoke Admin",
+        `smoke-admin-${suffix}@example.com`,
+      ],
+    );
+    await client.query(
+      `INSERT INTO department (id, organization_id, name, created_at, updated_at)
+       VALUES ($1, $2, $3, NOW(), NOW());`,
+      [testDeptId, testOrgId, `Smoke Dept ${suffix}`],
+    );
 
     // Inserir grant temporário
     const insertRes = await client.query(

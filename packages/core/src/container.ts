@@ -23,23 +23,28 @@ import type { DepartmentRepositoryPort } from "./modules/departments/ports";
 import { createInMemoryAvailabilityRepository } from "./modules/availability/repository";
 import type { AvailabilityRepositoryPort } from "./modules/availability/ports";
 import { createInMemoryEventRepository } from "./modules/events/repository";
-import type { EventRepositoryPort } from "./modules/events/ports";
+import type { CalendarFeedPort, EventRepositoryPort } from "./modules/events/ports";
 import { createInMemoryScheduleRepository } from "./modules/schedules/repository";
 import type { ScheduleRepositoryPort } from "./modules/schedules/ports";
 import { createInMemoryPlanRepository } from "./modules/plans/repository";
-import type { JobPort, PlanRepositoryPort } from "./modules/plans/ports";
-import { createInMemoryAttendanceRepository } from "./modules/rehearsals/repository";
-import type { AttendanceRepositoryPort } from "./modules/rehearsals/ports";
+import type { JobPort, PlanPdfPort, PlanRepositoryPort } from "./modules/plans/ports";
+import {
+  createInMemoryAttendanceRepository,
+  createInMemoryRehearsalAlertsRepository,
+} from "./modules/rehearsals/repository";
+import type { AttendanceRepositoryPort, RehearsalAlertsPort } from "./modules/rehearsals/ports";
 import { createInMemorySongRepository } from "./modules/songs/repository";
-import type { LyricsSearchPort, SongRepositoryPort } from "./modules/songs/ports";
+import type { LyricsSearchPort, SongRepositoryPort, SongUsagePort } from "./modules/songs/ports";
 import { createInMemoryCommunicationRepository } from "./modules/communication/repository";
 import type {
   CommunicationRepositoryPort,
   MailerPort,
   PushPort,
+  WhatsappLogsPort,
   WhatsappPort,
   WorkflowPort,
 } from "./modules/communication/ports";
+import type { OfflineBundlePort } from "./modules/offline/ports";
 import { createInMemoryTaskRepository } from "./modules/tasks/repository";
 import type { TaskRepositoryPort } from "./modules/tasks/ports";
 import { createInMemoryYouVersionPort } from "./modules/bible/repository";
@@ -66,12 +71,18 @@ export interface AppDeps {
   readonly departments: DepartmentRepositoryPort;
   readonly availability: AvailabilityRepositoryPort;
   readonly events: EventRepositoryPort;
+  readonly calendarFeed: CalendarFeedPort;
   readonly schedules: ScheduleRepositoryPort;
   readonly plans: PlanRepositoryPort;
+  readonly planPdf: PlanPdfPort;
   readonly attendance: AttendanceRepositoryPort;
+  readonly rehearsalAlerts: RehearsalAlertsPort;
   readonly songs: SongRepositoryPort;
+  readonly songUsage: SongUsagePort;
   readonly lyrics: LyricsSearchPort;
   readonly communication: CommunicationRepositoryPort;
+  readonly whatsappLogs: WhatsappLogsPort;
+  readonly offline: OfflineBundlePort;
   readonly tasks: TaskRepositoryPort;
   readonly youVersion: YouVersionPort;
   readonly jobs: JobRepositoryPort;
@@ -130,10 +141,35 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
     departments: overrides.departments ?? createInMemoryDepartmentRepository(clock),
     availability: overrides.availability ?? createInMemoryAvailabilityRepository(clock),
     events: overrides.events ?? createInMemoryEventRepository(),
+    calendarFeed: overrides.calendarFeed ?? {
+      async loadByToken() {
+        return null;
+      },
+    },
     schedules: overrides.schedules ?? createInMemoryScheduleRepository(clock),
     plans: overrides.plans ?? createInMemoryPlanRepository(clock),
+    planPdf: overrides.planPdf ?? {
+      async renderForEvent() {
+        return null;
+      },
+      async renderForShareToken() {
+        return null;
+      },
+    },
     attendance: overrides.attendance ?? createInMemoryAttendanceRepository(clock),
+    rehearsalAlerts: overrides.rehearsalAlerts ?? createInMemoryRehearsalAlertsRepository(),
     songs: overrides.songs ?? createInMemorySongRepository(clock),
+    songUsage: overrides.songUsage ?? {
+      async listUsage() {
+        return {};
+      },
+      async getSongUsage() {
+        return {
+          usage: { nextEvent: null, lastEvent: null, eventCount: 0, planItemCount: 0 },
+          planItems: [],
+        };
+      },
+    },
     lyrics: overrides.lyrics ?? {
       async search() {
         return [];
@@ -143,6 +179,24 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
       },
     },
     communication: overrides.communication ?? createInMemoryCommunicationRepository(clock),
+    whatsappLogs: overrides.whatsappLogs ?? {
+      async list() {
+        return { logs: [], total: 0 };
+      },
+    },
+    offline: overrides.offline ?? {
+      async getBundle(organizationId) {
+        return {
+          generatedAt: clock.now().toISOString(),
+          organizationId,
+          myAssignments: [],
+          upcomingEvents: [],
+          schedules: [],
+          ordersOfService: [],
+          contacts: [],
+        };
+      },
+    },
     tasks: overrides.tasks ?? createInMemoryTaskRepository(clock),
     youVersion: overrides.youVersion ?? createInMemoryYouVersionPort(),
     jobs: overrides.jobs ?? createInMemoryJobRepository(clock),

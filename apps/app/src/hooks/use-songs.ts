@@ -11,13 +11,18 @@ import {
   createSongV1,
   deleteSongV1,
   getOfflineSongsV1,
+  getSongUsageV1,
+  getSongV1,
   getStageSongV1,
+  listSongCollectionsV1,
+  listSongsV1,
+  listSongUsageV1,
   updateSongV1,
   type V1Song,
   type V1SongInput,
 } from "@/lib/api-v1/songs-endpoints";
 import type { SongInput } from "@/lib/music/songs-schema";
-import { EMPTY_SONG_USAGE } from "@/lib/song-usage";
+import { EMPTY_SONG_USAGE, type SongUsageSummary } from "@/lib/song-usage";
 import type { SongRecord, SongWithDetails, SongWithUsage } from "@/lib/songs";
 
 function toV1SongInput(data: SongInput): V1SongInput {
@@ -68,26 +73,42 @@ export const songKeys = {
 };
 
 async function fetchSongs(search?: string): Promise<SongsApiResponse> {
-  const query = search ? `?search=${encodeURIComponent(search)}` : "";
-  const response = await fetch(`/api/songs${query}`);
+  const [songsRes, collectionsRes, usageRes] = await Promise.all([
+    listSongsV1({ search: search || undefined, limit: 100 }),
+    listSongCollectionsV1(),
+    listSongUsageV1(),
+  ]);
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || "Erro ao carregar músicas.");
-  }
+  const usageMap = (usageRes.data ?? {}) as Record<string, SongUsageSummary>;
+  const songs: SongWithUsage[] = (songsRes.data ?? []).map((song) => ({
+    ...toSongRecord(song),
+    usage: usageMap[song.id] ?? EMPTY_SONG_USAGE,
+  }));
 
-  return response.json();
+  return {
+    songs,
+    collections: collectionsRes.data ?? [],
+  };
 }
 
 async function fetchSong(songId: string): Promise<SongApiResponse> {
-  const response = await fetch(`/api/songs/${encodeURIComponent(songId)}`);
+  const [songRes, usageRes] = await Promise.all([
+    getSongV1(songId),
+    getSongUsageV1(songId),
+  ]);
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || "Erro ao carregar detalhes da música.");
-  }
+  const usageData = usageRes.data as {
+    usage?: SongUsageSummary;
+    planItems?: SongWithDetails["planItems"];
+  };
 
-  return response.json();
+  return {
+    song: {
+      ...toSongRecord(songRes.data),
+      usage: usageData?.usage ?? EMPTY_SONG_USAGE,
+      planItems: usageData?.planItems ?? [],
+    },
+  };
 }
 
 async function createSongRequest(data: SongInput): Promise<{ song: SongRecord }> {

@@ -16,6 +16,7 @@ import {
   createEvolutionInstance,
   getEvolutionInstanceQr,
   listEvolutionInstances,
+  validateEvolutionInstanceToken,
 } from "@/lib/evolution-api";
 import { encryptSecret, decryptSecret } from "@/lib/secret-crypto";
 import {
@@ -29,17 +30,23 @@ import {
 
 /**
  * A Evolution responde HTTP 500 quando o nome já existe (o erro interno é
- * genérico), então cada tentativa usa um nome único. Mantemos o prefixo
- * legível por igreja e um sufixo curto aleatório.
+ * genérico), então cada tentativa usa um nome único. O slug entra apenas como
+ * rótulo legível: a identidade do recurso é o nome completo gravado no canal,
+ * nunca um prefixo derivado do slug (que a própria igreja pode editar).
  */
 function buildChurchWhatsAppInstanceName(slug: string): string {
   const base = `om-${slug}`.slice(0, 51);
   return `${base}-${randomUUID().slice(0, 8)}`;
 }
 
-type ChurchWhatsAppProvisionResult =
-  | { ok: true; qrCode?: string; pairingCode?: string }
-  | { ok: false; error?: string };
+type ChurchWhatsAppProvisionResult = {
+  ok: boolean;
+  qrCode?: string;
+  pairingCode?: string;
+  passkeyStage?: string;
+  passkeyOpenUrl?: string;
+  error?: string;
+};
 
 /**
  * Fluxo único de criação + pareamento da instância Evolution. Usado tanto na
@@ -53,25 +60,43 @@ async function provisionChurchWhatsAppInstance({
 }: {
   organizationId: string;
   slug: string;
-  channel: { id: string } | null;
+  channel: { id: string; instanceName?: string | null } | null;
   platform: { apiUrl: string; globalApiKey: string };
 }): Promise<ChurchWhatsAppProvisionResult> {
   const secret = randomUUID();
   const hook = webhookUrl(secret);
 
-  // Se a instância já foi criada na Evolution (por uma tentativa anterior ou
-  // pelo admin), adotamos ela em vez de criar outra e colidir com o nome.
-  const listed = await listEvolutionInstances({
-    apiUrl: platform.apiUrl,
-    globalApiKey: platform.globalApiKey,
-  });
-  const prefix = `om-${slug}-`;
-  const existing = listed.instances.find(
-    (item) => item.name.startsWith(prefix) && Boolean(item.token),
-  );
+  // Só reaproveitamos a instância que já está gravada neste canal, casando o
+  // NOME EXATO. Comparar por prefixo de slug permitiria que outra igreja
+  // adotasse a instância de uma vítima editando o próprio slug.
+  const storedName = channel?.instanceName?.trim() || null;
+  let instanceName: string | null = null;
+  let token: string | null = null;
+  if (storedName) {
+    const listed = await listEvolutionInstances({
+      apiUrl: platform.apiUrl,
+      globalApiKey: platform.globalApiKey,
+    });
+    const candidate = listed.instances.find(
+      (item) => item.name === storedName && Boolean(item.token),
+    );
+    // O token de `/instance/all` não é confiável: só é usado depois de uma
+    // chamada autenticada que prove que a instância responde.
+    if (
+      candidate?.token &&
+      (await validateEvolutionInstanceToken({
+        apiUrl: platform.apiUrl,
+        instanceToken: candidate.token,
+        instanceName: storedName,
+        globalApiKey: platform.globalApiKey,
+      }))
+    ) {
+      instanceName = storedName;
+      token = candidate.token;
+    }
+  }
 
-  const instanceName = existing?.name ?? buildChurchWhatsAppInstanceName(slug);
-  let token = existing?.token;
+  instanceName = instanceName ?? buildChurchWhatsAppInstanceName(slug);
   if (!token) {
     const created = await createEvolutionInstance({
       apiUrl: platform.apiUrl,
@@ -80,7 +105,7 @@ async function provisionChurchWhatsAppInstance({
       webhookUrl: hook,
     });
     if (!created.ok) return { ok: false, error: created.error };
-    token = created.instanceToken;
+    token = created.instanceToken ?? null;
     if (!token) {
       return { ok: false, error: "A Evolution não devolveu o token da instância." };
     }
@@ -130,20 +155,30 @@ async function provisionChurchWhatsAppInstance({
   // A Evolution Go publica o QR em /instance/qr; versões antigas já
   // devolviam o QR na resposta de connect.
   const qr =
-    connected.qrCode || connected.pairingCode
-      ? { ok: true as const, qrCode: connected.qrCode, pairingCode: connected.pairingCode }
+    connected.qrCode ||
+    connected.pairingCode ||
+    connected.passkeyStage ||
+    connected.passkeyOpenUrl
+      ? {
+          ok: true as const,
+          qrCode: connected.qrCode,
+          pairingCode: connected.pairingCode,
+          passkeyStage: connected.passkeyStage,
+          passkeyOpenUrl: connected.passkeyOpenUrl,
+        }
       : await getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
   if (!qr.ok) return { ok: false, error: qr.error ?? "Não foi possível obter o QR Code." };
 
-  return { ok: true, qrCode: qr.qrCode, pairingCode: qr.pairingCode };
+  return {
+    ok: true,
+    qrCode: qr.qrCode,
+    pairingCode: qr.pairingCode,
+    passkeyStage: qr.passkeyStage,
+    passkeyOpenUrl: qr.passkeyOpenUrl,
+  };
 }
 
-export async function createChurchWhatsAppInstanceAction(): Promise<{
-  ok: boolean;
-  qrCode?: string;
-  pairingCode?: string;
-  error?: string;
-}> {
+export async function createChurchWhatsAppInstanceAction(): Promise<ChurchWhatsAppProvisionResult> {
   const context = await requireChurchAdmin();
   if (!context) return { ok: false, error: "Apenas administradores podem criar a conexão." };
   const entitlements = await getOrganizationEntitlements(context.organization.id);
@@ -167,12 +202,7 @@ export async function createChurchWhatsAppInstanceAction(): Promise<{
   });
 }
 
-export async function refreshChurchWhatsAppQrAction(): Promise<{
-  ok: boolean;
-  qrCode?: string;
-  pairingCode?: string;
-  error?: string;
-}> {
+export async function refreshChurchWhatsAppQrAction(): Promise<ChurchWhatsAppProvisionResult> {
   const context = await requireChurchAdmin();
   if (!context) return { ok: false, error: "Sem permissão." };
   const decision = await checkRateLimit(
@@ -214,6 +244,25 @@ export async function refreshChurchWhatsAppQrAction(): Promise<{
     });
   }
 
+  // Revalidação de posse a cada renovação: um canal que já foi vítima do
+  // sequestro por prefixo pode ter o token/nome da vítima gravados. Se a
+  // instância não responde ou responde por outro nome, força novo provisionamento
+  // em vez de conectar com a instância alheia.
+  const ownsInstance = await validateEvolutionInstanceToken({
+    apiUrl: platform.apiUrl,
+    instanceToken: token,
+    instanceName: channel.instanceName,
+    globalApiKey: platform.globalApiKey,
+  });
+  if (!ownsInstance) {
+    return provisionChurchWhatsAppInstance({
+      organizationId: context.organization.id,
+      slug: context.organization.slug,
+      channel,
+      platform,
+    });
+  }
+
   // Nunca gerar um segredo de webhook sem persisti-lo: o token usado pelo
   // Evolution precisa ser exatamente o mesmo gravado no banco.
   let webhookSecret = channel.webhookSecret;
@@ -232,7 +281,15 @@ export async function refreshChurchWhatsAppQrAction(): Promise<{
     instanceName: channel.instanceName,
     webhookUrl: webhookUrl(webhookSecret),
   });
-  if (!result.ok || result.qrCode || result.pairingCode) return result;
+  if (
+    !result.ok ||
+    result.qrCode ||
+    result.pairingCode ||
+    result.passkeyStage ||
+    result.passkeyOpenUrl
+  ) {
+    return result;
+  }
 
   return getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
 }

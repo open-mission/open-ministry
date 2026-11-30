@@ -26,7 +26,7 @@ export function buildCalendarFeedUrls(
   rawToken: string,
   baseUrl: string = resolveAppBaseUrl(),
 ): CalendarFeedUrls {
-  const path = `/api/calendar/feed/${rawToken}`;
+  const path = `/api/v1/calendar/feed/${rawToken}`;
   const url = `${baseUrl.replace(/\/+$/, "")}${path}`;
   const host = url.replace(/^https?:\/\//, "");
 

@@ -6,6 +6,10 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { remember } from "@/lib/cache";
 import {
+  assertChannelOwnsInstance,
+  markChannelNeedsRepair,
+} from "@/lib/evolution/ownership";
+import {
   sendEvolutionTextMessage,
   type EvolutionConfig,
 } from "@/lib/evolution-api";
@@ -107,6 +111,22 @@ export async function getOrganizationEvolutionConfig(
 
         const platformConfig = await getPlatformEvolutionConfig();
         if (!platformConfig || !channel.instanceToken) return empty;
+        // Gate de posse: envio por notificação só usa a instância se ela
+        // responder e o nome exposto bater com o gravado no canal. Em
+        // divergência, marca o canal para novo pareamento e não envia.
+        const ownership = await assertChannelOwnsInstance({
+          channel,
+          apiUrl: platformConfig.apiUrl,
+          globalApiKey: platformConfig.globalApiKey,
+        });
+        if (!ownership.ok) {
+          console.error("Canal WhatsApp sem posse confirmada; envio bloqueado", {
+            organizationId,
+            reason: ownership.reason,
+          });
+          await markChannelNeedsRepair(organizationId, channel.id);
+          return empty;
+        }
         return {
           channel,
           source: "platform",
@@ -703,7 +723,7 @@ export async function retryFailedWhatsAppMessages(
       inArray(
         schema.whatsappMessageLog.personId,
         db
-          .select({ id: schema.person.id })
+          .select({ id: schema.departmentMember.personId })
           .from(schema.departmentMember)
           .where(inArray(schema.departmentMember.departmentId, departmentIds)),
       ),
@@ -794,7 +814,7 @@ export async function listEvolutionMessageLogs(
       inArray(
         schema.whatsappMessageLog.personId,
         db
-          .select({ id: schema.person.id })
+          .select({ id: schema.departmentMember.personId })
           .from(schema.departmentMember)
           .where(
             inArray(
@@ -819,7 +839,8 @@ export async function listEvolutionMessageLogs(
   }
 
   if (options?.search && options.search.trim()) {
-    const query = `%${options.search.trim()}%`;
+    const escapedSearch = options.search.trim().replace(/[\\%_]/g, "\\$&");
+    const query = `%${escapedSearch}%`;
     conditions.push(
       or(
         ilike(schema.whatsappMessageLog.recipientName, query),

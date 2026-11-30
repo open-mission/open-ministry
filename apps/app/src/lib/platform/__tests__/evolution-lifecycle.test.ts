@@ -46,6 +46,7 @@ const {
   getEvolutionInstanceStatus,
   disconnectEvolutionInstance,
   deleteEvolutionInstance,
+  validateEvolutionInstanceToken,
 } = await import("@/lib/evolution-api");
 
 function json(body: unknown, status = 200) {
@@ -134,6 +135,7 @@ describe("ciclo de vida Evolution Go", () => {
     expect(body.name).toBe("igreja-1");
     expect(body.token).toBeTruthy();
     expect(body.webhook).toBe("https://app.test/api/webhooks/evolution?token=abc");
+    expect(body.webhookEvents).toEqual(["MESSAGE", "CONNECTION"]);
     expect(body).not.toHaveProperty("instanceName");
   });
 
@@ -158,26 +160,28 @@ describe("ciclo de vida Evolution Go", () => {
     expect(result.instanceToken).not.toBe("global-secret");
   });
 
-  it("conecta com o token da instância e sem header instanceId", async () => {
-    responder = async () => json({ base64: "QRBASE64" });
+  it("conecta com o token da instância, sem header instanceId e com eventos do evolution-go", async () => {
+    responder = async () =>
+      json({ data: { qrcode: "data:image/png;base64,CONNECTQR", code: "2@raw-ref" } });
     const result = await connectEvolutionInstance({
       ...BASE,
       instanceToken: "instance-token",
       webhookUrl: "https://app.test/hook",
     });
     expect(result.ok).toBe(true);
-    expect(result.qrCode).toBe("QRBASE64");
+    expect(result.qrCode).toBe("data:image/png;base64,CONNECTQR");
     const headers = calls[0].init?.headers as Record<string, string>;
     expect(headers.apikey).toBe("instance-token");
     expect(headers.instanceId).toBeUndefined();
     const body = JSON.parse(String(calls[0].init?.body)) as Record<string, unknown>;
     expect(body.webhookUrl).toBe("https://app.test/hook");
+    expect(body.subscribe).toEqual(["MESSAGE", "CONNECTION"]);
   });
 
-  it("busca o QR Code em /instance/qr quando connect não o devolve", async () => {
+  it("busca o QR Code em /instance/qr priorizando qrcode antes de code", async () => {
     responder = async (url) =>
       url.endsWith("/instance/qr")
-        ? json({ data: { qrcode: "2@abc", code: "data:image/png;base64,QRBASE64" } })
+        ? json({ data: { qrcode: "data:image/png;base64,QRBASE64", code: "2@abc" } })
         : json({ message: "success", data: { connected: true } });
 
     const connected = await connectEvolutionInstance({
@@ -198,13 +202,87 @@ describe("ciclo de vida Evolution Go", () => {
     expect(headers.apikey).toBe("instance-token");
   });
 
+  it("propaga passkeyStage e passkeyOpenUrl seguro sem retornar erro", async () => {
+    responder = async () =>
+      json({
+        message: "success",
+        data: {
+          passkeyStage: "waiting_browser",
+          passkeyOpenUrl: "https://web.whatsapp.com/passkey-login?session=123",
+        },
+      });
+
+    const result = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [0],
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.error).toBeUndefined();
+    expect(result.passkeyStage).toBe("waiting_browser");
+    expect(result.passkeyOpenUrl).toBe(
+      "https://web.whatsapp.com/passkey-login?session=123",
+    );
+
+    responder = async () =>
+      json({
+        data: {
+          passkeyStage: "waiting_browser",
+          passkeyOpenUrl: "javascript:alert(1)",
+        },
+      });
+    const blockedUrl = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [0],
+    });
+    expect(blockedUrl.ok).toBe(true);
+    expect(blockedUrl.passkeyStage).toBe("waiting_browser");
+    expect(blockedUrl.passkeyOpenUrl).toBeUndefined();
+  });
+
+  it("rejeita link de passkey fora do WhatsApp Web (allowlist de host)", async () => {
+    const rejected = [
+      "https://evil.test/passkey?session=1",
+      "https://evil-whatsapp.com/passkey",
+      "https://web.whatsapp.com.evil.test/passkey",
+      "https://user@web.whatsapp.com/passkey",
+      "https://user:pass@web.whatsapp.com/passkey",
+      "http://web.whatsapp.com/passkey",
+      "https://web.whatsapp.com:444/passkey",
+      "https://web.whatsapp.com:8443/passkey",
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+    ];
+
+    for (const candidate of rejected) {
+      responder = async () => json({ data: { passkeyOpenUrl: candidate } });
+      const result = await getEvolutionInstanceQr({
+        apiUrl: BASE.apiUrl,
+        instanceToken: "instance-token",
+        retryDelaysMs: [],
+      });
+      expect(result.passkeyOpenUrl).toBeUndefined();
+    }
+
+    responder = async () =>
+      json({ data: { passkeyOpenUrl: "https://faq.whatsapp.com/passkey" } });
+    const allowedSubdomain = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [],
+    });
+    expect(allowedSubdomain.passkeyOpenUrl).toBe("https://faq.whatsapp.com/passkey");
+  });
+
   it("tenta novamente até a Evolution publicar o QR Code", async () => {
     let attempt = 0;
     responder = async () => {
       attempt += 1;
       return attempt === 1
         ? json({ message: "success", data: {} })
-        : json({ message: "success", data: { qrcode: "2@abc", code: "data:image/png;base64,QRBASE64" } });
+        : json({ message: "success", data: { qrcode: "data:image/png;base64,QRBASE64", code: "2@abc" } });
     };
 
     const result = await getEvolutionInstanceQr({
@@ -218,9 +296,12 @@ describe("ciclo de vida Evolution Go", () => {
     expect(attempt).toBe(2);
   });
 
-  it("devolve a mensagem da Evolution quando o QR não está pronto", async () => {
+  it("não devolve o corpo de erro da Evolution ao chamador", async () => {
     responder = async () =>
-      json({ error: "no QR code available. Please wait a moment and try again" }, 400);
+      json(
+        { error: "internal: postgres://admin:secret@10.0.0.5/evolution unavailable" },
+        400,
+      );
 
     const result = await getEvolutionInstanceQr({
       apiUrl: BASE.apiUrl,
@@ -229,7 +310,9 @@ describe("ciclo de vida Evolution Go", () => {
     });
 
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("no QR code available");
+    expect(result.error).toBe("Falha ao obter QR Code (HTTP 400).");
+    expect(result.error).not.toContain("postgres://");
+    expect(result.error).not.toContain("10.0.0.5");
   });
 
   it("retorna status conectado com telefone", async () => {
@@ -244,7 +327,7 @@ describe("ciclo de vida Evolution Go", () => {
     expect(result.profileName).toBe("Igreja PCM");
   });
 
-  it("desconecta e exclui instância", async () => {
+  it("desconecta via DELETE /instance/logout e exclui instância", async () => {
     responder = async () => json({ ok: true });
     const disconnected = await disconnectEvolutionInstance({
       ...BASE,
@@ -257,6 +340,122 @@ describe("ciclo de vida Evolution Go", () => {
     expect(disconnected.ok).toBe(true);
     expect(deleted.ok).toBe(true);
     expect(calls[0].url).toContain("/instance/logout");
+    expect(calls[0].init?.method).toBe("DELETE");
+    expect(calls[0].init?.body).toBeUndefined();
     expect(calls[1].url).toContain("/instance/delete/igreja-1");
+    expect(calls[1].init?.method).toBe("DELETE");
+  });
+
+  it("valida o token de /instance/all com GET /instance/status antes de aceitar", async () => {
+    responder = async () => json({ data: { state: "close" } });
+    const valid = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "igreja-1",
+    });
+    expect(valid).toBe(true);
+    expect(calls[0].url).toBe("https://evo.example.com/instance/status");
+    const headers = calls[0].init?.headers as Record<string, string>;
+    expect(headers.apikey).toBe("instance-token");
+    expect(headers.instanceId).toBe("igreja-1");
+
+    responder = async () => json({ message: "unauthorized" }, 401);
+    const invalid = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "token-de-outra-igreja",
+      instanceName: "igreja-1",
+    });
+    expect(invalid).toBe(false);
+  });
+
+  it("falha fechado para corpo vazio, HTML, global key, 302 e timeout", async () => {
+    const validate = (token = "instance-token") =>
+      validateEvolutionInstanceToken({
+        apiUrl: BASE.apiUrl,
+        instanceToken: token,
+        instanceName: "igreja-1",
+        globalApiKey: "global-secret",
+      });
+
+    responder = async () => json({});
+    expect(await validate()).toBe(false);
+
+    responder = async () =>
+      new Response("<html>ok</html>", {
+        status: 200,
+        headers: { "content-type": "text/html" },
+      });
+    expect(await validate()).toBe(false);
+
+    calls.length = 0;
+    responder = async () => json({ data: { state: "close" } });
+    expect(await validate("global-secret")).toBe(false);
+    expect(calls).toHaveLength(0);
+
+    responder = async () =>
+      new Response(null, { status: 302, headers: { location: "https://x.test" } });
+    expect(await validate()).toBe(false);
+
+    responder = async () => {
+      throw Object.assign(new Error("timed out"), { name: "TimeoutError" });
+    };
+    expect(await validate()).toBe(false);
+  });
+
+  it("recusa token cujo status expõe nome de instância diferente", async () => {
+    responder = async () =>
+      json({ data: { Connected: true, Name: "om-outra-igreja-123" } });
+    const mismatch = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "om-igreja-1-abc",
+    });
+    expect(mismatch).toBe(false);
+
+    responder = async () =>
+      json({ data: { Connected: true, Name: "om-igreja-1-abc" } });
+    const match = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "om-igreja-1-abc",
+    });
+    expect(match).toBe(true);
+  });
+
+  it("revalida a resolução DNS no runtime antes de qualquer fetch", async () => {
+    const original = process.env.NODE_ENV;
+    calls.length = 0;
+    responder = async () => json({ data: [] });
+    try {
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: "production",
+        configurable: true,
+        writable: true,
+      });
+      // `.invalid` nunca resolve: o guard roda no momento do uso, não só no save.
+      const listed = await listEvolutionInstances({
+        apiUrl: "https://blocked-host.invalid",
+        globalApiKey: "global-secret",
+      });
+      expect(listed.ok).toBe(false);
+      expect(listed.error).toBe("Host da API não permitido.");
+      expect(calls).toHaveLength(0);
+    } finally {
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: original,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
+
+  it("nenhum fetch do ciclo de vida escapa do helper evolutionFetch", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const source = readFileSync(
+      join(process.cwd(), "src/lib/evolution/instance-lifecycle.ts"),
+      "utf8",
+    );
+    expect(source).not.toMatch(/[^\w.]fetch\(/);
   });
 });

@@ -6,6 +6,7 @@ mock.module("server-only", () => ({}));
 mock.module("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
   usePathname: () => "/settings",
+  redirect: () => {},
 }));
 mock.module("@/components/settings/evolution-message-logs", () => ({
   EvolutionMessageLogsCard: () =>
@@ -209,6 +210,63 @@ describe("AdminEvolutionApiCard — WhatsApp gerenciado pela plataforma", () => 
       expect(rejectedHtml).not.toContain("<img");
       expect(rejectedHtml).toContain("QR Code inválido ou em formato não suportado");
       expect(rejectedHtml).toContain("Gerar QR Code");
+    }
+  });
+
+  it("exibe ação Abrir WhatsApp Web sem estado de erro quando a Evolution exige passkey", () => {
+    const basePairing = {
+      state: "pairing" as const,
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm",
+      connectionStatus: "disconnected",
+      connectedPhone: null,
+      connectedProfileName: null,
+      lastError: null,
+      isActive: true,
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(AdminEvolutionApiCard, {
+        initialView: basePairing,
+        initialPasskeyStage: "waiting_browser",
+        initialPasskeyOpenUrl: "https://web.whatsapp.com/passkey-login?id=1",
+      }),
+    );
+
+    expect(html).toContain("Autenticação por passkey necessária");
+    expect(html).toContain("waiting_browser");
+    expect(html).toContain("Abrir WhatsApp Web");
+    expect(html).toContain('href="https://web.whatsapp.com/passkey-login?id=1"');
+    expect(html).not.toContain("QR Code inválido");
+
+    const unsafeHtml = renderToStaticMarkup(
+      createElement(AdminEvolutionApiCard, {
+        initialView: basePairing,
+        initialPasskeyStage: "waiting_browser",
+        initialPasskeyOpenUrl: "javascript:alert(1)",
+      }),
+    );
+    expect(unsafeHtml).toContain("Autenticação por passkey necessária");
+    expect(unsafeHtml).not.toContain("javascript:alert(1)");
+    expect(unsafeHtml).not.toContain("Abrir WhatsApp Web");
+
+    for (const hostileUrl of [
+      "https://evil.test/passkey",
+      "https://evil-whatsapp.com/passkey",
+      "https://web.whatsapp.com.evil.test/passkey",
+      "https://user@web.whatsapp.com/passkey",
+      "http://web.whatsapp.com/passkey",
+      "https://web.whatsapp.com:444/passkey",
+    ]) {
+      const hostileHtml = renderToStaticMarkup(
+        createElement(AdminEvolutionApiCard, {
+          initialView: basePairing,
+          initialPasskeyStage: "waiting_browser",
+          initialPasskeyOpenUrl: hostileUrl,
+        }),
+      );
+      expect(hostileHtml).not.toContain(hostileUrl);
+      expect(hostileHtml).not.toContain("Abrir WhatsApp Web");
     }
   });
 });

@@ -1,4 +1,4 @@
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 import {
   boolean,
   index,
@@ -95,6 +95,13 @@ export const organizationNotificationChannel = pgTable(
       table.organizationId,
       table.channel,
     ),
+    // Uma instância Evolution pertence a no máximo um canal/igreja. Índice
+    // parcial: nomes nulos (canal legado) ficam fora e o escopo é só WhatsApp.
+    uniqueIndex("org_notif_channel_wa_instance_name_uidx")
+      .on(table.instanceName)
+      .where(
+        sql`${table.instanceName} is not null and ${table.channel} = 'evolution_whatsapp'`,
+      ),
   ],
 );
 

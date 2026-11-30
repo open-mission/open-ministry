@@ -45,12 +45,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { toastActionError } from "@/components/ui/feedback-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import {
-  deleteTaskAction,
-  toggleTaskPinAction,
-  updateTaskStatusAction,
-} from "../actions/tasks.actions";
+  deleteTaskV1,
+  pinTaskV1,
+  setTaskStatusV1,
+} from "@/lib/api-v1/operations-endpoints";
 import type { TaskCapabilities } from "../lib/task-permissions";
 import { getStatusLabel } from "../lib/task-utils";
 import type { TaskItem, TaskStatus } from "../services/tasks-service";
@@ -92,14 +94,19 @@ export function TaskActionsMenu({
 
   const handleTogglePin = () => {
     setDrawerOpen(false);
+    const nextPinned = !task.isPinned;
     startTransition(async () => {
-      const res = await toggleTaskPinAction(task.id);
-      if (res.ok) {
-        const nextPinned = res.data.isPinned;
-        onTaskUpdated?.({ ...task, isPinned: nextPinned });
-        toast.success(nextPinned ? "Tarefa fixada no topo." : "Tarefa desafixada.");
-      } else {
-        toast.error(res.error);
+      try {
+        const res = await pinTaskV1(task.id, nextPinned);
+        const finalPinned = res.data?.isPinned ?? nextPinned;
+        onTaskUpdated?.({ ...task, isPinned: finalPinned });
+        toast.success(finalPinned ? "Tarefa fixada no topo." : "Tarefa desafixada.");
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível atualizar a fixação da tarefa.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleTogglePin(),
+        });
       }
     });
   };
@@ -107,18 +114,20 @@ export function TaskActionsMenu({
   const handleSetStatus = (status: TaskStatus) => {
     setDrawerOpen(false);
     startTransition(async () => {
-      const res = await updateTaskStatusAction(task.id, status);
-      if (res.ok) {
-        onTaskUpdated?.(
-          res.data.task ?? {
-            ...task,
-            status,
-            completedAt: status === "completed" ? new Date() : null,
-          },
-        );
+      try {
+        await setTaskStatusV1(task.id, status);
+        onTaskUpdated?.({
+          ...task,
+          status,
+          completedAt: status === "completed" ? new Date() : null,
+        });
         toast.success(`Situação alterada para ${getStatusLabel(status)}.`);
-      } else {
-        toast.error(res.error);
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível alterar a situação da tarefa.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleSetStatus(status),
+        });
       }
     });
   };
@@ -130,14 +139,18 @@ export function TaskActionsMenu({
 
   const handleConfirmDelete = () => {
     startTransition(async () => {
-      const res = await deleteTaskAction(task.id);
-      if (res.ok) {
+      try {
+        await deleteTaskV1(task.id);
         setConfirmDeleteOpen(false);
         setDrawerOpen(false);
         onDelete?.(task.id);
         toast.success("Tarefa excluída.");
-      } else {
-        toast.error(res.error);
+      } catch (error) {
+        toastActionError({
+          message: "Não foi possível excluir a tarefa.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleConfirmDelete(),
+        });
       }
     });
   };

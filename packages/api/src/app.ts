@@ -19,6 +19,7 @@ import { registerTaskRoutes } from "./routes/tasks";
 import { registerBibleRoutes } from "./routes/bible";
 import { registerJobRoutes } from "./routes/jobs";
 import { registerMediaRoutes } from "./routes/media";
+import { registerOfflineRoutes } from "./routes/offline";
 import { registerPermissionRoutes } from "./routes/permissions";
 import { registerPlatformRoutes } from "./routes/platform";
 import { registerSettingsRoutes } from "./routes/settings";
@@ -90,6 +91,7 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
   registerBibleRoutes(app, deps, options);
   registerJobRoutes(app, deps, options);
   registerMediaRoutes(app, deps, options);
+  registerOfflineRoutes(app, deps, options);
 
   app.doc31("/openapi.json", (c) => ({
     openapi: "3.1.0",

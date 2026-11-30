@@ -175,3 +175,36 @@ export interface WorkflowTrigger {
 export interface WorkflowPort {
   trigger(trigger: WorkflowTrigger): Promise<void>;
 }
+
+export interface WhatsappMessageLogItem {
+  readonly id: string;
+  readonly batchId: string | null;
+  readonly type: string;
+  readonly recipientPhone: string;
+  readonly recipientName: string | null;
+  readonly content: string;
+  readonly status: "pending" | "sending" | "sent" | "delivered" | "read" | "failed";
+  readonly evolutionMessageId: string | null;
+  readonly attempts: number;
+  readonly lastError: string | null;
+  readonly sentAt: Date | null;
+  readonly deliveredAt: Date | null;
+  readonly readAt: Date | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+export interface WhatsappLogsPort {
+  list(
+    organizationId: string,
+    filter: {
+      limit: number;
+      offset: number;
+      status?: string;
+      type?: string;
+      search?: string;
+      batchId?: string;
+      departmentIds?: readonly string[];
+    },
+  ): Promise<{ logs: readonly WhatsappMessageLogItem[]; total: number }>;
+}

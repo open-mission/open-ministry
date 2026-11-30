@@ -32,6 +32,7 @@ export {
   connectEvolutionInstance,
   getEvolutionInstanceQr,
   getEvolutionInstanceStatus,
+  validateEvolutionInstanceToken,
   disconnectEvolutionInstance,
   deleteEvolutionInstance,
 } from "./evolution/instance-lifecycle";

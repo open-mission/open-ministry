@@ -34,7 +34,11 @@ export function scopeForRequest(method: string, path: string): string | null {
   if (root === "invitations") return write ? "profile:write" : "me:read";
   if (root === "onboarding") return "profile:write";
   if (root === "settings") return write ? "profile:write" : "me:read";
+  if (root === "offline-data") return "me:read";
   if (root === "people") return write ? "people:write" : "people:read";
+  if (root === "departments" && segments[2] === "rehearsals") {
+    return write ? "rehearsals:write" : "rehearsals:read";
+  }
   if (root === "departments") return write ? "departments:write" : "departments:read";
   if (root === "availability") return write ? "availability:write" : "availability:read";
   if (root === "events" || root === "calendar") return write ? "events:write" : "events:read";

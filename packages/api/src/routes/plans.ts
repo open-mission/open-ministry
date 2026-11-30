@@ -4,8 +4,10 @@ import {
   deletePlanItem,
   deleteTemplate,
   exportPlan,
+  getAuthenticatedPlanPdf,
   getPlan,
   getPublicPlan,
+  getPublicPlanPdf,
   importPlan,
   listTemplates,
   reorderPlanItems,
@@ -16,10 +18,15 @@ import {
   type AppDeps,
 } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { extractClientIp } from "../http/client-ip";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
+import { enforceRateLimit } from "../middleware/rate-limit";
 import { data } from "./schemas";
 import type { ApiEnv, ApiOptions } from "../types";
+
+const safeDispositionFilename = (value: string) =>
+  value.replace(/["\r\n\\]/g, "_").slice(0, 120) || "cronograma.pdf";
 
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
 const idParam = z.object({ id: z.string().min(1) });
@@ -219,6 +226,35 @@ export function registerPlanRoutes(
 
   app.openapi(
     createRoute({
+      method: "get",
+      path: "/plans/{eventId}/pdf",
+      tags: ["Plans"],
+      summary: "Stream liturgical plan PDF for authenticated organization members",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: z.object({ eventId: z.string() }) },
+      responses: {
+        200: { description: "PDF stream" },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const actor = c.get("identity").actor;
+      await enforceRateLimit(deps, actor, "plans:pdf", 20, 60);
+      const doc = await getAuthenticatedPlanPdf(deps, actor, c.req.param("eventId"));
+      return new Response(doc.stream as BodyInit, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${safeDispositionFilename(doc.filename)}"`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: "post",
       path: "/plans/{eventId}/pdf",
       tags: ["Plans"],
@@ -243,6 +279,37 @@ export function registerPlanRoutes(
       request: { params: z.object({ token: z.string().min(16) }) },
       responses: { 200: { description: "Public plan", content: jsonContent(data(z.unknown())) }, ...errorResponses },
     }),
-    async (c) => c.json({ data: await getPublicPlan(deps, c.req.param("token")) }),
+    async (c) =>
+      c.json({
+        data: await getPublicPlan(deps, c.req.param("token"), extractClientIp(c.req.raw.headers)),
+      }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/share/plans/{token}/pdf",
+      tags: ["Plans"],
+      summary: "Public liturgical plan PDF by share token",
+      security: [],
+      request: { params: z.object({ token: z.string().min(1) }) },
+      responses: {
+        200: { description: "PDF stream" },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const clientIp = extractClientIp(c.req.raw.headers);
+      const doc = await getPublicPlanPdf(deps, c.req.param("token"), clientIp);
+      return new Response(doc.stream as BodyInit, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${safeDispositionFilename(doc.filename)}"`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      });
+    },
   );
 }

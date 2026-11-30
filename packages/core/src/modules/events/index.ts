@@ -9,3 +9,4 @@ export * from "./use-cases/get-event";
 export * from "./use-cases/create-event";
 export * from "./use-cases/update-event";
 export * from "./use-cases/delete-event";
+export * from "./use-cases/calendar-feed";

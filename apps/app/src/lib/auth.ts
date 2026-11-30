@@ -19,6 +19,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { getAppBaseUrl } from "@/lib/app-url";
+import { buildJwtClaimsPayload } from "@/api/v1/helpers";
 import { resolveServerKvUrl } from "@/lib/better-auth-infra";
 import {
   platformAc,
@@ -317,11 +318,17 @@ export const auth = betterAuth({
       jwt: {
         audience: "openministry",
         expirationTime: "15m",
-        definePayload: ({ user, session }) => ({
-          email: user.email,
-          name: user.name,
-          org_id: session.activeOrganizationId ?? null,
-        }),
+        definePayload: async ({ user, session }) => {
+          const memberships = await db.query.member.findMany({
+            where: eq(schema.member.userId, user.id),
+            columns: { organizationId: true, role: true },
+          });
+          return buildJwtClaimsPayload({
+            user,
+            activeOrganizationId: session.activeOrganizationId ?? null,
+            memberships,
+          });
+        },
       },
     }),
     magicLink({

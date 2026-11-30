@@ -4,11 +4,13 @@ import {
   getArrangements,
   getOfflineSongs,
   getSong,
+  getSongUsage,
   getStageSong,
   importOnlineSong,
   listCollections,
   listSongs,
   listSongsSchema,
+  listSongUsage,
   reorderSongs,
   saveFormation,
   saveSectionNotes,
@@ -145,6 +147,19 @@ export function registerSongRoutes(
   app.openapi(
     createRoute({
       method: "get",
+      path: "/songs/usage",
+      tags: ["Songs"],
+      summary: "Song service usage summaries in the church",
+      security: dualSecurity,
+      middleware: auth(options),
+      responses: { 200: { description: "Usage map", content: jsonContent(data(z.record(z.string(), z.unknown()))) }, ...errorResponses },
+    }),
+    async (c) => c.json({ data: await listSongUsage(deps, c.get("identity").actor) }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
       path: "/songs/{id}",
       tags: ["Songs"],
       summary: "Song details",
@@ -201,6 +216,20 @@ export function registerSongRoutes(
     }),
     async (c) =>
       c.json({ data: await transposeSong(deps, c.get("identity").actor, c.req.param("id"), await c.req.json()) }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/songs/{id}/usage",
+      tags: ["Songs"],
+      summary: "Song usage summary and recent service plan items",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: { 200: { description: "Song usage", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+    }),
+    async (c) => c.json({ data: await getSongUsage(deps, c.get("identity").actor, c.req.param("id")) }),
   );
 
   app.openapi(
