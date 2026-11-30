@@ -31,16 +31,99 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.12.0";
+export const CURRENT_APP_VERSION = "1.13.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.13.0",
+    title: "Telas do Santuário Editorial",
+    subtitle:
+      "A Home, a Agenda, as Escalas e as Configurações ganharam o novo visual do Santuário Editorial, com a mesma navegação por domínios e dados vindos da API v1 — mais rápido e consistente no computador e no celular.",
+    releaseDate: "30 de novembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Home",
+        badge: "Novo",
+        features: [
+          {
+            title: "Início com a cara do Santuário",
+            description:
+              "Saudação editorial, o próximo culto em destaque, pendências da semana, versículo, tarefas e aniversariantes em um panorama único. No celular, o resumo da semana e os avisos da liderança ficam à mão.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Redesenho",
+          },
+          {
+            title: "Cores e tipografia do Santuário",
+            description:
+              "Pergaminho, alabastro e ouro sagrado chegam aos tokens do sistema, com Fraunces nos títulos e Inter no texto — sem mudar o contraste das telas que já existiam.",
+            iconName: "SparklesIcon",
+            badge: "Identidade",
+          },
+        ],
+      },
+      {
+        moduleName: "Agenda & Escalas",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Agenda completa em uma leitura",
+            description:
+              "Cultos, escalas, indisponibilidades e aniversários aparecem juntos na agenda, com filtros por período e o mesmo desenho no computador e no celular.",
+            iconName: "CalendarDaysIcon",
+            badge: "Agenda",
+          },
+          {
+            title: "Detalhe do evento com cobertura da equipe",
+            description:
+              "Ao abrir um culto você vê quantas funções já estão preenchidas e quantas vagas faltam, além do cronograma e de quem está escalado.",
+            iconName: "UsersIcon",
+            badge: "Eventos",
+          },
+          {
+            title: "Escalas com um toque",
+            description:
+              "A grade por função mostra quem serve em cada encontro e as vagas abertas; o membro confirma, recusa ou pede substituto sem sair da tela.",
+            iconName: "CheckSquare2Icon",
+            badge: "Escalas",
+          },
+          {
+            title: "Disponibilidade respeitando o período",
+            description:
+              "A indisponibilidade agora distingue dia inteiro de um período específico, então quem só pode à noite não é marcado como ausente no culto da manhã.",
+            iconName: "HeartHandshakeIcon",
+            badge: "Cuidado",
+          },
+        ],
+      },
+      {
+        moduleName: "Configurações",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Tudo salvo pela API v1",
+            description:
+              "Perfil, preferências do calendário, links de assinatura, sessões, chaves de acesso, WhatsApp e permissões passam a ler e gravar pela mesma API, com validação e isolamento por igreja.",
+            iconName: "ShieldCheckIcon",
+            badge: "Consistência",
+          },
+          {
+            title: "Link de calendário renovável",
+            description:
+              "Ao rotacionar o link, o novo endereço aparece uma única vez — o anterior deixa de funcionar, mantendo a agenda protegida.",
+            iconName: "CalendarDaysIcon",
+            badge: "Segurança",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.12.0",
     title: "Navegação Renovada do Santuário Editorial",
     subtitle:
       "A navegação do app foi reorganizada em 6 domínios, com barra lateral mais ampla no computador, trilho recolhido, sub-abas contextuais e um menu mobile enxuto — mais rápido de achar o que importa no dia a dia da igreja.",
     releaseDate: "30 de novembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Navegação",

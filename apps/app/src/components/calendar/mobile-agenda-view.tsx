@@ -420,14 +420,12 @@ export function MobileAgendaView({
         {/* Topo do wireframe alinhado ao Sino + Avatar globais do app */}
         <header className="flex h-11 shrink-0 items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-xl leading-6 font-semibold tracking-tight text-foreground">
-              Agenda
+            <p className="truncate text-[11px] font-semibold tracking-[0.14em] text-santuario-tinta-suave uppercase">
+              Agenda da igreja
+            </p>
+            <h1 className="truncate font-santuario-display text-xl leading-6 font-semibold tracking-tight text-santuario-tinta">
+              {organizationName ?? "Agenda"}
             </h1>
-            {organizationName ? (
-              <p className="truncate text-[11px] leading-tight text-muted-foreground">
-                {organizationName}
-              </p>
-            ) : null}
           </div>
 
           <div className="flex shrink-0 items-center pr-18 sm:pr-20.5">

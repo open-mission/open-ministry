@@ -311,6 +311,13 @@ export function deleteJobV1(id: string, options?: ApiV1RequestOptions) {
   });
 }
 
+export function retryJobV1(id: string, options?: ApiV1RequestOptions) {
+  return apiV1Request<V1BackgroundJob>(
+    `/jobs/${encodeURIComponent(id)}/retry`,
+    { ...options, method: "POST" },
+  );
+}
+
 export function listMediaV1(
   params: V1ListMediaParams = {},
   options?: ApiV1RequestOptions,

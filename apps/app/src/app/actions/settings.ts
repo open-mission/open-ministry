@@ -30,13 +30,11 @@ import { birthdayFieldSchema, updateBirthday } from "@/lib/profile";
 import { getSession } from "@/lib/session";
 import { getOrganizationPermissionSettingsAction } from "@/app/actions/permissions";
 
-export type SessionItem = {
-  id: string;
-  userAgent: string | null;
-  ipAddress: string | null;
-  createdAt: string;
-  isCurrent: boolean;
-};
+export type { SessionItem, PasskeyViewItem } from "@/lib/settings-view-types";
+import type {
+  SessionItem,
+  PasskeyViewItem,
+} from "@/lib/settings-view-types";
 
 function isImpersonatedSession(
   session: { session: { impersonatedBy?: string | null } } | null,
@@ -47,13 +45,7 @@ function isImpersonatedSession(
 const IMPERSONATION_ACCOUNT_ERROR =
   "Não é possível alterar credenciais ou sessões durante uma impersonação.";
 
-export type PasskeyViewItem = {
-  id: string;
-  name: string | null;
-  deviceType: string | null;
-  backedUp: boolean;
-  createdAt: string | null;
-};
+
 
 export async function getUserPasskeysAction(): Promise<PasskeyViewItem[]> {
   const session = await getSession();
@@ -228,19 +220,8 @@ const accountSettingsSchema = z.object({
   image: optionalImage,
 });
 
-export type AccountSettingsFormState =
-  | {
-      error?: string;
-      fieldErrors?: {
-        name?: string[];
-        username?: string[];
-        birthday?: string[];
-        phone?: string[];
-        image?: string[];
-      };
-      success?: boolean;
-    }
-  | undefined;
+export type { AccountSettingsFormState } from "@/lib/settings-view-types";
+import type { AccountSettingsFormState } from "@/lib/settings-view-types";
 
 export async function updateAccountSettingsAction(
   _state: AccountSettingsFormState,

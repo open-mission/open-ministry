@@ -17,12 +17,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/loading-state";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { listDepartmentGrantsAction } from "@/app/actions/department-permissions";
+import type { DepartmentGrantViewItem } from "@/lib/settings-view-types";
 import { RehearsalsTab } from "@/features/rehearsals/components/rehearsals-tab";
 import {
   getOrSeedDepartmentAlertRules,
   listDepartmentRehearsals,
 } from "@/features/rehearsals/services/rehearsals-service";
+import { apiV1Server } from "@/lib/api-v1-server";
 import { getDepartmentAccess } from "@/lib/departments";
 import { getOrganizationEvolutionConfig } from "@/lib/notification-service";
 import { requireOrganizationContext } from "@/lib/organizations";
@@ -73,7 +74,9 @@ async function DepartmentContent({
       ),
       listPeople(context.organization.id),
       getOrganizationEvolutionConfig(context.organization.id),
-      listDepartmentGrantsAction(departmentId),
+      apiV1Server<DepartmentGrantApiItem[]>(
+        `/departments/${departmentId}/permissions`,
+      ).catch(() => [] as DepartmentGrantApiItem[]),
       ...MODULE_KEYS.map((key) =>
         isOrganizationModuleEnabled(context.organization.id, key),
       ),
@@ -87,6 +90,12 @@ async function DepartmentContent({
   MODULE_KEYS.forEach((key, index) => {
     churchModuleAvailability[key] = moduleAvailabilities[index];
   });
+
+  const grantedByNames = new Map(
+    people
+      .filter((item) => item.userId)
+      .map((item) => [item.userId as string, personDisplayName(item)] as const),
+  );
 
   const { department } = access;
   const leaders = department.members.filter((member) => member.isLeader);
@@ -285,7 +294,9 @@ async function DepartmentContent({
             departmentId={department.id}
             departmentName={department.name}
             members={department.members}
-            initialGrants={grantsResult.ok ? grantsResult.data : []}
+            initialGrants={grantsResult.map((grant) =>
+              toDepartmentGrantViewItem(grant, grantedByNames)
+            )}
             canManage={access.canManage}
           />
         </TabsContent>
@@ -316,4 +327,39 @@ async function DepartmentContent({
 
 function DepartmentSkeleton() {
   return <PageSkeleton variant="detail" />;
+}
+
+type DepartmentGrantApiItem = {
+  id: string;
+  departmentId: string;
+  granteeUserId: string;
+  granteeName: string;
+  granteeEmail: string;
+  moduleKey: string;
+  action: string;
+  grantedByUserId: string;
+  createdAt: string;
+};
+
+/**
+ * A v1 devolve `grantedByUserId`; resolvemos o nome pela lista de pessoas e
+ * caímos em "Líder" quando a pessoa não está visível, igual à action antiga.
+ */
+function toDepartmentGrantViewItem(
+  grant: DepartmentGrantApiItem,
+  names: Map<string, string>,
+): DepartmentGrantViewItem {
+  return {
+    id: grant.id,
+    departmentId: grant.departmentId,
+    granteeUserId: grant.granteeUserId,
+    granteeName: grant.granteeName,
+    granteeEmail: grant.granteeEmail,
+    moduleKey: grant.moduleKey as DepartmentGrantViewItem["moduleKey"],
+    action: grant.action,
+    grantedByUserId: grant.grantedByUserId,
+    grantedByName:
+      names.get(grant.grantedByUserId) ?? "Líder",
+    createdAt: new Date(grant.createdAt),
+  };
 }

@@ -3,7 +3,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ShieldAlertIcon } from "lucide-react";
 
-import { getCalendarDataAction } from "@/app/actions/calendar";
+import type {
+  CalendarItem,
+  CalendarPreferences,
+} from "@/lib/calendar";
+import { apiV1Server } from "@/lib/api-v1-server";
 import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
 import { NativeCalendar } from "@/components/calendar/native-calendar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -50,7 +54,18 @@ async function CalendarContent() {
   }
 
   const [data, departments, canViewSchedules] = await Promise.all([
-    getCalendarDataAction(),
+    apiV1Server<{
+      items: CalendarItem[];
+      preferences: CalendarPreferences;
+      canViewTeamAvailability: boolean;
+    }>("/calendar").catch(() => ({
+      items: [] as CalendarItem[],
+      preferences: {
+        weekStartsOn: 0 as const,
+        timezone: "America/Sao_Paulo",
+      },
+      canViewTeamAvailability: false,
+    })),
     listDepartmentOptions(organization.id),
     // Checado também no servidor na server action de escalas; aqui apenas
     // controla a visibilidade do botão "Ver escalas".

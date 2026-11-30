@@ -13,6 +13,8 @@ import type {
   OrganizationRecord,
   OrganizationRepositoryPort,
 } from "./modules/organizations/ports";
+import { createInMemorySettingsRepository } from "./modules/settings/in-memory";
+import type { SettingsRepositoryPort } from "./modules/settings/ports";
 import { createInMemoryPermissionRepository } from "./modules/permissions/repository";
 import type { PermissionRepositoryPort } from "./modules/permissions/ports";
 import { createInMemoryPlatformRepository } from "./modules/platform/repository";
@@ -24,6 +26,7 @@ import { createInMemoryAvailabilityRepository } from "./modules/availability/rep
 import type { AvailabilityRepositoryPort } from "./modules/availability/ports";
 import { createInMemoryEventRepository } from "./modules/events/repository";
 import type { CalendarFeedPort, EventRepositoryPort } from "./modules/events/ports";
+import type { CalendarRepositoryPort } from "./modules/calendar/ports";
 import { createInMemoryScheduleRepository } from "./modules/schedules/repository";
 import type { ScheduleRepositoryPort } from "./modules/schedules/ports";
 import { createInMemoryPlanRepository } from "./modules/plans/repository";
@@ -65,12 +68,14 @@ import type {
 export interface AppDeps {
   readonly auth: AuthRepositoryPort;
   readonly organizations: OrganizationRepositoryPort;
+  readonly settings: SettingsRepositoryPort;
   readonly permissions: PermissionRepositoryPort;
   readonly platform: PlatformRepositoryPort;
   readonly people: PeopleRepositoryPort;
   readonly departments: DepartmentRepositoryPort;
   readonly availability: AvailabilityRepositoryPort;
   readonly events: EventRepositoryPort;
+  readonly calendar: CalendarRepositoryPort;
   readonly calendarFeed: CalendarFeedPort;
   readonly schedules: ScheduleRepositoryPort;
   readonly plans: PlanRepositoryPort;
@@ -135,12 +140,23 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
     }),
     organizations:
       overrides.organizations ?? createInMemoryOrganizationRepository(clock, seed.organizations),
+    settings: overrides.settings ?? createInMemorySettingsRepository(clock),
     permissions: overrides.permissions ?? createInMemoryPermissionRepository(clock),
     platform: overrides.platform ?? createInMemoryPlatformRepository(clock, seed.platform),
     people: overrides.people ?? createInMemoryPeopleRepository(clock),
     departments: overrides.departments ?? createInMemoryDepartmentRepository(clock),
     availability: overrides.availability ?? createInMemoryAvailabilityRepository(clock),
     events: overrides.events ?? createInMemoryEventRepository(),
+    calendar:
+      overrides.calendar ?? {
+        async getBundle() {
+          return {
+            items: [],
+            preferences: { weekStartsOn: 0, timezone: "America/Sao_Paulo" },
+            canViewTeamAvailability: false,
+          };
+        },
+      },
     calendarFeed: overrides.calendarFeed ?? {
       async loadByToken() {
         return null;

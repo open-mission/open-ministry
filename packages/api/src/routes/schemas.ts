@@ -16,6 +16,8 @@ export const meSchema = z
       tourCompleted: z.boolean(),
       phone: z.string().nullable(),
       birthday: z.string().nullable(),
+      username: z.string().nullable(),
+      image: z.string().nullable(),
     }),
     context: z.object({
       organizationId: z.string().nullable(),
@@ -196,6 +198,8 @@ export const aggregateEntrySchema = z
     date: z.string(),
     isBlocked: z.boolean(),
     reason: z.string().nullable(),
+    allDay: z.boolean(),
+    periods: z.array(z.enum(["morning", "afternoon", "evening"])),
   })
   .openapi("AvailabilityEntry");
 

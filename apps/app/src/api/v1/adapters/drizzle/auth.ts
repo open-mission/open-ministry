@@ -23,6 +23,48 @@ export function createDrizzleAuthRepository(
         tourCompleted: user.tourCompleted,
         phone: user.phone,
         birthday: user.birthday,
+        username: user.username,
+        displayUsername: user.displayUsername,
+        image: user.image,
+      };
+    },
+    async getProfile(userId) {
+      const user = await db.query.user.findFirst({ where: eq(schema.user.id, userId) });
+      if (!user) return null;
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        username: user.username,
+        displayUsername: user.displayUsername,
+        birthday: user.birthday,
+        phone: user.phone,
+        image: user.image,
+      };
+    },
+    async findUserByUsername(username) {
+      const row = await db.query.user.findFirst({
+        where: eq(schema.user.username, username),
+        columns: { id: true },
+      });
+      return row ?? null;
+    },
+    async updateProfile(userId, patch) {
+      const [updated] = await db
+        .update(schema.user)
+        .set({ ...patch, updatedAt: new Date() })
+        .where(eq(schema.user.id, userId))
+        .returning();
+      if (!updated) throw new Error("User not found");
+      return {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        username: updated.username,
+        displayUsername: updated.displayUsername,
+        birthday: updated.birthday,
+        phone: updated.phone,
+        image: updated.image,
       };
     },
     async listMemberships(userId) {

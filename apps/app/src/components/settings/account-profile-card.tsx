@@ -1,13 +1,10 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AtSignIcon, CheckIcon } from "lucide-react";
 
-import {
-  updateAccountSettingsAction,
-  type AccountSettingsFormState,
-} from "@/app/actions/settings";
+import type { AccountSettingsFormState } from "@/lib/settings-view-types";
 import { ImageUploadButton } from "@/components/uploads/image-upload-button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -26,6 +23,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { apiV1, ApiV1RequestError } from "@/lib/api-v1";
 import { getInitials } from "@/lib/format";
 
 type AccountProfileCardProps = {
@@ -41,18 +39,40 @@ type AccountProfileCardProps = {
 
 export function AccountProfileCard({ initialData }: AccountProfileCardProps) {
   const [imageUrl, setImageUrl] = useState<string | null>(initialData.image);
-  const [state, formAction, isPending] = useActionState<
-    AccountSettingsFormState,
-    FormData
-  >(async (prevState, formData) => {
-    const res = await updateAccountSettingsAction(prevState, formData);
-    if (res?.success) {
-      toast.success("Configurações da conta salvas com sucesso!");
-    } else if (res?.error) {
-      toast.error(res.error);
-    }
-    return res;
-  }, undefined);
+  const [state, setState] = useState<AccountSettingsFormState>();
+  const [isPending, startTransition] = useTransition();
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const text = (key: string) => {
+      const value = formData.get(key);
+      return typeof value === "string" ? value.trim() : "";
+    };
+
+    const payload = {
+      name: text("name"),
+      username: text("username").replace(/^@/, "") || null,
+      birthday: text("birthday") || null,
+      phone: text("phone") || null,
+      image: imageUrl,
+    };
+
+    startTransition(async () => {
+      try {
+        await apiV1("/me", { method: "PATCH", json: payload });
+        setState({ success: true });
+        toast.success("Configurações da conta salvas com sucesso!");
+      } catch (error) {
+        const message =
+          error instanceof ApiV1RequestError
+            ? error.message
+            : "Não foi possível salvar suas informações.";
+        setState({ error: message });
+        toast.error(message);
+      }
+    });
+  }
 
   return (
     <Card>
@@ -65,7 +85,7 @@ export function AccountProfileCard({ initialData }: AccountProfileCardProps) {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        <form action={formAction} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6">
           <input type="hidden" name="image" value={imageUrl ?? ""} />
 
           {/* Avatar and photo change */}

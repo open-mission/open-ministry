@@ -46,6 +46,15 @@ export function createInMemoryJobRepository(
       const job = scoped(organizationId, jobId);
       if (job) job.fileUrl = null;
     },
+    async retry(organizationId, jobId) {
+      const job = scoped(organizationId, jobId);
+      if (!job) throw new Error("Job not found");
+      job.status = "pending";
+      job.progress = 0;
+      job.error = null;
+      job.fileUrl = null;
+      return { ...job };
+    },
     async delete(organizationId, jobId) {
       const index = jobs.findIndex(
         (item) => item.organizationId === organizationId && item.id === jobId,

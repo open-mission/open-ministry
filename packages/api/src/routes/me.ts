@@ -1,4 +1,10 @@
-import { getMe, switchOrganization, type AppDeps } from "@openministry/core";
+import {
+  getMe,
+  switchOrganization,
+  updateProfile,
+  updateProfileSchema,
+  type AppDeps,
+} from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
@@ -59,6 +65,43 @@ export function registerMeRoutes(
       const memberships = await deps.auth.listMemberships(actor.userId);
       const role = memberships.find((item) => item.organizationId === organizationId)?.role ?? "member";
       return c.json({ data: { organizationId: result.organizationId, role } });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/me",
+      tags: ["Identity"],
+      summary: "Update the current user's profile (name, username, birthday, phone, image)",
+      security: dualSecurity,
+      middleware: [requireIdentity(options), requireTenant],
+      request: { body: { content: jsonContent(updateProfileSchema), required: true } },
+      responses: {
+        200: {
+          description: "Updated profile",
+          content: jsonContent(
+            data(
+              z.object({
+                id: z.string(),
+                name: z.string(),
+                email: z.string(),
+                username: z.string().nullable(),
+                displayUsername: z.string().nullable(),
+                birthday: z.string().nullable(),
+                phone: z.string().nullable(),
+                image: z.string().nullable(),
+              }),
+            ),
+          ),
+        },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { actor } = c.get("identity");
+      const input = updateProfileSchema.parse(await c.req.json());
+      return c.json({ data: await updateProfile(deps, actor, input) });
     },
   );
 }

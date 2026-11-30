@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 
 import type { UpcomingAssignment } from "@/lib/agenda";
+import { AssignmentResponseActions } from "@/components/schedules/assignment-response";
 import { Badge } from "@/components/ui/badge";
 import {
   eventDateParts,
@@ -25,11 +26,11 @@ export function AssignmentList({
         const relativeDay = past ? null : relativeDayLabel(event.startsAt);
 
         return (
-          <li key={assignment.id}>
+          <li key={assignment.id} className="py-3">
             <Link
               href={`/events/${event.id}`}
               className={cn(
-                "flex items-center gap-3 py-3 transition-colors hover:bg-muted/50",
+                "flex items-center gap-3 transition-colors hover:bg-muted/50",
                 past ? "opacity-75" : null,
               )}
             >
@@ -62,6 +63,12 @@ export function AssignmentList({
               </div>
               <ArrowRightIcon className="size-4 shrink-0 text-primary" />
             </Link>
+            {!past ? (
+              <AssignmentResponseActions
+                assignmentId={assignment.id}
+                className="mt-2 pl-13"
+              />
+            ) : null}
           </li>
         );
       })}

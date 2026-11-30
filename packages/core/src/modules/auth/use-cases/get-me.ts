@@ -11,6 +11,8 @@ export interface MeView {
     readonly tourCompleted: boolean;
     readonly phone: string | null;
     readonly birthday: string | null;
+    readonly username: string | null;
+    readonly image: string | null;
   };
   readonly context: {
     readonly organizationId: string | null;
@@ -45,6 +47,8 @@ export async function getMe(deps: AuthDeps, actor: ActorContext): Promise<MeView
       tourCompleted: user.tourCompleted,
       phone: user.phone,
       birthday: user.birthday,
+      username: user.username ?? null,
+      image: user.image ?? null,
     },
     context: {
       organizationId: active?.organizationId ?? null,

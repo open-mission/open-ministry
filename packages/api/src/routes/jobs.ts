@@ -1,4 +1,4 @@
-import { getJob, listJobs, removeJob, type AppDeps } from "@openministry/core";
+import { getJob, listJobs, removeJob, retryJob, type AppDeps } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
@@ -29,5 +29,25 @@ export function registerJobRoutes(
   app.openapi(
     createRoute({ method: "delete", path: "/jobs/{id}", tags: ["Jobs"], summary: "Delete a job", security: dualSecurity, middleware: auth(options), request: { params: idParam }, responses: { 200: { description: "Deleted", content: jsonContent(data(z.unknown())) }, ...errorResponses } }),
     async (c) => c.json({ data: await removeJob(deps, c.get("identity").actor, c.req.param("id")) }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "post",
+      path: "/jobs/{id}/retry",
+      tags: ["Jobs"],
+      summary: "Requeue a failed job",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: {
+        200: { description: "Job requeued", content: jsonContent(data(z.unknown())) },
+        ...errorResponses,
+      },
+    }),
+    async (c) =>
+      c.json({
+        data: await retryJob(deps, c.get("identity").actor, c.req.param("id")),
+      }),
   );
 }

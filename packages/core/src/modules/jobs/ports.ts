@@ -28,4 +28,6 @@ export interface JobRepositoryPort {
   remove(organizationId: string, jobId: string): Promise<void>;
   /** Delete the job row itself. Both methods are always organization-scoped. */
   delete(organizationId: string, jobId: string): Promise<void>;
+  /** Requeue a failed job (status back to pending, progress 0, error cleared). */
+  retry(organizationId: string, jobId: string): Promise<JobRecord>;
 }

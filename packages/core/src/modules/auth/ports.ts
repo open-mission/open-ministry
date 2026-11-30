@@ -8,6 +8,20 @@ export interface UserRecord {
   readonly tourCompleted: boolean;
   readonly phone: string | null;
   readonly birthday: string | null;
+  readonly username?: string | null;
+  readonly displayUsername?: string | null;
+  readonly image?: string | null;
+}
+
+export interface ProfileRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly username: string | null;
+  readonly displayUsername: string | null;
+  readonly birthday: string | null;
+  readonly phone: string | null;
+  readonly image: string | null;
 }
 
 export interface MembershipRecord {
@@ -31,6 +45,12 @@ export interface InvitationRecord {
 
 export interface AuthRepositoryPort {
   getUser(userId: string): Promise<UserRecord | null>;
+  getProfile(userId: string): Promise<ProfileRecord | null>;
+  findUserByUsername(username: string): Promise<{ readonly id: string } | null>;
+  updateProfile(
+    userId: string,
+    patch: Partial<Omit<ProfileRecord, "id" | "email">>,
+  ): Promise<ProfileRecord>;
   listMemberships(userId: string): Promise<readonly MembershipRecord[]>;
   getActiveOrganizationId(userId: string): Promise<string | null>;
   setActiveOrganizationId(userId: string, organizationId: string | null): Promise<void>;

@@ -13,11 +13,8 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import {
-  deletePasskeyAction,
-  getUserPasskeysAction,
-  type PasskeyViewItem,
-} from "@/app/actions/settings";
+import type { PasskeyViewItem } from "@/lib/settings-view-types";
+import { apiV1 } from "@/lib/api-v1";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -64,7 +61,7 @@ export function PasskeysCard({ initialPasskeys = [] }: PasskeysCardProps) {
 
   async function refreshList() {
     try {
-      const keys = await getUserPasskeysAction();
+      const keys = await apiV1<PasskeyViewItem[]>("/settings/passkeys");
       setPasskeys(keys);
     } catch {
       // Ignora erro
@@ -105,11 +102,9 @@ export function PasskeysCard({ initialPasskeys = [] }: PasskeysCardProps) {
   async function handleDeletePasskey(id: string) {
     setDeletingId(id);
     try {
-      const res = await deletePasskeyAction(id);
-      if (!res.success) {
-        toast.error(res.error || "Não foi possível excluir a chave de acesso.");
-        return;
-      }
+      await apiV1(`/settings/passkeys?passkeyId=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
       toast.success("Chave de acesso removida.");
       setPasskeys((prev) => prev.filter((p) => p.id !== id));
     } catch {

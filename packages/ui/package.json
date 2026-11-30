@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./utils": "./src/lib/utils.ts",
     "./tokens/*": "./src/tokens/*.ts",
+    "./styles/*": "./src/styles/*",
     "./hooks/*": "./src/hooks/*.ts",
     "./feedback-toast": "./src/components/feedback-toast.ts",
     "./components/*": "./src/components/*.tsx",

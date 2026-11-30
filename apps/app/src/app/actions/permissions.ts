@@ -14,24 +14,20 @@ import {
   type ModuleKey,
   type PermissionRole,
 } from "@/lib/permissions/catalog";
-import {
-  type FullPermissionPolicy,
-} from "@/lib/permissions/defaults";
 import { loadOrganizationPolicy } from "@/lib/permissions/service";
 
 export type PermissionActionResult<T = void> =
   | { ok: true; data: T }
   | { ok: false; error: string };
 
-export type OrganizationModuleSetting = {
-  moduleKey: ModuleKey;
-  enabled: boolean;
-};
-
-export type OrganizationPermissionSettingsData = {
-  modules: OrganizationModuleSetting[];
-  policy: FullPermissionPolicy;
-};
+export type {
+  OrganizationModuleSetting,
+  OrganizationPermissionSettingsData,
+} from "@/lib/settings-view-types";
+import type {
+  OrganizationModuleSetting,
+  OrganizationPermissionSettingsData,
+} from "@/lib/settings-view-types";
 
 /**
  * Retorna as configurações de disponibilidade de módulos e permissões de papéis para a igreja.

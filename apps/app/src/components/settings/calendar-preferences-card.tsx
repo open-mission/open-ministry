@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { CalendarIcon, CheckIcon, GlobeIcon, Loader2Icon } from "lucide-react";
 import { toast } from "sonner";
 
-import { saveCalendarPreferencesAction } from "@/app/actions/calendar";
+import { apiV1, ApiV1RequestError } from "@/lib/api-v1";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -36,15 +36,18 @@ export function CalendarPreferencesCard({
 
   function handleSave() {
     startTransition(async () => {
-      const res = await saveCalendarPreferencesAction({
-        weekStartsOn,
-        timezone,
-      });
-
-      if (res.ok) {
+      try {
+        await apiV1("/settings/calendar", {
+          method: "PATCH",
+          json: { weekStartsOn, timezone },
+        });
         toast.success("Preferências de calendário atualizadas com sucesso!");
-      } else {
-        toast.error(res.error || "Erro ao salvar preferências.");
+      } catch (error) {
+        toast.error(
+          error instanceof ApiV1RequestError
+            ? error.message
+            : "Erro ao salvar preferências.",
+        );
       }
     });
   }

@@ -1,11 +1,11 @@
 import type { LucideIcon } from "lucide-react";
 
-import type { ChurchWhatsAppView } from "@/app/actions/church-whatsapp";
-import type { OrganizationPermissionSettingsData } from "@/app/actions/permissions";
 import type {
+  ChurchWhatsAppView,
+  OrganizationPermissionSettingsData,
   PasskeyViewItem,
   SessionItem,
-} from "@/app/actions/settings";
+} from "@/lib/settings-view-types";
 import type { CalendarPreferences } from "@/lib/calendar";
 import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 import type { ResolvedTemplate } from "@/lib/message-templates";

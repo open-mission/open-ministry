@@ -8,6 +8,7 @@ import {
   getMyUnavailabilitiesAction,
 } from "@/app/actions/availability";
 import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
+import { EditorialHeader } from "@/components/app/editorial-header";
 import { AvailabilityEditor } from "@/components/availability/availability-editor";
 import { UnavailabilitySection } from "@/components/availability/unavailability-section";
 import { Button } from "@/components/ui/button";
@@ -60,15 +61,11 @@ async function AvailabilityContent() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <DomainSubtabs domain="cultos" />
-      <header className="space-y-1.5">
-        <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">
-          Disponibilidade
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Informe quando você pode servir. A liderança usa esses horários para
-          montar as escalas dos encontros.
-        </p>
-      </header>
+      <EditorialHeader
+        kicker="Escalas & disponibilidade"
+        title="Disponibilidade"
+        description="Informe quando você pode servir. A liderança usa esses horários para montar as escalas dos encontros."
+      />
 
       <AvailabilityEditor initialData={data} />
       <UnavailabilitySection initialItems={unavailabilities} />

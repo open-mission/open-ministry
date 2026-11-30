@@ -29,6 +29,9 @@ export interface AggregateEntry {
   readonly date: string;
   readonly isBlocked: boolean;
   readonly reason: string | null;
+  /** `true` = dia inteiro bloqueado; períodos vazios nesse caso. */
+  readonly allDay: boolean;
+  readonly periods: readonly AvailabilityPeriod[];
 }
 
 export interface AvailabilityRepositoryPort {

@@ -24,6 +24,7 @@ import {
   createDrizzleAuditPort,
   createDrizzleAuthRepository,
   createDrizzleOrganizationRepository,
+  createDrizzleSettingsRepository,
   createDrizzlePermissionRepository,
   createDrizzlePlatformRepository,
   createDrizzlePeopleRepository,
@@ -41,6 +42,7 @@ import {
   createDrizzleWhatsappLogsPort,
   createDrizzleSongUsagePort,
 } from "./adapters/drizzle";
+import { createAppCalendarAdapter } from "./adapters/calendar";
 import { createLyricsSearchAdapter } from "./adapters/lyrics";
 import { createYouVersionAdapter } from "./adapters/youversion";
 import { createHostChannels } from "./adapters/channels";
@@ -196,6 +198,7 @@ export async function createV1Context(request: Request): Promise<{
           ]
         : bearer!.scopes,
       authType: session ? "session" : "bearer",
+      sessionId: session?.session.id ?? null,
       impersonatorId: session?.session.impersonatedBy ?? undefined,
       requestId: crypto.randomUUID(),
     }),
@@ -211,11 +214,13 @@ export async function createV1Context(request: Request): Promise<{
     clock,
     auth: createDrizzleAuthRepository(clock, session?.session.id ?? null),
     organizations: createDrizzleOrganizationRepository(),
+    settings: createDrizzleSettingsRepository(),
     permissions: createDrizzlePermissionRepository(),
     people: createDrizzlePeopleRepository(),
     departments: createDrizzleDepartmentRepository(),
     availability: createDrizzleAvailabilityRepository(),
     events: createDrizzleEventRepository(),
+    calendar: createAppCalendarAdapter(),
     calendarFeed: createCalendarFeedAdapter(),
     schedules: createDrizzleScheduleRepository(),
     plans: createDrizzlePlanRepository(),

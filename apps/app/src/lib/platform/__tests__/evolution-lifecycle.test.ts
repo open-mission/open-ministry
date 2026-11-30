@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 
 const originalFetch = globalThis.fetch;
 type FetchCall = { url: string; init?: RequestInit };
@@ -457,5 +457,83 @@ describe("ciclo de vida Evolution Go", () => {
       "utf8",
     );
     expect(source).not.toMatch(/[^\w.]fetch\(/);
+  });
+});
+
+describe("nível de log do QR (observabilidade)", () => {
+  function qrWith(status: number, body: unknown) {
+    responder = async () => json(body, status);
+    return getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [],
+    });
+  }
+
+  it("400 'session already logged in' vira aviso, não erro", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const result = await qrWith(400, { error: "session already logged in" });
+      expect(result.ok).toBe(false);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it("400 de passkey em andamento vira aviso", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await qrWith(400, { error: "passkey verification pending" });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it("500 continua sendo erro", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    const error = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await qrWith(500, { error: "internal error" });
+      expect(error).toHaveBeenCalledTimes(1);
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
+  it("401/403 continuam sendo erro", async () => {
+    for (const status of [401, 403]) {
+      const warn = spyOn(console, "warn").mockImplementation(() => {});
+      const error = spyOn(console, "error").mockImplementation(() => {});
+      try {
+        await qrWith(status, { error: "unauthorized" });
+        expect(error).toHaveBeenCalledTimes(1);
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+        error.mockRestore();
+      }
+    }
+  });
+
+  it("Sentry só converte console.error em evento (warn fica como log)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    for (const configFile of ["sentry.server.config.ts", "sentry.client.config.ts"]) {
+      const source = readFileSync(join(process.cwd(), configFile), "utf8");
+      const captureBlock = source.slice(source.indexOf("captureConsoleIntegration"));
+      const levels = captureBlock.slice(0, 120);
+      expect(levels, configFile).toContain('levels: ["error"]');
+      expect(levels, configFile).not.toContain('"warn"');
+    }
   });
 });
