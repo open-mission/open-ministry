@@ -31,16 +31,72 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.11.3";
+export const CURRENT_APP_VERSION = "1.12.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.12.0",
+    title: "Navegação Renovada do Santuário Editorial",
+    subtitle:
+      "A navegação do app foi reorganizada em 6 domínios, com barra lateral mais ampla no computador, trilho recolhido, sub-abas contextuais e um menu mobile enxuto — mais rápido de achar o que importa no dia a dia da igreja.",
+    releaseDate: "30 de novembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Navegação",
+        badge: "Novo",
+        features: [
+          {
+            title: "Seis domínios no lugar de sete grupos",
+            description:
+              "Início, Cultos & Escalas, Louvor, Pessoas, Comunicação e Bíblia, seguidos de Minhas tarefas e Operações. A barra lateral do computador ficou mais larga e legível, com o trilho recolhido de 56px quando você precisa de mais espaço.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Computador",
+          },
+          {
+            title: "Sub-abas que acompanham onde você está",
+            description:
+              "Dentro de Cultos & Escalas aparecem Agenda, Cultos e eventos, Escalas e Disponibilidade; em Pessoas, Pessoas, Departamentos e Aniversariantes. O link direto mantém a sub-aba certa ao abrir.",
+            iconName: "CalendarDaysIcon",
+            badge: "Contexto",
+          },
+          {
+            title: "Menu mobile espelhado e mais confortável",
+            description:
+              "O menu do celular agora mostra os mesmos 6 domínios, com o tema e o sair apenas no seu perfil — sem duplicar opções. Botões com área de toque de 44px e texto a partir de 11px.",
+            iconName: "SmartphoneIcon",
+            badge: "Mobile",
+          },
+        ],
+      },
+      {
+        moduleName: "Ajustes de Experiência",
+        badge: "Correção",
+        features: [
+          {
+            title: "Menu indica a tela ativa",
+            description:
+              "O botão Explorar passa a indicar quando você está em uma área aberta por ele, e o peso do texto não muda mais ao selecionar um item — o destaque fica só na pílula.",
+            iconName: "SparklesIcon",
+            badge: "Detalhe",
+          },
+          {
+            title: "Cabeçalho visível no menu",
+            description:
+              "O menu mobile abre com título e o nome da igreja, em vez de uma tela sem referência.",
+            iconName: "SmartphoneIcon",
+            badge: "Clareza",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.11.3",
     title: "WhatsApp Seguro e API v1 Consolidada",
     subtitle:
       "O WhatsApp da igreja voltou a parear com QR Code e passkey, ganhou proteção contra tomada de instância entre igrejas e a API v1 passou a autenticar por token com os escopos do seu papel.",
     releaseDate: "30 de novembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "WhatsApp da Igreja",
