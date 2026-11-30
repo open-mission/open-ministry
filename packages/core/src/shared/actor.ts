@@ -21,6 +21,8 @@ export interface ActorContext {
   readonly scopes: readonly string[];
   readonly authType: AuthType;
   readonly impersonatorId?: string;
+  /** Better Auth session id of the current request, when authenticated by cookie. */
+  readonly sessionId?: string | null;
   readonly requestId: string;
 }
 

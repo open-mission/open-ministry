@@ -1,6 +1,7 @@
 export { createDrizzleAuthRepository } from "./auth";
 export { createDrizzleAuditPort } from "./audit";
 export { createDrizzleOrganizationRepository } from "./organizations";
+export { createDrizzleSettingsRepository } from "./settings";
 export { createDrizzlePermissionRepository } from "./permissions";
 export { createDrizzlePlatformRepository } from "./platform";
 export { createDrizzlePeopleRepository } from "./people";

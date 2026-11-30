@@ -9,6 +9,7 @@ export * from "./container";
 export * from "./modules/auth";
 export * from "./modules/permissions";
 export * from "./modules/organizations";
+export * from "./modules/settings";
 export * from "./modules/platform";
 export * from "./modules/people";
 export * from "./modules/departments";
