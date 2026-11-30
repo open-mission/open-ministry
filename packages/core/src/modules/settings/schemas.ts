@@ -59,6 +59,16 @@ export const createCalendarFeedSchema = z.object({
   label: z.string().trim().max(80).optional(),
 });
 
+export const updateCalendarFeedSchema = z
+  .object({
+    label: z.string().trim().max(80).nullable().optional(),
+    /** Gera um novo token e invalida o anterior. */
+    rotate: z.boolean().optional(),
+  })
+  .refine((value) => value.label !== undefined || value.rotate === true, {
+    message: "Informe label ou rotate=true.",
+  });
+
 export const sessionSchema = z.object({
   id: z.string(),
   userAgent: z.string().nullable(),

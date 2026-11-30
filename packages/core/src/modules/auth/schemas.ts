@@ -34,3 +34,32 @@ export const onboardingProfileSchema = z.object({
 
 export type CreateInvitationInput = z.infer<typeof createInvitationSchema>;
 export type OnboardingProfileInput = z.infer<typeof onboardingProfileSchema>;
+
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(1).max(120).optional(),
+    username: z
+      .string()
+      .trim()
+      .transform((value) => value.replace(/^@/, "").toLowerCase())
+      .pipe(
+        z
+          .string()
+          .regex(/^$|^[a-z0-9._-]{3,30}$/, "Username must be 3-30 chars (a-z, 0-9, . _ -)."),
+      )
+      .nullable()
+      .optional(),
+    birthday: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, "Birthday must be YYYY-MM-DD.")
+      .nullable()
+      .optional(),
+    phone: z.string().trim().max(20).nullable().optional(),
+    image: z.string().trim().url().max(500).nullable().optional(),
+  })
+  .refine(
+    (value) => Object.values(value).some((field) => field !== undefined),
+    { message: "Informe ao menos um campo para atualizar." },
+  );
+
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

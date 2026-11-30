@@ -27,6 +27,40 @@ export function createInMemoryAuthRepository(clock: ClockPort, seed?: {
       const user = users.get(userId);
       return user ? { ...user } : null;
     },
+    async getProfile(userId) {
+      const user = users.get(userId);
+      if (!user) return null;
+      return {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        username: user.username ?? null,
+        displayUsername: user.displayUsername ?? null,
+        birthday: user.birthday,
+        phone: user.phone,
+        image: user.image ?? null,
+      };
+    },
+    async findUserByUsername(username) {
+      const match = [...users.values()].find((user) => user.username === username);
+      return match ? { id: match.id } : null;
+    },
+    async updateProfile(userId, patch) {
+      const user = users.get(userId);
+      if (!user) throw new Error("User not found");
+      const next = { ...user, ...patch };
+      users.set(userId, next);
+      return {
+        id: next.id,
+        name: next.name,
+        email: next.email,
+        username: next.username ?? null,
+        displayUsername: next.displayUsername ?? null,
+        birthday: next.birthday,
+        phone: next.phone,
+        image: next.image ?? null,
+      };
+    },
     async listMemberships(userId) {
       return memberships.filter((item) => item.userId === userId).map((item) => ({ ...item }));
     },

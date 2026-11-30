@@ -19,6 +19,9 @@ import {
   setModuleEnabled,
   calendarFeedTokenSchema,
   calendarPreferenceSchema,
+  updateCalendarFeedSchema,
+  updateCalendarPreferences,
+  updateCalendarFeed,
   calendarFeedSchema,
   updateChurchSettings,
   updateNotificationPreferences,
@@ -342,6 +345,53 @@ export function registerSettingsRoutes(
     async (c) => {
       const { actor } = c.get("identity");
       return c.json({ data: await getPermissionSettings(deps, actor) });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/settings/calendar",
+      tags: ["Settings"],
+      summary: "Update calendar display preferences (week start, timezone)",
+      security: dualSecurity,
+      middleware: [requireIdentity(options), requireTenant],
+      request: { body: { content: jsonContent(calendarPreferenceSchema), required: true } },
+      responses: {
+        200: { description: "Updated", content: jsonContent(data(calendarPreferenceSchema)) },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { actor } = c.get("identity");
+      const input = calendarPreferenceSchema.parse(await c.req.json());
+      return c.json({ data: await updateCalendarPreferences(deps, actor, input) });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "patch",
+      path: "/settings/calendar/{feedId}",
+      tags: ["Settings"],
+      summary: "Rename or rotate a calendar feed (new token returned once)",
+      security: dualSecurity,
+      middleware: [requireIdentity(options), requireTenant],
+      request: {
+        params: z.object({ feedId: z.string().min(1) }),
+        body: { content: jsonContent(updateCalendarFeedSchema), required: true },
+      },
+      responses: {
+        200: { description: "Updated", content: jsonContent(data(calendarFeedTokenSchema)) },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const { actor } = c.get("identity");
+      const input = updateCalendarFeedSchema.parse(await c.req.json());
+      return c.json({
+        data: await updateCalendarFeed(deps, actor, c.req.param("feedId"), input),
+      });
     },
   );
 }
