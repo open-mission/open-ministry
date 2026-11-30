@@ -360,6 +360,21 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/**
+ * Falhas esperadas do `/instance/qr` que não são erro de aplicação:
+ * - 400 "session already logged in": o QR foi renovado com o WhatsApp já pareado;
+ * - 400 de passkey em andamento: o pareamento exige autenticação no navegador.
+ * Esses casos vão para `console.warn` (breadcrumb/log no Sentry), não para
+ * `console.error` — assim não viram issue e não escondem erro real.
+ */
+const EXPECTED_QR_400_DETAILS = [/session already logged in/i, /passkey/i];
+
+function isExpectedQrUnavailable(status: number, detail: string | null): boolean {
+  if (status !== 400) return false;
+  const text = detail ?? "";
+  return EXPECTED_QR_400_DETAILS.some((pattern) => pattern.test(text));
+}
+
 /** Busca o QR Code gerado pela Evolution Go após /instance/connect. */
 export async function getEvolutionInstanceQr({
   apiUrl,
@@ -398,7 +413,12 @@ export async function getEvolutionInstanceQr({
       const detail = readToken(body?.error) ?? readToken(body?.message);
 
       if (!response.ok) {
-        if (detail) console.error(`[evolution] QR HTTP ${response.status}: ${detail.slice(0, 200)}`);
+        const message = `[evolution] QR HTTP ${response.status}: ${(detail ?? "").slice(0, 200)}`;
+        if (isExpectedQrUnavailable(response.status, detail)) {
+          console.warn(message);
+        } else {
+          console.error(message);
+        }
         lastError = `Falha ao obter QR Code (HTTP ${response.status}).`;
         // Erro de autenticação não melhora com nova tentativa.
         if (response.status === 401 || response.status === 403) return { ok: false, error: lastError };
