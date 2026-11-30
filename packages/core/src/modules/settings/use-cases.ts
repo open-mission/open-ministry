@@ -74,6 +74,15 @@ export async function getCalendarSettings(
   return { preferences, feeds };
 }
 
+export async function updateCalendarPreferences(
+  deps: SettingsDeps,
+  actor: ActorContext,
+  input: CalendarPreferenceInput,
+): Promise<CalendarPreferenceInput> {
+  requirePersonalWrite(actor);
+  return deps.settings.setCalendarPreferences(actor.userId, input);
+}
+
 export async function createCalendarFeed(
   deps: SettingsDeps,
   actor: ActorContext,
@@ -90,6 +99,26 @@ export async function createCalendarFeed(
     userId: actor.userId,
     label: input.label ?? null,
   });
+}
+
+export async function updateCalendarFeed(
+  deps: SettingsDeps,
+  actor: ActorContext,
+  feedId: string,
+  input: { label?: string | null; rotate?: boolean },
+): Promise<CalendarFeedToken> {
+  requirePersonalWrite(actor);
+  const organizationId = requireOrganizationId(actor);
+  if (!actor.personId) throw forbiddenError("Your account is not linked to a person in this church.");
+  const updated = await deps.settings.updateCalendarFeed({
+    organizationId,
+    personId: actor.personId,
+    feedId,
+    ...(input.label !== undefined ? { label: input.label } : {}),
+    ...(input.rotate ? { rotate: true } : {}),
+  });
+  if (!updated) throw notFoundError("Calendar feed");
+  return updated;
 }
 
 export async function deleteCalendarFeed(

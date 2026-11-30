@@ -36,6 +36,14 @@ export function createInMemorySettingsRepository(clock: ClockPort): SettingsRepo
     async getCalendarPreferences(userId) {
       return calendarPreferences.get(userId) ?? { weekStartsOn: 0, timezone: "America/Sao_Paulo" };
     },
+    async setCalendarPreferences(userId, input) {
+      const next = {
+        weekStartsOn: input.weekStartsOn === 1 ? 1 : 0,
+        timezone: input.timezone.trim() || "America/Sao_Paulo",
+      };
+      calendarPreferences.set(userId, next);
+      return next;
+    },
     async listCalendarFeeds(organizationId, personId) {
       return [...feeds.values()]
         .filter((feed) => feed.organizationId === organizationId && feed.personId === personId)
@@ -58,6 +66,20 @@ export function createInMemorySettingsRepository(clock: ClockPort): SettingsRepo
       feeds.set(feed.id, feed);
       const { organizationId: _o, personId: _p, ...view } = feed;
       return { feed: view, token, url: `https://app.test/api/v1/calendar/feed/${token}` };
+    },
+    async updateCalendarFeed({ organizationId, personId, feedId, label, rotate }) {
+      const feed = feeds.get(feedId);
+      if (!feed || feed.organizationId !== organizationId || feed.personId !== personId) return null;
+      if (label !== undefined) feed.label = label;
+      const token = rotate ? randomUUID() : null;
+      feeds.set(feedId, feed);
+      const { organizationId: _o, personId: _p, ...view } = feed;
+      return {
+        feed: view,
+        // Sem rotação o token anterior não pode ser recuperado; devolvemos vazio.
+        token: token ?? "",
+        url: token ? `https://app.test/api/v1/calendar/feed/${token}` : "",
+      };
     },
     async deleteCalendarFeed({ organizationId, personId, feedId }) {
       const feed = feeds.get(feedId);

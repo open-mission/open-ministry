@@ -104,6 +104,16 @@ export function createDrizzleSettingsRepository(): SettingsRepositoryPort {
       };
     },
 
+    async setCalendarPreferences(userId, input): Promise<CalendarPreferenceInput> {
+      const weekStartsOn = input.weekStartsOn === 1 ? 1 : 0;
+      const timezone = input.timezone.trim() || "America/Sao_Paulo";
+      await db
+        .update(schema.user)
+        .set({ weekStartsOn, timezone, updatedAt: new Date() })
+        .where(eq(schema.user.id, userId));
+      return { weekStartsOn, timezone };
+    },
+
     async listCalendarFeeds(organizationId, personId): Promise<CalendarFeedRecord[]> {
       const rows = await db.query.calendarFeed.findMany({
         where: and(
@@ -153,6 +163,42 @@ export function createDrizzleSettingsRepository(): SettingsRepositoryPort {
         },
         token,
         url: urls.url,
+      };
+    },
+
+    async updateCalendarFeed({ organizationId, personId, feedId, label, rotate }) {
+      const existing = await db.query.calendarFeed.findFirst({
+        where: and(
+          eq(schema.calendarFeed.id, feedId),
+          eq(schema.calendarFeed.organizationId, organizationId),
+          eq(schema.calendarFeed.personId, personId),
+        ),
+      });
+      if (!existing) return null;
+      const token = rotate ? generateFeedToken() : null;
+      const [row] = await db
+        .update(schema.calendarFeed)
+        .set({
+          ...(label !== undefined ? { label } : {}),
+          ...(token ? { tokenHash: hashFeedToken(token) } : {}),
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.calendarFeed.id, feedId))
+        .returning();
+      const urls = token ? buildCalendarFeedUrls(token, getAppBaseUrl()) : null;
+      return {
+        feed: {
+          id: row.id,
+          label: row.label,
+          includeServices: row.includeServices,
+          includeRehearsals: row.includeRehearsals,
+          includeDepartmentEvents: row.includeDepartmentEvents,
+          includeAssignments: row.includeAssignments,
+          lastUsedAt: toIso(row.lastUsedAt),
+          createdAt: row.createdAt.toISOString(),
+        },
+        token: token ?? "",
+        url: urls?.url ?? "",
       };
     },
 

@@ -18,6 +18,10 @@ export interface SettingsRepositoryPort {
   ): Promise<NotificationPreferenceInput>;
 
   getCalendarPreferences(userId: string): Promise<CalendarPreferenceInput>;
+  setCalendarPreferences(
+    userId: string,
+    input: CalendarPreferenceInput,
+  ): Promise<CalendarPreferenceInput>;
   listCalendarFeeds(organizationId: string, personId: string): Promise<CalendarFeedRecord[]>;
   createCalendarFeed(input: {
     organizationId: string;
@@ -25,6 +29,14 @@ export interface SettingsRepositoryPort {
     userId: string;
     label: string | null;
   }): Promise<CalendarFeedToken>;
+  /** Renomeia e/ou rotaciona o token (devolvido uma única vez). */
+  updateCalendarFeed(input: {
+    organizationId: string;
+    personId: string;
+    feedId: string;
+    label?: string | null;
+    rotate?: boolean;
+  }): Promise<CalendarFeedToken | null>;
   deleteCalendarFeed(input: {
     organizationId: string;
     personId: string;

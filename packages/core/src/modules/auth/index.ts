@@ -13,3 +13,5 @@ export * from "./use-cases/cancel-invitation";
 export * from "./use-cases/resend-invitation";
 export * from "./use-cases/save-onboarding-profile";
 export * from "./use-cases/complete-onboarding-tour";
+
+export * from "./use-cases/update-profile";
