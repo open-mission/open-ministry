@@ -196,6 +196,8 @@ export const aggregateEntrySchema = z
     date: z.string(),
     isBlocked: z.boolean(),
     reason: z.string().nullable(),
+    allDay: z.boolean(),
+    periods: z.array(z.enum(["morning", "afternoon", "evening"])),
   })
   .openapi("AvailabilityEntry");
 

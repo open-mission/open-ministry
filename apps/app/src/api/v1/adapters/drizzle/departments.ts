@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -176,6 +176,30 @@ export function createDrizzleDepartmentRepository(): DepartmentRepositoryPort {
         .select({ id: schema.departmentFunction.id, name: schema.departmentFunction.name })
         .from(schema.departmentFunction)
         .where(eq(schema.departmentFunction.departmentId, departmentId));
+    },
+    async listPermissionGrants(organizationId, departmentId) {
+      await assertDepartment(organizationId, departmentId);
+      const rows = await db.query.departmentPermissionGrant.findMany({
+        where: and(
+          eq(schema.departmentPermissionGrant.organizationId, organizationId),
+          eq(schema.departmentPermissionGrant.departmentId, departmentId),
+          isNull(schema.departmentPermissionGrant.revokedAt),
+        ),
+        with: {
+          granteeUser: { columns: { name: true, email: true } },
+        },
+      });
+      return rows.map((row) => ({
+        id: row.id,
+        departmentId: row.departmentId,
+        granteeUserId: row.granteeUserId,
+        granteeName: row.granteeUser?.name ?? "Membro",
+        granteeEmail: row.granteeUser?.email ?? "",
+        moduleKey: row.moduleKey,
+        action: row.action,
+        grantedByUserId: row.grantedByUserId,
+        createdAt: row.createdAt,
+      }));
     },
     async listExperiences(organizationId, departmentId): Promise<readonly ExperienceRecord[]> {
       await assertDepartment(organizationId, departmentId);

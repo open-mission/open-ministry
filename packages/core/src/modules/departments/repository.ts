@@ -108,6 +108,10 @@ export function createInMemoryDepartmentRepository(
       if (!find(organizationId, departmentId)) return [];
       return [...(functions[departmentId] ?? [])];
     },
+    async listPermissionGrants(organizationId, departmentId) {
+      if (!find(organizationId, departmentId)) return [];
+      return [];
+    },
     async listExperiences(organizationId, departmentId) {
       if (!find(organizationId, departmentId)) return [];
       const memberIds = new Set(

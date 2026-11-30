@@ -14,6 +14,7 @@ import {
   setExperience,
   updateDepartment,
   type AppDeps,
+  listDepartmentPermissionGrants,
 } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
@@ -24,6 +25,20 @@ import type { ApiEnv, ApiOptions } from "../types";
 const idParam = z.object({ id: z.string().min(1) });
 const memberParam = z.object({ id: z.string().min(1), personId: z.string().min(1) });
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
+
+const departmentGrantSchema = z
+  .object({
+    id: z.string(),
+    departmentId: z.string(),
+    granteeUserId: z.string(),
+    granteeName: z.string(),
+    granteeEmail: z.string(),
+    moduleKey: z.string(),
+    action: z.string(),
+    grantedByUserId: z.string(),
+    createdAt: z.string(),
+  })
+  .openapi("DepartmentPermissionGrant");
 
 export function registerDepartmentRoutes(
   app: OpenAPIHono<ApiEnv>,
@@ -199,6 +214,35 @@ export function registerDepartmentRoutes(
       const { id, personId } = c.req.param();
       return c.json({
         data: await setExperience(deps, c.get("identity").actor, id, personId, experienceSchema.parse(await c.req.json())),
+      });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/departments/{id}/permissions",
+      tags: ["Departments"],
+      summary: "Permission grants of a department (admin or its leader)",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: z.object({ id: z.string().min(1) }) },
+      responses: {
+        200: {
+          description: "Grants",
+          content: jsonContent(data(z.array(departmentGrantSchema))),
+        },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const grants = await listDepartmentPermissionGrants(
+        deps,
+        c.get("identity").actor,
+        c.req.param("id"),
+      );
+      return c.json({
+        data: grants.map((grant) => ({ ...grant, createdAt: grant.createdAt.toISOString() })),
       });
     },
   );

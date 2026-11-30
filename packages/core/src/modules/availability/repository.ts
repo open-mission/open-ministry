@@ -126,4 +126,6 @@ export const aggregateEntry = (
   date: item.date,
   isBlocked: true,
   reason,
+  allDay: item.allDay,
+  periods: item.periods,
 });

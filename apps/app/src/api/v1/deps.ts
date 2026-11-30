@@ -42,6 +42,7 @@ import {
   createDrizzleWhatsappLogsPort,
   createDrizzleSongUsagePort,
 } from "./adapters/drizzle";
+import { createAppCalendarAdapter } from "./adapters/calendar";
 import { createLyricsSearchAdapter } from "./adapters/lyrics";
 import { createYouVersionAdapter } from "./adapters/youversion";
 import { createHostChannels } from "./adapters/channels";
@@ -219,6 +220,7 @@ export async function createV1Context(request: Request): Promise<{
     departments: createDrizzleDepartmentRepository(),
     availability: createDrizzleAvailabilityRepository(),
     events: createDrizzleEventRepository(),
+    calendar: createAppCalendarAdapter(),
     calendarFeed: createCalendarFeedAdapter(),
     schedules: createDrizzleScheduleRepository(),
     plans: createDrizzlePlanRepository(),

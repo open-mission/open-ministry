@@ -26,6 +26,18 @@ export interface ExperienceRecord {
   readonly level: "beginner" | "intermediate" | "advanced";
 }
 
+export interface DepartmentGrantRecord {
+  readonly id: string;
+  readonly departmentId: string;
+  readonly granteeUserId: string;
+  readonly granteeName: string;
+  readonly granteeEmail: string;
+  readonly moduleKey: string;
+  readonly action: string;
+  readonly grantedByUserId: string;
+  readonly createdAt: Date;
+}
+
 export interface DepartmentRepositoryPort {
   list(organizationId: string): Promise<readonly DepartmentRecord[]>;
   findById(organizationId: string, departmentId: string): Promise<DepartmentRecord | null>;
@@ -40,6 +52,8 @@ export interface DepartmentRepositoryPort {
   listModules(organizationId: string, departmentId: string): Promise<readonly DepartmentModuleRecord[]>;
   setModule(organizationId: string, departmentId: string, moduleKey: string, enabled: boolean): Promise<void>;
   listFunctions(organizationId: string, departmentId: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
+  /** Concessões avulsas (não revogadas) dadas a usuários dentro do departamento. */
+  listPermissionGrants(organizationId: string, departmentId: string): Promise<readonly DepartmentGrantRecord[]>;
   listExperiences(organizationId: string, departmentId: string): Promise<readonly ExperienceRecord[]>;
   setExperience(organizationId: string, departmentId: string, personId: string, functionId: string, level: ExperienceRecord["level"]): Promise<void>;
 }

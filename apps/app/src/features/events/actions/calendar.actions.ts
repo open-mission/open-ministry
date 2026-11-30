@@ -1,22 +1,20 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { getPersonMembershipsForUser } from "@/lib/agenda";
 import type {
   CalendarEventPreview,
   CalendarItem,
   CalendarPreferences,
 } from "@/lib/calendar";
-import { getEvent, listCalendarEvents, scheduleProgress } from "@/lib/events";
+import { getEvent, scheduleProgress } from "@/lib/events";
 import { requireOrganizationContext } from "@/lib/organizations";
-import { ensurePersonForUser, listPeopleSummary } from "@/lib/people";
-import { personDisplayBirthday, personDisplayName } from "@/lib/person-format";
+import { personDisplayName } from "@/lib/person-format";
 import { can, canAnyDepartment, requirePermission } from "@/lib/permissions/service";
-import { getUserRecord } from "@/lib/user-record";
+import { getCalendarBundle } from "../services/calendar-data";
 
 export async function getCalendarDataAction(): Promise<{
   items: CalendarItem[];
@@ -34,291 +32,15 @@ export async function getCalendarDataAction(): Promise<{
 
   await requirePermission("agenda", "read");
 
-  const { organization, session } = context;
-
-  // Events, people and preferences are independent, so they load together.
-  const [userRow, events, people] = await Promise.all([
-    getUserRecord(session.user.id),
-    listCalendarEvents(organization.id),
-    listPeopleSummary(organization.id),
-  ]);
-
-  const preferences: CalendarPreferences = {
-    weekStartsOn: userRow?.weekStartsOn === 1 ? 1 : 0,
-    timezone: userRow?.timezone || "America/Sao_Paulo",
-  };
-
-  const currentPerson = people.find(
-    (item) => item.userId === session.user.id,
-  );
-  const person =
-    currentPerson ??
-    (await ensurePersonForUser(organization.id, {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      image: session.user.image ?? null,
-      birthday: session.user.birthday ?? null,
-    }));
-
-  // A person created after the summary was cached is not in `people` yet, so
-  // their leadership has to be loaded separately for the visibility rule.
-  const currentMemberships =
-    currentPerson?.memberships ??
-    (person
-      ? await getPersonMembershipsForUser(organization.id, session.user.id)
-      : []);
-
-  const peopleById = new Map(people.map((item) => [item.id, item]));
-
-  // Admins see the whole church; department leaders see the people they lead.
-  // Members only see their own unavailability.
-  const ledDepartmentIds = context.isAdmin
-    ? null
-    : new Set(
-        currentMemberships
-          .filter((membership) => membership.isLeader)
-          .map((membership) => membership.departmentId),
-      );
-  const canViewTeamAvailability =
-    context.isAdmin || (ledDepartmentIds?.size ?? 0) > 0;
-
-  const unavailabilities =
-    canViewTeamAvailability || person
-      ? await db.query.personUnavailability.findMany({
-          where: canViewTeamAvailability
-            ? eq(schema.personUnavailability.organizationId, organization.id)
-            : and(
-                eq(
-                  schema.personUnavailability.organizationId,
-                  organization.id,
-                ),
-                eq(schema.personUnavailability.personId, person!.id),
-              ),
-          orderBy: (table, { asc }) => [asc(table.date)],
-        })
-      : [];
-
-  const items: CalendarItem[] = [];
-
-  // 1. Process church events & personal assignments
-  for (const event of events) {
-    const assignments = event.schedule?.assignments ?? [];
-    const myAssignments = person
-      ? assignments.filter((a) => a.personId === person.id)
-      : [];
-
-    const eventDeptIds = event.departments.map((d) => d.departmentId);
-    const scheduledDepartmentIds = new Set(
-      event.functions.length > 0
-        ? event.functions.map((item) => item.departmentId)
-        : event.departments
-            .filter((item) => item.department.functions.length > 0)
-            .map((item) => item.departmentId),
-    );
-    const scheduleCoverage = scheduleProgress(event);
-    const assignedDepartmentIds = new Set(
-      assignments
-        .filter((assignment) =>
-          scheduledDepartmentIds.has(assignment.departmentId),
-        )
-        .map((assignment) => assignment.departmentId),
-    );
-    const scheduleSummary =
-      scheduledDepartmentIds.size > 0
-        ? {
-            teamsAssigned: assignedDepartmentIds.size,
-            teamsTotal: scheduledDepartmentIds.size,
-            status: scheduleCoverage.status,
-          }
-        : undefined;
-
-    // Push church event
-    items.push({
-      id: `event-${event.id}`,
-      type: "event",
-      title: event.title,
-      description: event.description,
-      startsAt: event.startsAt.toISOString(),
-      endsAt: event.endsAt.toISOString(),
-      allDay: false,
-      color: event.kind === "service" ? "primary" : "purple",
-      location: event.location,
-      href: `/events/${event.id}`,
-      ...(scheduleSummary ? { scheduleSummary } : {}),
-      metadata: {
-        eventId: event.id,
-        eventKind: event.kind,
-        departmentIds: eventDeptIds,
-        isMyAssignment: myAssignments.length > 0,
-      },
-    });
-
-    // If user is assigned, create dedicated assignment item grouped by event
-    if (myAssignments.length > 0) {
-      const distinctFunctions = Array.from(
-        new Set(myAssignments.map((a) => a.function.name).filter(Boolean)),
-      );
-      const distinctDepts = Array.from(
-        new Set(
-          myAssignments
-            .map(
-              (a) =>
-                event.departments.find((d) => d.departmentId === a.departmentId)
-                  ?.department?.name,
-            )
-            .filter((name): name is string => Boolean(name)),
-        ),
-      );
-
-      const functionsLabel =
-        distinctFunctions.length === 1
-          ? distinctFunctions[0]
-          : distinctFunctions.join(", ");
-
-      const deptLabel = distinctDepts.join(", ");
-      const assignmentInfo = deptLabel
-        ? `Escalado: ${functionsLabel} · ${deptLabel}`
-        : `Escalado: ${functionsLabel}`;
-
-      items.push({
-        id: `assignment-event-${event.id}`,
-        type: "assignment",
-        title: event.title,
-        subtitle: assignmentInfo,
-        description: `Funções: ${functionsLabel} no evento ${event.title}`,
-        startsAt: event.startsAt.toISOString(),
-        endsAt: event.endsAt.toISOString(),
-        allDay: false,
-        color: "emerald",
-        location: event.location,
-        href: `/events/${event.id}`,
-        metadata: {
-          eventId: event.id,
-          departmentId: myAssignments[0]?.departmentId,
-          departmentIds: eventDeptIds,
-          departmentName: deptLabel,
-          functionName: functionsLabel,
-          isMyAssignment: true,
-        },
-      });
-    }
-  }
-
-  // 2. Process unavailabilities (own + team, when the user leads people)
-  for (const unavail of unavailabilities) {
-    const isMine = Boolean(person && unavail.personId === person.id);
-    const owner = peopleById.get(unavail.personId);
-    const ownerDepartmentIds =
-      owner?.memberships?.map((membership) => membership.departmentId) ?? [];
-
-    if (!isMine) {
-      if (!canViewTeamAvailability) continue;
-      if (
-        ledDepartmentIds &&
-        !ownerDepartmentIds.some((departmentId) =>
-          ledDepartmentIds.has(departmentId),
-        )
-      ) {
-        continue;
-      }
-    }
-
-    const dateStr = unavail.date; // "YYYY-MM-DD"
-    // Use noon UTC to avoid date shifting across global timezones
-    const startsAt = `${dateStr}T12:00:00.000Z`;
-    const endsAt = `${dateStr}T23:59:59.000Z`;
-    const ownerName = owner ? personDisplayName(owner) : "Membro da equipe";
-    const periods = (unavail.periods as schema.AvailabilityPeriod[]) || [];
-    const periodLabels: Record<schema.AvailabilityPeriod, string> = {
-      morning: "Manhã",
-      afternoon: "Tarde",
-      evening: "Noite",
-    };
-    const periodsLabel = periods
-      .map((period) => periodLabels[period])
-      .join(", ");
-
-    items.push({
-      id: `unavail-${unavail.id}`,
-      type: "unavailability",
-      title: isMine
-        ? unavail.reason
-          ? `Indisponível: ${unavail.reason}`
-          : "Indisponível"
-        : `Indisponível: ${ownerName}`,
-      subtitle: unavail.allDay
-        ? "Dia todo"
-        : periodsLabel || "Períodos específicos",
-      // Reasons stay private: leaders see who is unavailable, never why.
-      description: isMine ? unavail.reason : null,
-      startsAt,
-      endsAt,
-      allDay: unavail.allDay,
-      color: "amber",
-      href: isMine ? "/availability" : null,
-      metadata: {
-        isMine,
-        reason: isMine ? unavail.reason : null,
-        periods,
-        personId: unavail.personId,
-        personName: ownerName,
-        departmentIds: ownerDepartmentIds,
-      },
-    });
-  }
-
-  // 3. Process birthdays based on departments
-  const currentYear = new Date().getFullYear();
-  for (const p of people) {
-    const bdayVal = personDisplayBirthday(p);
-    if (!bdayVal) continue;
-
-    const parts = bdayVal.split("-");
-    if (parts.length < 3) continue;
-    const month = Number(parts[1]);
-    const day = Number(parts[2]);
-    if (!month || !day) continue;
-
-    const deptNames =
-      p.memberships
-        ?.map((m) => m.department?.name)
-        .filter((name): name is string => Boolean(name)) ?? [];
-    const deptIds = p.memberships?.map((m) => m.departmentId) ?? [];
-    const deptSubtitle =
-      deptNames.length > 0 ? deptNames.join(", ") : "Sem departamento";
-
-    const pName = personDisplayName(p);
-
-    for (const year of [currentYear - 1, currentYear, currentYear + 1]) {
-      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      items.push({
-        id: `birthday-${p.id}-${year}`,
-        type: "birthday",
-        title: `Aniversário: ${pName}`,
-        subtitle: deptSubtitle,
-        description: `Aniversário de ${pName} (${deptSubtitle})`,
-        startsAt: `${dateStr}T12:00:00.000Z`,
-        endsAt: `${dateStr}T23:59:59.000Z`,
-        allDay: true,
-        color: "rose",
-        href: `/members/${p.id}`,
-        metadata: {
-          personId: p.id,
-          personName: pName,
-          departmentName: deptSubtitle,
-          departmentNames: deptNames,
-          departmentIds: deptIds,
-        },
-      });
-    }
-  }
-
-  return {
-    items,
-    preferences,
-    canViewTeamAvailability,
-  };
+  return getCalendarBundle({
+    organizationId: context.organization.id,
+    userId: context.session.user.id,
+    name: context.session.user.name,
+    email: context.session.user.email,
+    image: context.session.user.image ?? null,
+    birthday: context.session.user.birthday ?? null,
+    isAdmin: context.isAdmin,
+  });
 }
 
 export async function saveCalendarPreferencesAction(payload: {
