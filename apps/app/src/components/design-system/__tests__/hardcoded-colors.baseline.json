@@ -1,0 +1,63 @@
+{
+  "apps/app/src/components/app/mobile-header-leading.tsx": [
+    "#1A3C28",
+    "#1E472F",
+    "#2C5B3F",
+    "#FAF7EE"
+  ],
+  "apps/app/src/components/auth/auth-shell.tsx": [
+    "#B7CFC9",
+    "#D3E2DE",
+    "#FDFBF7"
+  ],
+  "apps/app/src/components/auth/google-sign-in-button.tsx": [
+    "#34A853",
+    "#4285F4",
+    "#EA4335",
+    "#FBBC05"
+  ],
+  "apps/app/src/components/brand/openministry-logo.tsx": [
+    "#0A0A0A",
+    "#264A3A",
+    "#E4E4E7",
+    "#F6F1E4",
+    "#FFFFFF"
+  ],
+  "apps/app/src/components/home/desktop-home-view.tsx": [
+    "#16231A",
+    "#1A3C28",
+    "#1E472F",
+    "#2C5B3F",
+    "#F1EADE",
+    "#FAF7EE"
+  ],
+  "apps/app/src/components/home/mobile-home-view.tsx": [
+    "#16231A",
+    "#1A3C28",
+    "#1E472F",
+    "#2C5B3F",
+    "#9EC8AB",
+    "#C7D9CC",
+    "#F1EADE",
+    "#FAF7EE"
+  ],
+  "apps/app/src/components/home/verse-of-the-day-widget.tsx": [
+    "#1A3C28",
+    "#1E472F",
+    "#24513A",
+    "#2C5B3F",
+    "#3F7A55",
+    "#C9A24B"
+  ],
+  "apps/app/src/components/settings/message-templates-card.tsx": [
+    "#005C4B",
+    "#53BDEB",
+    "#E5DDD5",
+    "#E7FFDB"
+  ],
+  "packages/ui/src/components/resilience-state.tsx": [
+    "#3D2B12",
+    "#7C561F",
+    "#FCE7B2"
+  ]
+}

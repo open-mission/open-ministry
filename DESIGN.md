@@ -26,6 +26,51 @@ Never like: **planilha pesada, rede social barulhenta ou dashboard genérico** *
 - **Logo e identidade da igreja (`apps/app/public/brand/`, `brand/page.tsx`, `PRODUCT.md`):** símbolo do livro sagrado com cruz central, variações minimal e completa (*"ORGANIZE. PLANEJE. SIRVA."*), além do nome e logo da própria igreja no topo do painel quando configurados.
 - **Arquivo de design (`pen.dev`):** `OpenMinistry.pen` (`DS OpenMinistry — Fundamentos`, `DS OpenMinistry — Componentes`, `DS OpenMinistry — Padrões`; sincronizado em `2026-11-21` com `globals.css` + **`63` de `63` componentes** em `design-sync.json`).
 
+## Santuário Editorial — tokens v2
+
+Fonte visual: `new-open-ministry.pen` (frames `2.1 · Desktop · Início · Panorama Semanal` e `1.1 · Mobile · Home do Voluntário / Membro`). A paleta é declarada **uma única vez** em `packages/ui/src/styles/santuario-tokens.css` (importado por caminho relativo em `globals.css`, porque o Turbopack não resolve CSS por `exports` de pacote), espelhada em `packages/ui/src/tokens/santuario-editorial.ts` (`SANTUARIO_PALETTE`, `SANTUARIO_CSS_VARIABLES`, `SANTUARIO_TYPOGRAPHY`, `SANTUARIO_CONTRAST`) e exposta ao Tailwind pelo bloco `@theme inline` de `apps/app/src/app/globals.css` (`bg-santuario-*`, `text-santuario-*`, `border-santuario-*`, `font-santuario-*`).
+
+| Token (CSS) | Claro | Escuro | Uso |
+| --- | --- | --- | --- |
+| `--santuario-pergaminho` | `#FAF9F6` | `#0F1413` | fundo de página |
+| `--santuario-alabastro` | `#F3F1EC` | `#171F1D` | superfície elevada/inset |
+| `--santuario-cartao` | `#FFFFFF` | `#171F1D` | cartões sobre pergaminho |
+| `--santuario-tinta` | `#151E1B` | `#F4F1EA` | texto primário |
+| `--santuario-tinta-suave` | `#626E69` | `#A3B1AC` | texto secundário |
+| `--santuario-tinta-tenue` | `#858980` | `#7F8C87` | kickers/legendas (só ≥ 14px bold) |
+| `--santuario-pinho` | `#1F4E46` | `#5EEAD4` | marca, ação primária |
+| `--santuario-pinho-suave` | `#E7F2EF` | `#16332D` | destaque verde discreto |
+| `--santuario-pinho-profundo` | `#14352F` | `#0D241F` | hero/CTA escuro |
+| `--santuario-ouro-sagrado` | `#D4A843` | `#E5A952` | acento editorial (fill, ícone, régua, badge) |
+| `--santuario-ouro-suave` | `#F6EDDA` | `#3A2C12` | fundo de destaque dourado |
+| `--santuario-menta` | `#7FD4C0` | `#7FD4C0` | acento sobre pinho |
+| `--santuario-ambar` / `-fundo` | `#B45309` / `#FEF3C7` | `#FBBF24` / `#422006` | atenção, pendências |
+| `--santuario-terra` / `-fundo` | `#C2593F` / `#FCECE7` | `#F87171` / `#3B1813` | erro, ação destrutiva |
+| `--santuario-sucesso` / `-fundo` | `#15803D` / `#DCFCE7` | `#4ADE80` / `#052E16` | confirmação, escala completa |
+| `--santuario-linha` | `#E7E5E0` | `rgb(255 255 255 / 0.12)` | bordas e divisores |
+| `--santuario-esqueleto` | `#EAE3D7` | `#24302C` | skeleton de carregamento |
+
+**Tipografia.** `--santuario-fonte-display` = `Fraunces` (títulos editoriais), `--santuario-fonte-corpo` = `Inter` (texto de interface, carregada em `layout.tsx` como `--font-inter`) e `--santuario-fonte-mono` = `JetBrains Mono` (números, horários, cifras e código). O corpo do app continua em `Geist` (`--font-sans`) até a migração tela a tela; `Inter` entra pela Home.
+
+**Contraste (WCAG AA).** Verificado por teste (`santuario-tokens.test.ts`) sobre `SANTUARIO_CONTRAST`:
+
+| Par | Contraste | Requisito |
+| --- | --- | --- |
+| `#151E1B` sobre `#FAF9F6` | 16.2:1 | AA texto |
+| `#626E69` sobre `#FAF9F6` | 5.0:1 | AA texto |
+| `#151E1B` sobre `#F3F1EC` | 15.1:1 | AA texto |
+| `#626E69` sobre `#F3F1EC` | 4.7:1 | AA texto |
+| `#FAF9F6` sobre `#1F4E46` | 8.9:1 | AA texto |
+| `#151E1B` sobre `#D4A843` | 7.7:1 | AA texto |
+| `#F4F1EA` / `#A3B1AC` sobre `#0F1413` | 16.5:1 / 8.4:1 | AA texto (dark) |
+| `#E5A952` sobre `#0F1413` | 9.0:1 | AA texto (dark) |
+
+**Proibido:** `--santuario-ouro-sagrado` como **texto** em superfície clara (`#D4A843` sobre `#FFFFFF` = 2.21:1 e sobre `#FAF9F6` = 2.10:1). No tema claro, ouro é fill/ícone/régua/badge; texto sobre ouro usa `--santuario-tinta`. No tema escuro o token é `#E5A952` e passa AA como texto.
+
+**Regras de migração.** (1) A fatia de fundação não altera pixel nenhum: os antigos `--editorial-*` passam a derivar de `var(--santuario-*)` quando o valor é idêntico, e `--editorial-paper` (`#F4EFE6`), `--background`, `--card` e `--primary` seguem com os valores anteriores até a tela ser desenhada. (2) Tela nova ou redesenhada usa só `santuario-*`; nenhum hex literal novo é aceito — o teste `hardcoded-colors.baseline.json` trava a lista atual e falha em qualquer cor nova. (3) Fora do escopo dos tokens: e-mails transacionais (`apps/app/src/lib/email`) e o PDF de cronograma têm paleta própria por decisão registrada.
+
+**Sem mudança nos padrões.** O padrão híbrido de modais (`Drawer` para sheets independentes, `Sheet side="bottom"` para fluxos encadeados, ambos `rounded-t-xl` / `max-h-[85dvh]`) e os estados `ST.1`–`ST.6` (`loading-state`, `error-state`, `resilience-state`, `empty-state`, `feedback-toast`) seguem valendo sem alteração; os tokens novos apenas alimentam as cores que eles já usavam.
+
 ## References
 - **Planning Center** (`PRODUCT.md`) — aproveitar: o modelo de culto recorrente com escala por função e a leitura rápida de "quem serve quando"; evitar: densidade de tabelas, jargão de ERP e cara de painel corporativo.
 - **Voluts** (`PRODUCT.md`) — aproveitar: leveza, linguagem próxima e foco no membro pelo celular; evitar: excesso de decoração de marca, feed/curtidas e qualquer ruído de rede social.
@@ -63,6 +108,8 @@ Never like: **planilha pesada, rede social barulhenta ou dashboard genérico** *
 - `2026-11-27` — Definido e desenhado no `OpenMinistry.pen` (pranchas `Nota`, `H.1`–`H.4`, Light e Dark, via `craft` + `craft-states` + autocrítica `craft-critique`) o padrão **Header Scaffold Dinâmico (Mobile iOS & Desktop)**: (1) **Nível 1 (Navigation Bar)** no mobile sem botão de voltar, título `Fraunces` + nome da igreja, ação primária circular `+` e `Sino`/`Avatar`; (2) **Nível 1B (Menu Explorar)** no mobile **com botão `← Voltar` (`44×44px`)**, título da área e `Sino`/`Avatar`; (3) **Nível 2 (Página Interna / Detalhe — padrão iOS)** no mobile com `← Voltar`, título em 1 linha truncado e apenas ações contextuais da página (**sem `Sino`/`Avatar`** concorrendo no topo); (4) **Nível 3 (Modo Imersivo / Palco)** com barra mínima de saída e controles de culto; (5) **Desktop** mantendo barra global minimalista no Nível 1 + botão `← Voltar para <Pai>` contextual no Nível 2. Aguardando autorização para implementar o componente unificado de Scaffold no código.
 
 - `2026-11-27` — Onda F0 (`feat/v2-frontend-wave-f0`): aplicados tokens `"Santuário Editorial"` (`--editorial-paper`, `--editorial-pine`, `--editorial-pine-soft`, `--editorial-pine-dark`, `--editorial-gold`, `--editorial-amber`, `--editorial-terra`, `--editorial-mint`, `--editorial-skeleton`, `JetBrains Mono` via `--font-mono` e `packages/ui/src/tokens/santuario-editorial.ts`), sidebar desktop canônica ajustada para `236px` (`14.75rem`), mapa centralizado de consolidação `24 → 15` rotas (`route-consolidation.ts`) e primitivos globais de estado `ST.1`–`ST.6` em `packages/ui` (`loading-state`, `error-state`, `resilience-state`, `empty-state`, `feedback-toast`) com re-exports finos em `apps/app/src/components/ui/*`.
+
+- `2026-11-30` — **Fatia 1 da Fase 2 — tokens Santuário Editorial** (`feat/design-tokens-santuario`): paleta canônica singular em `packages/ui/src/styles/santuario-tokens.css` (Pergaminho `#FAF9F6`/`#0F1413`, Alabastro `#F3F1EC`/`#171F1D`, Ouro Sagrado `#D4A843`/`#E5A952` + apoio), espelho tipado e de contraste em `packages/ui/src/tokens/santuario-editorial.ts`, `@theme inline` mapeando `santuario-*`, e `Inter` carregada como `--font-inter` (consumida só via `--santuario-fonte-corpo`). Zero mudança de pixel: `--editorial-*` passaram a derivar dos tokens novos apenas quando o hex era idêntico; `--editorial-paper`, `--background`, `--card` e `--primary` intocados. Regressão em `santuario-tokens.test.ts` + `hardcoded-colors.baseline.json` (falha em qualquer cor literal nova). Padrão Drawer/Sheet e `ST.1`–`ST.6` sem alteração.
 
 ## Open questions
 - **Convergência entre cópias de UI (`packages/ui` vs `apps/app/src/components/ui` vs `apps/site`):** `packages/ui/src/components` (`63` arquivos) é a fonte oficial, mas `apps/app` hoje faz `774` imports em `257` arquivos de `apps/app/src/components/ui` (onde já existe `drawer.tsx` com `DrawerNestedContext` e `max-h-[85dvh]`). Falta executar a convergência em branch de código: sincronizar `drawer.tsx` + visual de `sheet.tsx` para `packages/ui`, trocar imports internos `@/components/ui/*` de `packages/ui` por relativos e escolher entre ponte (`re-export`) ou migração direta dos imports nos apps (e alinhar a redação da seção de modais no `AGENTS.md`).

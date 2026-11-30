@@ -1,0 +1,81 @@
+/**
+ * Santuário Editorial — paleta canônica (v2).
+ *
+ * Fonte da verdade visual: `new-open-ministry.pen` (variables + frames
+ * `2.1 · Desktop · Início · Panorama Semanal` e `1.1 · Mobile · Home do
+ * Voluntário / Membro`).
+ *
+ * Este arquivo é a única declaração da paleta. Ele é importado por
+ * `apps/app/src/app/globals.css` (antes do bloco `@theme inline`) e os
+ * utilitários Tailwind (`bg-santuario-pergaminho`, `text-santuario-tinta-…`)
+ * são gerados a partir dele.
+ *
+ * Contrato da fatia 1: nenhum valor legado (`--editorial-*`, `--background`,
+ * `--card`) muda aqui. A migração dos componentes antigos para os tokens novos
+ * acontece tela a tela, para não haver salto visual escondido em um PR de
+ * fundação.
+ */
+
+:root {
+  /* Superfícies */
+  --santuario-pergaminho: #faf9f6; /* fundo de página */
+  --santuario-alabastro: #f3f1ec; /* superfície elevada/inset */
+  --santuario-cartao: #ffffff; /* cartão sobre pergaminho */
+
+  /* Texto */
+  --santuario-tinta: #151e1b; /* texto primário */
+  --santuario-tinta-suave: #626e69; /* texto secundário (AA em alabastro) */
+  --santuario-tinta-tenue: #858980; /* legendas/kickers (apenas >= 14px bold) */
+
+  /* Marca */
+  --santuario-pinho: #1f4e46; /* verde-floresta primário */
+  --santuario-pinho-suave: #e7f2ef; /* fundo de destaque verde */
+  --santuario-pinho-profundo: #14352f; /* hero/CTA escuro */
+  --santuario-ouro-sagrado: #d4a843; /* acento editorial */
+  --santuario-ouro-suave: #f6edda; /* fundo de destaque dourado */
+  --santuario-menta: #7fd4c0; /* acento sobre pinho */
+
+  /* Estados */
+  --santuario-ambar: #b45309;
+  --santuario-ambar-fundo: #fef3c7;
+  --santuario-terra: #c2593f;
+  --santuario-terra-fundo: #fcece7;
+  --santuario-sucesso: #15803d;
+  --santuario-sucesso-fundo: #dcfce7;
+
+  /* Estrutura */
+  --santuario-linha: #e7e5e0; /* bordas e divisores */
+  --santuario-esqueleto: #eae3d7; /* placeholders de carregamento */
+
+  /* Tipografia */
+  --santuario-fonte-display: var(--font-display); /* Fraunces */
+  --santuario-fonte-corpo: var(--font-inter, var(--font-sans)); /* Inter */
+  --santuario-fonte-mono: var(--font-mono); /* JetBrains Mono */
+}
+
+.dark {
+  --santuario-pergaminho: #0f1413;
+  --santuario-alabastro: #171f1d;
+  --santuario-cartao: #171f1d;
+
+  --santuario-tinta: #f4f1ea;
+  --santuario-tinta-suave: #a3b1ac;
+  --santuario-tinta-tenue: #7f8c87;
+
+  --santuario-pinho: #5eead4;
+  --santuario-pinho-suave: #16332d;
+  --santuario-pinho-profundo: #0d241f;
+  --santuario-ouro-sagrado: #e5a952;
+  --santuario-ouro-suave: #3a2c12;
+  --santuario-menta: #7fd4c0;
+
+  --santuario-ambar: #fbbf24;
+  --santuario-ambar-fundo: #422006;
+  --santuario-terra: #f87171;
+  --santuario-terra-fundo: #3b1813;
+  --santuario-sucesso: #4ade80;
+  --santuario-sucesso-fundo: #052e16;
+
+  --santuario-linha: rgb(255 255 255 / 0.12);
+  --santuario-esqueleto: #24302c;
+}

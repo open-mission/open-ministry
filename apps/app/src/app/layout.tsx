@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Geist, JetBrains_Mono } from "next/font/google";
+import { Fraunces, Geist, Inter, JetBrains_Mono } from "next/font/google";
 import { Suspense } from "react";
 
 import { QueryProvider } from "@/components/providers/query-provider";
@@ -20,6 +20,14 @@ const geist = Geist({
 const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
+});
+
+// Santuário Editorial: Inter é o texto de interface do design v2. Fica exposta
+// como `--font-inter` e só é consumida via `--santuario-fonte-corpo`, para que
+// a troca aconteça tela a tela (a Home da fatia 2 é a primeira).
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
 });
 
 const jetbrainsMono = JetBrains_Mono({
@@ -62,6 +70,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         "font-sans",
         geist.variable,
         fraunces.variable,
+        inter.variable,
         jetbrainsMono.variable,
       )}
     >
