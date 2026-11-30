@@ -13,7 +13,7 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import type { PasskeyViewItem } from "@/app/actions/settings";
+import type { PasskeyViewItem } from "@/lib/settings-view-types";
 import { apiV1 } from "@/lib/api-v1";
 import {
   AlertDialog,

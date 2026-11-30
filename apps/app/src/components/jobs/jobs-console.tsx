@@ -19,7 +19,6 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import { retryBackgroundJobAction } from "@/app/actions/jobs";
 import type { BackgroundJobRecord } from "@/lib/jobs/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,8 +27,12 @@ import { StandardEmptyState } from "@/components/ui/empty-state";
 import { toastActionError } from "@/components/ui/feedback-toast";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
-import { deleteJobV1, listJobsV1 } from "@/lib/api-v1/operations-endpoints";
+import { ApiV1Error, getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import {
+  deleteJobV1,
+  listJobsV1,
+  retryJobV1,
+} from "@/lib/api-v1/operations-endpoints";
 
 type JobsConsoleProps = {
   initialJobs: BackgroundJobRecord[];
@@ -92,9 +95,20 @@ export function JobsConsole({ initialJobs }: JobsConsoleProps) {
 
   const handleRetry = (jobId: string) => {
     startTransition(async () => {
-      const res = await retryBackgroundJobAction(jobId);
-      if (res.error) {
-        toast.error(res.error);
+      try {
+        await retryJobV1(jobId);
+      } catch (error) {
+        if (error instanceof ApiV1Error && error.status === 409) {
+          toast.error(
+            "Só é possível repetir tarefas que falharam. Atualize a lista.",
+          );
+          return;
+        }
+        toastActionError({
+          message: "Não foi possível repetir a tarefa.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleRetry(jobId),
+        });
         return;
       }
       toast.success("Tarefa reiniciada na fila!");

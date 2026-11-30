@@ -11,7 +11,7 @@ import {
   SmartphoneIcon,
 } from "lucide-react";
 
-import type { SessionItem } from "@/app/actions/settings";
+import type { SessionItem } from "@/lib/settings-view-types";
 import { apiV1, ApiV1RequestError } from "@/lib/api-v1";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

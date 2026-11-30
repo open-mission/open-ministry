@@ -5,7 +5,6 @@ import { connection } from "next/server";
 import { Suspense, type ReactNode } from "react";
 import { ArrowLeftIcon, MapPinIcon, RepeatIcon } from "lucide-react";
 
-import { getEventUnavailablePeopleAction } from "@/app/actions/availability";
 import { EventActionsMenu } from "@/components/events/event-actions-menu";
 import { EventTabs } from "@/components/events/event-tabs";
 import { PlanEditor } from "@/components/events/plan-editor";
@@ -34,7 +33,16 @@ import {
 import type { EventRecord } from "@/lib/events";
 import { eventKindLabels, type EventKind } from "@/lib/event-options";
 import { requireOrganizationContext } from "@/lib/organizations";
+import {
+  formatDateToYYYYMMDD,
+  getPeriodFromDate,
+} from "@/lib/availability";
 import { listPeopleSummary } from "@/lib/people";
+import { apiV1Server } from "@/lib/api-v1-server";
+import {
+  buildEventUnavailability,
+  type TeamAvailabilityEntry,
+} from "@/lib/event-unavailability";
 import { personDisplayImage } from "@/lib/person-format";
 import { can, canAnyDepartment } from "@/lib/permissions/service";
 import { listSongs } from "@/lib/songs";
@@ -171,7 +179,16 @@ async function EventContent({
     listDepartmentOptions(organization.id),
     listDepartmentsByIds(organization.id, actingDepartmentIds),
     listPeopleSummary(organization.id),
-    getEventUnavailablePeopleAction(event.id, event.startsAt),
+    apiV1Server<TeamAvailabilityEntry[]>(
+      `/availability/team?from=${formatDateToYYYYMMDD(event.startsAt)}&to=${formatDateToYYYYMMDD(event.startsAt)}`,
+    )
+      .then((entries) =>
+        buildEventUnavailability(entries, {
+          date: formatDateToYYYYMMDD(event.startsAt),
+          period: getPeriodFromDate(event.startsAt),
+        }),
+      )
+      .catch(() => ({})),
     listSongs(organization.id),
     event.seriesId
       ? getSeriesOccurrenceCount(organization.id, event.seriesId)
