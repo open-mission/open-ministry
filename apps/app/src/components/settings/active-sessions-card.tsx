@@ -11,11 +11,8 @@ import {
   SmartphoneIcon,
 } from "lucide-react";
 
-import {
-  revokeOtherSessionsAction,
-  revokeSessionAction,
-  type SessionItem,
-} from "@/app/actions/settings";
+import type { SessionItem } from "@/app/actions/settings";
+import { apiV1, ApiV1RequestError } from "@/lib/api-v1";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,15 +59,15 @@ export function ActiveSessionsCard({ initialSessions }: ActiveSessionsCardProps)
   async function handleRevokeSession(sessionId: string) {
     setRevokingId(sessionId);
     try {
-      const res = await revokeSessionAction(sessionId);
-      if (!res.success) {
-        toast.error(res.error || "Não foi possível revogar a sessão.");
-        return;
-      }
+      await apiV1(`/settings/sessions/${sessionId}`, { method: "DELETE" });
       toast.success("Sessão desconectada com sucesso.");
       setSessions((prev) => prev.filter((s) => s.id !== sessionId));
-    } catch {
-      toast.error("Erro ao revogar sessão.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiV1RequestError
+          ? error.message
+          : "Erro ao revogar sessão.",
+      );
     } finally {
       setRevokingId(null);
     }
@@ -79,15 +76,18 @@ export function ActiveSessionsCard({ initialSessions }: ActiveSessionsCardProps)
   async function handleRevokeOtherSessions() {
     setRevokingOthers(true);
     try {
-      const res = await revokeOtherSessionsAction();
-      if (!res.success) {
-        toast.error(res.error || "Não foi possível revogar outras sessões.");
-        return;
+      const others = sessions.filter((item) => !item.isCurrent);
+      for (const item of others) {
+        await apiV1(`/settings/sessions/${item.id}`, { method: "DELETE" });
       }
       toast.success("Todos os outros dispositivos foram desconectados.");
       setSessions((prev) => prev.filter((s) => s.isCurrent));
-    } catch {
-      toast.error("Erro ao desconectar outros dispositivos.");
+    } catch (error) {
+      toast.error(
+        error instanceof ApiV1RequestError
+          ? error.message
+          : "Erro ao desconectar outros dispositivos.",
+      );
     } finally {
       setRevokingOthers(false);
     }

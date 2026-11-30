@@ -5,6 +5,18 @@
  * mesmas permissões das telas. Concentra o tratamento do envelope
  * `{ data }` / `{ error }` para que nenhuma tela precise repetir isso.
  */
+export class ApiV1RequestError extends Error {
+  status: number;
+  code?: string;
+
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiV1RequestError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export async function apiV1<T>(
   path: string,
   init?: RequestInit & { json?: unknown },
@@ -25,11 +37,11 @@ export async function apiV1<T>(
     | null;
 
   if (!response.ok) {
-    const message =
-      payload?.error?.message ?? "Não foi possível concluir a ação.";
-    const error = new Error(message) as Error & { code?: string };
-    error.code = payload?.error?.code;
-    throw error;
+    throw new ApiV1RequestError(
+      payload?.error?.message ?? "Não foi possível concluir a ação.",
+      response.status,
+      payload?.error?.code,
+    );
   }
 
   return payload?.data as T;
