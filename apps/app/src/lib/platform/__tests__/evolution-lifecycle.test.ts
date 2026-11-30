@@ -46,6 +46,7 @@ const {
   getEvolutionInstanceStatus,
   disconnectEvolutionInstance,
   deleteEvolutionInstance,
+  validateEvolutionInstanceToken,
 } = await import("@/lib/evolution-api");
 
 function json(body: unknown, status = 200) {
@@ -241,6 +242,37 @@ describe("ciclo de vida Evolution Go", () => {
     expect(blockedUrl.passkeyOpenUrl).toBeUndefined();
   });
 
+  it("rejeita link de passkey fora do WhatsApp Web (allowlist de host)", async () => {
+    const rejected = [
+      "https://evil.test/passkey?session=1",
+      "https://web.whatsapp.com.evil.test/passkey",
+      "https://user@web.whatsapp.com/passkey",
+      "https://user:pass@web.whatsapp.com/passkey",
+      "http://web.whatsapp.com/passkey",
+      "javascript:alert(1)",
+      "data:text/html,<script>alert(1)</script>",
+    ];
+
+    for (const candidate of rejected) {
+      responder = async () => json({ data: { passkeyOpenUrl: candidate } });
+      const result = await getEvolutionInstanceQr({
+        apiUrl: BASE.apiUrl,
+        instanceToken: "instance-token",
+        retryDelaysMs: [],
+      });
+      expect(result.passkeyOpenUrl).toBeUndefined();
+    }
+
+    responder = async () =>
+      json({ data: { passkeyOpenUrl: "https://faq.whatsapp.com/passkey" } });
+    const allowedSubdomain = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      retryDelaysMs: [],
+    });
+    expect(allowedSubdomain.passkeyOpenUrl).toBe("https://faq.whatsapp.com/passkey");
+  });
+
   it("tenta novamente até a Evolution publicar o QR Code", async () => {
     let attempt = 0;
     responder = async () => {
@@ -261,9 +293,12 @@ describe("ciclo de vida Evolution Go", () => {
     expect(attempt).toBe(2);
   });
 
-  it("devolve a mensagem da Evolution quando o QR não está pronto", async () => {
+  it("não devolve o corpo de erro da Evolution ao chamador", async () => {
     responder = async () =>
-      json({ error: "no QR code available. Please wait a moment and try again" }, 400);
+      json(
+        { error: "internal: postgres://admin:secret@10.0.0.5/evolution unavailable" },
+        400,
+      );
 
     const result = await getEvolutionInstanceQr({
       apiUrl: BASE.apiUrl,
@@ -272,7 +307,9 @@ describe("ciclo de vida Evolution Go", () => {
     });
 
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("no QR code available");
+    expect(result.error).toBe("Falha ao obter QR Code (HTTP 400).");
+    expect(result.error).not.toContain("postgres://");
+    expect(result.error).not.toContain("10.0.0.5");
   });
 
   it("retorna status conectado com telefone", async () => {
@@ -304,5 +341,64 @@ describe("ciclo de vida Evolution Go", () => {
     expect(calls[0].init?.body).toBeUndefined();
     expect(calls[1].url).toContain("/instance/delete/igreja-1");
     expect(calls[1].init?.method).toBe("DELETE");
+  });
+
+  it("valida o token de /instance/all com GET /instance/status antes de aceitar", async () => {
+    responder = async () => json({ data: { state: "close" } });
+    const valid = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "igreja-1",
+    });
+    expect(valid).toBe(true);
+    expect(calls[0].url).toBe("https://evo.example.com/instance/status");
+    const headers = calls[0].init?.headers as Record<string, string>;
+    expect(headers.apikey).toBe("instance-token");
+    expect(headers.instanceId).toBe("igreja-1");
+
+    responder = async () => json({ message: "unauthorized" }, 401);
+    const invalid = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "token-de-outra-igreja",
+      instanceName: "igreja-1",
+    });
+    expect(invalid).toBe(false);
+  });
+
+  it("revalida a resolução DNS no runtime antes de qualquer fetch", async () => {
+    const original = process.env.NODE_ENV;
+    calls.length = 0;
+    responder = async () => json({ data: [] });
+    try {
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: "production",
+        configurable: true,
+        writable: true,
+      });
+      // `.invalid` nunca resolve: o guard roda no momento do uso, não só no save.
+      const listed = await listEvolutionInstances({
+        apiUrl: "https://blocked-host.invalid",
+        globalApiKey: "global-secret",
+      });
+      expect(listed.ok).toBe(false);
+      expect(listed.error).toBe("Host da API não permitido.");
+      expect(calls).toHaveLength(0);
+    } finally {
+      Object.defineProperty(process.env, "NODE_ENV", {
+        value: original,
+        configurable: true,
+        writable: true,
+      });
+    }
+  });
+
+  it("nenhum fetch do ciclo de vida escapa do helper evolutionFetch", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const source = readFileSync(
+      join(process.cwd(), "src/lib/evolution/instance-lifecycle.ts"),
+      "utf8",
+    );
+    expect(source).not.toMatch(/[^\w.]fetch\(/);
   });
 });

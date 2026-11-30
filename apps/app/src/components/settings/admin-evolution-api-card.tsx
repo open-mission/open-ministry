@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { sanitizeWhatsAppWebUrl } from "@/lib/whatsapp-web-url";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
@@ -59,21 +60,14 @@ const DATA_IMAGE_QR_RE =
 const STRICT_BASE64_RE =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$/;
 
+/**
+ * Mesma allowlist do servidor: só o próprio WhatsApp Web. Um provedor
+ * comprometido não consegue transformar "Abrir WhatsApp Web" em phishing.
+ */
 export function normalizePasskeyOpenUrl(
   raw: string | null | undefined,
 ): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  try {
-    const parsed = new URL(trimmed);
-    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
-      return null;
-    }
-    return parsed.toString();
-  } catch {
-    return null;
-  }
+  return sanitizeWhatsAppWebUrl(raw);
 }
 
 /**

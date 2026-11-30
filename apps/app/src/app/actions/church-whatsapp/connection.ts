@@ -16,6 +16,7 @@ import {
   createEvolutionInstance,
   getEvolutionInstanceQr,
   listEvolutionInstances,
+  validateEvolutionInstanceToken,
 } from "@/lib/evolution-api";
 import { encryptSecret, decryptSecret } from "@/lib/secret-crypto";
 import {
@@ -29,8 +30,9 @@ import {
 
 /**
  * A Evolution responde HTTP 500 quando o nome já existe (o erro interno é
- * genérico), então cada tentativa usa um nome único. Mantemos o prefixo
- * legível por igreja e um sufixo curto aleatório.
+ * genérico), então cada tentativa usa um nome único. O slug entra apenas como
+ * rótulo legível: a identidade do recurso é o nome completo gravado no canal,
+ * nunca um prefixo derivado do slug (que a própria igreja pode editar).
  */
 function buildChurchWhatsAppInstanceName(slug: string): string {
   const base = `om-${slug}`.slice(0, 51);
@@ -58,25 +60,42 @@ async function provisionChurchWhatsAppInstance({
 }: {
   organizationId: string;
   slug: string;
-  channel: { id: string } | null;
+  channel: { id: string; instanceName?: string | null } | null;
   platform: { apiUrl: string; globalApiKey: string };
 }): Promise<ChurchWhatsAppProvisionResult> {
   const secret = randomUUID();
   const hook = webhookUrl(secret);
 
-  // Se a instância já foi criada na Evolution (por uma tentativa anterior ou
-  // pelo admin), adotamos ela em vez de criar outra e colidir com o nome.
-  const listed = await listEvolutionInstances({
-    apiUrl: platform.apiUrl,
-    globalApiKey: platform.globalApiKey,
-  });
-  const prefix = `om-${slug}-`;
-  const existing = listed.instances.find(
-    (item) => item.name.startsWith(prefix) && Boolean(item.token),
-  );
+  // Só reaproveitamos a instância que já está gravada neste canal, casando o
+  // NOME EXATO. Comparar por prefixo de slug permitiria que outra igreja
+  // adotasse a instância de uma vítima editando o próprio slug.
+  const storedName = channel?.instanceName?.trim() || null;
+  let instanceName: string | null = null;
+  let token: string | null = null;
+  if (storedName) {
+    const listed = await listEvolutionInstances({
+      apiUrl: platform.apiUrl,
+      globalApiKey: platform.globalApiKey,
+    });
+    const candidate = listed.instances.find(
+      (item) => item.name === storedName && Boolean(item.token),
+    );
+    // O token de `/instance/all` não é confiável: só é usado depois de uma
+    // chamada autenticada que prove que a instância responde.
+    if (
+      candidate?.token &&
+      (await validateEvolutionInstanceToken({
+        apiUrl: platform.apiUrl,
+        instanceToken: candidate.token,
+        instanceName: storedName,
+      }))
+    ) {
+      instanceName = storedName;
+      token = candidate.token;
+    }
+  }
 
-  const instanceName = existing?.name ?? buildChurchWhatsAppInstanceName(slug);
-  let token = existing?.token;
+  instanceName = instanceName ?? buildChurchWhatsAppInstanceName(slug);
   if (!token) {
     const created = await createEvolutionInstance({
       apiUrl: platform.apiUrl,
@@ -85,7 +104,7 @@ async function provisionChurchWhatsAppInstance({
       webhookUrl: hook,
     });
     if (!created.ok) return { ok: false, error: created.error };
-    token = created.instanceToken;
+    token = created.instanceToken ?? null;
     if (!token) {
       return { ok: false, error: "A Evolution não devolveu o token da instância." };
     }
