@@ -29,6 +29,7 @@ let decryptSecretImpl: (
 let evolutionInstances: { name: string; token: string }[] = [];
 let qrStatus = 200;
 let connectStatus = 200;
+let qrBodyOverride: Record<string, unknown> | null = null;
 
 beforeEach(() => {
   platformConfig = DEFAULT_PLATFORM_CONFIG;
@@ -37,6 +38,7 @@ beforeEach(() => {
   evolutionInstances = [];
   qrStatus = 200;
   connectStatus = 200;
+  qrBodyOverride = null;
 });
 
 mock.module("@/lib/organizations", () => ({
@@ -80,7 +82,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const body = url.endsWith("/instance/all")
     ? { data: evolutionInstances }
     : url.endsWith("/instance/qr")
-      ? { data: { qrcode: "QRBASE64" } }
+      ? (qrBodyOverride ?? { data: { qrcode: "QRBASE64" } })
       : url.endsWith("/instance/connect")
         ? { message: "success" }
         : url.includes("/instance/create")
@@ -482,5 +484,38 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(update).not.toBeNull();
     expect(update?.instanceName).toMatch(/^om-igreja-pcm-[0-9a-f]{8}$/);
     expect(update?.instanceToken).toBe("enc:token-criado");
+  });
+
+  it("propaga passkeyStage e passkeyOpenUrl na criação e renovação sem retornar erro", async () => {
+    entitlementsEnabled = true;
+    channel = null;
+    qrBodyOverride = {
+      data: {
+        passkeyStage: "waiting_browser",
+        passkeyOpenUrl: "https://web.whatsapp.com/passkey-login?token=xyz",
+      },
+    };
+
+    const created = await createChurchWhatsAppInstanceAction();
+    expect(created.ok).toBe(true);
+    expect(created.passkeyStage).toBe("waiting_browser");
+    expect(created.passkeyOpenUrl).toBe(
+      "https://web.whatsapp.com/passkey-login?token=xyz",
+    );
+
+    channel = {
+      id: "ch-passkey",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-12345678",
+      instanceToken: "enc:token",
+      webhookSecret: "secret-1",
+      managedByPlatform: true,
+    };
+    const refreshed = await refreshChurchWhatsAppQrAction();
+    expect(refreshed.ok).toBe(true);
+    expect(refreshed.passkeyStage).toBe("waiting_browser");
+    expect(refreshed.passkeyOpenUrl).toBe(
+      "https://web.whatsapp.com/passkey-login?token=xyz",
+    );
   });
 });
