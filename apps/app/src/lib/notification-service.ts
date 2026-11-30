@@ -6,6 +6,10 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { remember } from "@/lib/cache";
 import {
+  assertChannelOwnsInstance,
+  markChannelNeedsRepair,
+} from "@/lib/evolution/ownership";
+import {
   sendEvolutionTextMessage,
   type EvolutionConfig,
 } from "@/lib/evolution-api";
@@ -107,6 +111,22 @@ export async function getOrganizationEvolutionConfig(
 
         const platformConfig = await getPlatformEvolutionConfig();
         if (!platformConfig || !channel.instanceToken) return empty;
+        // Gate de posse: envio por notificação só usa a instância se ela
+        // responder e o nome exposto bater com o gravado no canal. Em
+        // divergência, marca o canal para novo pareamento e não envia.
+        const ownership = await assertChannelOwnsInstance({
+          channel,
+          apiUrl: platformConfig.apiUrl,
+          globalApiKey: platformConfig.globalApiKey,
+        });
+        if (!ownership.ok) {
+          console.error("Canal WhatsApp sem posse confirmada; envio bloqueado", {
+            organizationId,
+            reason: ownership.reason,
+          });
+          await markChannelNeedsRepair(organizationId, channel.id);
+          return empty;
+        }
         return {
           channel,
           source: "platform",

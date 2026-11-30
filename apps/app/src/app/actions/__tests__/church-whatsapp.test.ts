@@ -175,12 +175,103 @@ afterAll(() => {
   globalThis.fetch = realFetch;
 });
 
+mock.module("@/lib/notification-service", () => ({
+  getOrganizationEvolutionConfig: async () => ({
+    channel,
+    config: channel
+      ? {
+          apiUrl: "https://evo.example.com",
+          apiKey: "INSTANCE_TOKEN",
+          instanceName: String(channel.instanceName),
+        }
+      : null,
+  }),
+}));
+
 const {
   getChurchWhatsAppViewAction,
   createChurchWhatsAppInstanceAction,
   refreshChurchWhatsAppQrAction,
   toggleChurchWhatsAppActiveAction,
+  disconnectChurchWhatsAppInstanceAction,
+  sendChurchWhatsAppTestMessageAction,
 } = await import("@/app/actions/church-whatsapp");
+
+describe("posse da instância no envio e na desconexão", () => {
+  const ownershipError =
+    "A instância do WhatsApp não pertence a esta igreja. Gere um novo QR Code para reconectar com segurança.";
+
+  function ownedChannel(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "ch-posse",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-abc12345",
+      instanceToken: "enc:token",
+      webhookSecret: "secret-1",
+      managedByPlatform: true,
+      ...overrides,
+    };
+  }
+
+  it("não envia teste quando o nome da instância diverge", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    statusBody = { data: { Connected: true, Name: "om-outra-igreja-999" } };
+    channel = ownedChannel({ instanceName: "om-igreja-pcm-antigo" });
+
+    const result = await sendChurchWhatsAppTestMessageAction("11999998888");
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe(ownershipError);
+    expect(fetchCalls.some((call) => call.url.endsWith("/send/text"))).toBe(false);
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.isActive).toBe(false);
+    expect(update?.lastError).toBe(ownershipError);
+  });
+
+  it("rejeita token igual à chave global sem nenhuma chamada de rede", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    decryptSecretImpl = (value) => (value ? "GLOBAL_SECRET_DO_NOT_LEAK" : null);
+    channel = ownedChannel();
+
+    const result = await sendChurchWhatsAppTestMessageAction("11999998888");
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe(ownershipError);
+    expect(fetchCalls).toHaveLength(0);
+  });
+
+  it("não desconecta quando o nome da instância diverge", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    statusBody = { data: { Connected: true, Name: "om-outra-igreja-999" } };
+    channel = ownedChannel({ instanceName: "om-igreja-pcm-antigo" });
+
+    const result = await disconnectChurchWhatsAppInstanceAction();
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toBe(ownershipError);
+    expect(fetchCalls.some((call) => call.url.endsWith("/instance/logout"))).toBe(false);
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.isActive).toBe(false);
+    expect(update?.lastError).toBe(ownershipError);
+  });
+
+  it("desconecta quando a posse é confirmada", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    channel = ownedChannel();
+
+    const result = await disconnectChurchWhatsAppInstanceAction();
+
+    expect(result.ok).toBe(true);
+    expect(fetchCalls.some((call) => call.url.endsWith("/instance/logout"))).toBe(true);
+  });
+});
 
 describe("WhatsApp gerenciado da igreja", () => {
   it("estado bloqueado não expõe campos técnicos", async () => {

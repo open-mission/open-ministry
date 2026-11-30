@@ -10,13 +10,22 @@ import {
 } from "@/lib/platform/entitlements";
 import { checkRateLimit, RATE_LIMIT_RULES } from "@/lib/rate-limit";
 import { getPlatformEvolutionConfig } from "@/lib/platform/evolution-config";
+// Importa os módulos de implementação (não o barrel): outras suítes mockam
+// `@/lib/evolution-api` no mesmo processo e o override alcançaria estas ações.
+import {
+  formatPhoneNumberForEvolution,
+  sendEvolutionTextMessage,
+} from "@/lib/evolution/messaging";
 import {
   disconnectEvolutionInstance,
-  formatPhoneNumberForEvolution,
   getEvolutionInstanceStatus,
-  sendEvolutionTextMessage,
-} from "@/lib/evolution-api";
+} from "@/lib/evolution/instance-lifecycle";
 import { decryptSecret } from "@/lib/secret-crypto";
+import {
+  assertChannelOwnsInstance,
+  CHANNEL_OWNERSHIP_ERROR,
+  markChannelNeedsRepair,
+} from "@/lib/evolution/ownership";
 import {
   findChurchWhatsAppChannel,
   requireChurchAdmin,
@@ -152,13 +161,28 @@ export async function disconnectChurchWhatsAppInstanceAction(): Promise<{
   const platform = await getPlatformEvolutionConfig();
   const token = channel ? decryptSecret(channel.instanceToken) : null;
   if (channel?.instanceName && platform && token) {
-    const result = await disconnectEvolutionInstance({
+    // Desconectar derruba o pareamento da instância: só faz sentido se ela
+    // pertence mesmo a esta igreja. Divergência = não desconecta o número alheio.
+    const ownership = await assertChannelOwnsInstance({
+      channel,
       apiUrl: platform.apiUrl,
       globalApiKey: platform.globalApiKey,
-      instanceToken: token,
-      instanceName: channel.instanceName,
     });
-    if (!result.ok) return { ok: false, error: result.error };
+    if (!ownership.ok) {
+      if (ownership.reason !== "legacy_channel") {
+        await markChannelNeedsRepair(context.organization.id, channel.id);
+        await invalidateOrganizationEntitlements(context.organization.id);
+        return { ok: false, error: CHANNEL_OWNERSHIP_ERROR };
+      }
+    } else {
+      const result = await disconnectEvolutionInstance({
+        apiUrl: platform.apiUrl,
+        globalApiKey: platform.globalApiKey,
+        instanceToken: token,
+        instanceName: channel.instanceName,
+      });
+      if (!result.ok) return { ok: false, error: result.error };
+    }
   }
 
   await db
@@ -197,6 +221,23 @@ export async function sendChurchWhatsAppTestMessageAction(
   }
   if (!(await requireWhatsAppEntitlement(context.organization.id))) {
     return { ok: false, error: "Recurso não liberado no plano da igreja." };
+  }
+
+  // Não enviar pelo número de outra igreja: posse verificada antes do envio.
+  const [channel, platform] = await Promise.all([
+    findChurchWhatsAppChannel(context.organization.id),
+    getPlatformEvolutionConfig(),
+  ]);
+  if (channel?.instanceName && platform) {
+    const ownership = await assertChannelOwnsInstance({
+      channel,
+      apiUrl: platform.apiUrl,
+      globalApiKey: platform.globalApiKey,
+    });
+    if (!ownership.ok && ownership.reason !== "legacy_channel") {
+      await markChannelNeedsRepair(context.organization.id, channel.id);
+      return { ok: false, error: CHANNEL_OWNERSHIP_ERROR };
+    }
   }
 
   const formatted = formatPhoneNumberForEvolution(recipientPhone);
