@@ -102,6 +102,22 @@ Todo modal de formulário (criação/edição), confirmação ou visualização 
 - **Fonte dos componentes**: `@/components/ui/*` são apenas re-exports finos de `@openministry/ui`; a implementação (e a fonte da verdade visual) vive em `packages/ui`.
 - **Detecção de Dispositivo**: utilize o hook `useIsMobile()` de `@/hooks/use-mobile` (re-export de `@openministry/ui/hooks/use-mobile`).
 
+## Bancos de Dados e Migrations (Neon)
+
+Bancos deste projeto (identificadores públicos — **nunca** credenciais):
+
+- **Produção / aplicação:** projeto Neon `open-ministry` (`delicate-firefly-32175564`), branch `development` (`br-holy-truth-bb9hmcnq`). É o banco com o schema completo e o histórico de migrations corrente.
+- **Snapshot legado:** projeto `divine-snow-54254303` (`OpenMinistry`, branch `production`) está congelado em 07/11/2026 e **não** é usado pela aplicação. Nunca aplicar migration nele pensando que é produção.
+- O banco local do `dev:local` continua sendo o Postgres do `docker-compose` com `NEON_LOCAL=true`.
+
+Regras:
+
+- **Antes de qualquer `bun run db:migrate`**, rode `bun run db:status`. Ele mostra host, database, role, quantas migrations estão aplicadas, quais estão pendentes e se há hash no banco sem arquivo no repositório. É somente leitura e não imprime a connection string.
+- Em automação/verificação use `bun run db:status -- --check`: sai com código `1` quando há migration pendente ou histórico divergente.
+- Se aparecer `unknownApplied`, **pare** e reconcilie o histórico antes de migrar — não aplique migrations "no escuro".
+- A URL do banco vem sempre do `.env`/ambiente; nunca cole connection string em comando, issue, PR ou log.
+- Migrations são imutáveis depois de aplicadas: correção entra como novo arquivo.
+
 ## Notas de Versão e Modal de Novidades (Changelog)
 
 Sempre que uma nova release for preparada ou publicada:
