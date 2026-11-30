@@ -1,6 +1,4 @@
-import {
-  cleanEvolutionUrl,
-} from "./url-safety";
+import { evolutionFetch } from "./http";
 
 /** Cliente de mensagens e resolução de instância da Evolution (config legada por EvolutionConfig). */
 export type EvolutionConfig = {
@@ -56,22 +54,21 @@ export async function resolveEvolutionInstanceToken(
   instance?: ResolvedEvolutionInstance;
   error?: string;
 }> {
-  const baseUrl = cleanEvolutionUrl(config.apiUrl);
   const key = config.apiKey.trim();
   const targetName = config.instanceName.trim().toLowerCase();
 
   // 1. Check if the provided key is an instance token (/instance/status)
   try {
-    const statusRes = await fetch(`${baseUrl}/instance/status`, {
-      method: "GET",
-      headers: {
-        apikey: key,
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(6000),
+    // URL validada no runtime pelo evolutionFetch (também no caminho legado).
+    const statusOutcome = await evolutionFetch({
+      apiUrl: config.apiUrl,
+      path: "/instance/status",
+      init: { method: "GET", headers: { apikey: key } },
+      timeoutMs: 6000,
     });
+    const statusRes = statusOutcome.ok ? statusOutcome.response : null;
 
-    if (statusRes.ok) {
+    if (statusRes?.ok) {
       const data = await statusRes.json().catch(() => null);
       if (data?.data?.Connected !== undefined || data?.message === "success") {
         return {
@@ -90,16 +87,15 @@ export async function resolveEvolutionInstanceToken(
 
   // 2. Check if the provided key is a global key (/instance/all)
   try {
-    const allRes = await fetch(`${baseUrl}/instance/all`, {
-      method: "GET",
-      headers: {
-        apikey: key,
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(6000),
+    const allOutcome = await evolutionFetch({
+      apiUrl: config.apiUrl,
+      path: "/instance/all",
+      init: { method: "GET", headers: { apikey: key } },
+      timeoutMs: 6000,
     });
+    const allRes = allOutcome.ok ? allOutcome.response : null;
 
-    if (allRes.ok) {
+    if (allRes?.ok) {
       const data = await allRes.json().catch(() => null);
       const list: {
         id?: string;
@@ -167,7 +163,6 @@ export async function checkEvolutionConnection({
     return { ok: false, error: "Configurações da Evolution API incompletas." };
   }
 
-  const baseUrl = cleanEvolutionUrl(apiUrl);
   const key = apiKey.trim();
   const trimmedName = instanceName.trim();
 
@@ -205,20 +200,21 @@ export async function checkEvolutionConnection({
     }
 
     // 2. Fallback to Evolution API Node.js endpoints
-    const nodeRes = await fetch(
-      `${baseUrl}/instance/connectionState/${encodeURIComponent(trimmedName)}`,
-      {
+    const nodeOutcome = await evolutionFetch({
+      apiUrl,
+      path: `/instance/connectionState/${encodeURIComponent(trimmedName)}`,
+      init: {
         method: "GET",
         headers: {
           apikey: key,
           "Content-Type": "application/json",
         },
-        redirect: "error",
-        signal: AbortSignal.timeout(6000),
       },
-    );
+      timeoutMs: 6000,
+    });
+    const nodeRes = nodeOutcome.ok ? nodeOutcome.response : null;
 
-    if (nodeRes.ok) {
+    if (nodeRes?.ok) {
       const data = await nodeRes.json().catch(() => ({}));
       const state =
         data?.instance?.state ||
@@ -236,16 +232,15 @@ export async function checkEvolutionConnection({
     }
 
     // 3. Fallback: try fetching instances in Node.js Evolution API
-    const fetchRes = await fetch(`${baseUrl}/instance/fetchInstances`, {
-      method: "GET",
-      headers: {
-        apikey: key,
-      },
-      redirect: "error",
-      signal: AbortSignal.timeout(6000),
+    const fetchOutcome = await evolutionFetch({
+      apiUrl,
+      path: "/instance/fetchInstances",
+      init: { method: "GET", headers: { apikey: key } },
+      timeoutMs: 6000,
     });
+    const fetchRes = fetchOutcome.ok ? fetchOutcome.response : null;
 
-    if (fetchRes.ok) {
+    if (fetchRes?.ok) {
       const instances = await fetchRes.json().catch(() => []);
       const list = Array.isArray(instances) ? instances : [];
       const match = list.find(
@@ -311,8 +306,6 @@ export async function sendEvolutionTextMessage({
     return { ok: false, error: "Mensagem vazia." };
   }
 
-  const baseUrl = cleanEvolutionUrl(config.apiUrl);
-
   // 1. Try Evolution API Go (/send/text)
   try {
     let effectiveToken = config.apiKey.trim();
@@ -321,19 +314,31 @@ export async function sendEvolutionTextMessage({
       effectiveToken = resolved.instance.effectiveToken;
     }
 
-    const goRes = await fetch(`${baseUrl}/send/text`, {
-      method: "POST",
-      headers: {
-        apikey: effectiveToken,
-        "Content-Type": "application/json",
+    const goOutcome = await evolutionFetch({
+      apiUrl: config.apiUrl,
+      path: "/send/text",
+      init: {
+        method: "POST",
+        headers: {
+          apikey: effectiveToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          number,
+          text: text.trim(),
+        }),
       },
-      body: JSON.stringify({
-        number,
-        text: text.trim(),
-      }),
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
+      timeoutMs: 12000,
     });
+    if (!goOutcome.ok) {
+      // URL bloqueada/config inválida: não há fallback útil, falha fechado.
+      if (goOutcome.reason !== "network") {
+        console.error("Envio WhatsApp bloqueado:", goOutcome.error);
+        return { ok: false, error: "Não foi possível enviar a mensagem. Tente novamente." };
+      }
+      throw new Error(goOutcome.error);
+    }
+    const goRes = goOutcome.response;
 
     if (goRes.ok) {
       const data = await goRes.json().catch(() => ({}));
@@ -370,19 +375,27 @@ export async function sendEvolutionTextMessage({
   // 2. Fallback to Evolution API Node.js (/message/sendText/:instance)
   try {
     const instance = encodeURIComponent(config.instanceName.trim());
-    const nodeRes = await fetch(`${baseUrl}/message/sendText/${instance}`, {
-      method: "POST",
-      headers: {
-        apikey: config.apiKey.trim(),
-        "Content-Type": "application/json",
+    const nodeOutcome = await evolutionFetch({
+      apiUrl: config.apiUrl,
+      path: `/message/sendText/${instance}`,
+      init: {
+        method: "POST",
+        headers: {
+          apikey: config.apiKey.trim(),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          number,
+          text: text.trim(),
+        }),
       },
-      body: JSON.stringify({
-        number,
-        text: text.trim(),
-      }),
-      redirect: "error",
-      signal: AbortSignal.timeout(12000),
+      timeoutMs: 12000,
     });
+    if (!nodeOutcome.ok) {
+      console.error("Envio WhatsApp bloqueado:", nodeOutcome.error);
+      return { ok: false, error: "Não foi possível enviar a mensagem. Tente novamente." };
+    }
+    const nodeRes = nodeOutcome.response;
 
     if (nodeRes.ok) {
       const data = await nodeRes.json().catch(() => ({}));

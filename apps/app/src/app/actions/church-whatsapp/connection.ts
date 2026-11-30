@@ -88,6 +88,7 @@ async function provisionChurchWhatsAppInstance({
         apiUrl: platform.apiUrl,
         instanceToken: candidate.token,
         instanceName: storedName,
+        globalApiKey: platform.globalApiKey,
       }))
     ) {
       instanceName = storedName;
@@ -235,6 +236,25 @@ export async function refreshChurchWhatsAppQrAction(): Promise<ChurchWhatsAppPro
   // cifrado na linha existente.
   const token = decryptSecret(channel.instanceToken);
   if (!token) {
+    return provisionChurchWhatsAppInstance({
+      organizationId: context.organization.id,
+      slug: context.organization.slug,
+      channel,
+      platform,
+    });
+  }
+
+  // Revalidação de posse a cada renovação: um canal que já foi vítima do
+  // sequestro por prefixo pode ter o token/nome da vítima gravados. Se a
+  // instância não responde ou responde por outro nome, força novo provisionamento
+  // em vez de conectar com a instância alheia.
+  const ownsInstance = await validateEvolutionInstanceToken({
+    apiUrl: platform.apiUrl,
+    instanceToken: token,
+    instanceName: channel.instanceName,
+    globalApiKey: platform.globalApiKey,
+  });
+  if (!ownsInstance) {
     return provisionChurchWhatsAppInstance({
       organizationId: context.organization.id,
       slug: context.organization.slug,

@@ -1,4 +1,4 @@
-import { cleanEvolutionUrl } from "./url-safety";
+import { evolutionFetch } from "./http";
 import {
   resolveEvolutionInstanceToken,
   type EvolutionConfig,
@@ -16,7 +16,6 @@ export async function configureEvolutionWebhook({
     return { ok: false, error: "Configurações da Evolution API incompletas." };
   }
 
-  const baseUrl = cleanEvolutionUrl(config.apiUrl);
   let effectiveToken = config.apiKey.trim();
   const trimmedName = config.instanceName.trim();
 
@@ -44,21 +43,21 @@ export async function configureEvolutionWebhook({
 
     // 1. Try /webhook/set/{instanceName}
     try {
-      const setRes = await fetch(
-        `${baseUrl}/webhook/set/${encodeURIComponent(trimmedName)}`,
-        {
+      const setOutcome = await evolutionFetch({
+        apiUrl: config.apiUrl,
+        path: `/webhook/set/${encodeURIComponent(trimmedName)}`,
+        init: {
           method: "POST",
           headers: {
             apikey: effectiveToken,
             "Content-Type": "application/json",
           },
           body: JSON.stringify(payload),
-          redirect: "error",
-          signal: AbortSignal.timeout(8000),
         },
-      );
+        timeoutMs: 8000,
+      });
 
-      if (setRes.ok) {
+      if (setOutcome.ok && setOutcome.response.ok) {
         return { ok: true };
       }
     } catch {
@@ -67,23 +66,26 @@ export async function configureEvolutionWebhook({
 
     // 2. Try /instance/connect fallback (for pure Evolution Go instance connect)
     try {
-      const connectRes = await fetch(`${baseUrl}/instance/connect`, {
-        method: "POST",
-        headers: {
-          apikey: effectiveToken,
-          "Content-Type": "application/json",
-          instanceId: trimmedName,
+      const connectOutcome = await evolutionFetch({
+        apiUrl: config.apiUrl,
+        path: "/instance/connect",
+        init: {
+          method: "POST",
+          headers: {
+            apikey: effectiveToken,
+            "Content-Type": "application/json",
+            instanceId: trimmedName,
+          },
+          body: JSON.stringify({
+            webhookUrl,
+            subscribe: ["ALL"],
+            immediate: true,
+          }),
         },
-        body: JSON.stringify({
-          webhookUrl,
-          subscribe: ["ALL"],
-          immediate: true,
-        }),
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
+        timeoutMs: 8000,
       });
 
-      if (connectRes.ok) {
+      if (connectOutcome.ok && connectOutcome.response.ok) {
         return { ok: true };
       }
     } catch {
@@ -91,9 +93,10 @@ export async function configureEvolutionWebhook({
     }
 
     // 3. Try Node.js Evolution endpoint format
-    const nodeRes = await fetch(
-      `${baseUrl}/webhook/set/${encodeURIComponent(trimmedName)}`,
-      {
+    const nodeOutcome = await evolutionFetch({
+      apiUrl: config.apiUrl,
+      path: `/webhook/set/${encodeURIComponent(trimmedName)}`,
+      init: {
         method: "POST",
         headers: {
           apikey: config.apiKey.trim(),
@@ -113,19 +116,25 @@ export async function configureEvolutionWebhook({
             ],
           },
         }),
-        redirect: "error",
-        signal: AbortSignal.timeout(8000),
       },
-    );
+      timeoutMs: 8000,
+    });
+
+    if (!nodeOutcome.ok) {
+      return { ok: false, error: "Não foi possível registrar o webhook no servidor Evolution." };
+    }
+    const nodeRes = nodeOutcome.response;
 
     if (nodeRes.ok) {
       return { ok: true };
     }
 
+    // Corpo do upstream fica só no log interno (pode conter dados internos).
     const errText = await nodeRes.text().catch(() => "");
+    if (errText) console.error(`[evolution] webhook set HTTP ${nodeRes.status}: ${errText.slice(0, 200)}`);
     return {
       ok: false,
-      error: `Não foi possível registrar o webhook no servidor Evolution (${nodeRes.status}): ${errText || nodeRes.statusText}`,
+      error: `Não foi possível registrar o webhook no servidor Evolution (HTTP ${nodeRes.status}).`,
     };
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Erro desconhecido";

@@ -30,6 +30,7 @@ let evolutionInstances: { name: string; token: string }[] = [];
 let qrStatus = 200;
 let connectStatus = 200;
 let statusStatus = 200;
+let statusBody: Record<string, unknown> = { data: { state: "close" } };
 let qrBodyOverride: Record<string, unknown> | null = null;
 
 beforeEach(() => {
@@ -40,6 +41,7 @@ beforeEach(() => {
   qrStatus = 200;
   connectStatus = 200;
   statusStatus = 200;
+  statusBody = { data: { state: "close" } };
   qrBodyOverride = null;
 });
 
@@ -84,7 +86,7 @@ globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
   const body = url.endsWith("/instance/all")
     ? { data: evolutionInstances }
     : url.endsWith("/instance/status")
-      ? { data: { state: "close" } }
+      ? statusBody
       : url.endsWith("/instance/qr")
       ? (qrBodyOverride ?? { data: { qrcode: "QRBASE64" } })
       : url.endsWith("/instance/connect")
@@ -512,6 +514,59 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(update?.instanceName).toMatch(/^om-igreja-pcm-[0-9a-f]{8}$/);
     const serialized = JSON.stringify(result) + JSON.stringify(update);
     expect(serialized).not.toContain("token-ilegivel");
+  });
+
+  it("reprovisiona quando o provedor reporta outro nome de instância", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    // O status responde com o token gravado, mas o nome exposto não bate com o
+    // nome que o canal diz possuir: posse não confirmada.
+    statusBody = { data: { Connected: true, Name: "om-outra-igreja-999" } };
+    channel = {
+      id: "ch-sequestrado",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-antigo",
+      instanceToken: "enc:token-alheio",
+      webhookSecret: "secret-1",
+      managedByPlatform: true,
+    };
+
+    const result = await refreshChurchWhatsAppQrAction();
+
+    // Força provisionamento novo em vez de conectar com a instância alheia.
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
+    const connectCall = fetchCalls.find((call) => call.url.includes("/instance/connect"));
+    const headers = (connectCall?.init?.headers ?? {}) as Record<string, string>;
+    expect(headers.apikey).toBe("token-criado");
+    expect(result.ok).toBe(true);
+
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.instanceName).toMatch(/^om-igreja-pcm-[0-9a-f]{8}$/);
+    expect(update?.instanceName).not.toBe("om-igreja-pcm-antigo");
+    expect(update?.instanceToken).toBe("enc:token-criado");
+  });
+
+  it("reprovisiona quando o status do token gravado não responde", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    statusStatus = 401;
+    channel = {
+      id: "ch-morto",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-abc12345",
+      instanceToken: "enc:token-morto",
+      webhookSecret: "secret-1",
+      managedByPlatform: true,
+    };
+
+    const result = await refreshChurchWhatsAppQrAction();
+
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(true);
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.instanceToken).toBe("enc:token-criado");
+    expect(JSON.stringify(result) + JSON.stringify(update)).not.toContain("token-morto");
   });
 
   it("salva nome e token no banco mesmo se o connect falhar", async () => {
