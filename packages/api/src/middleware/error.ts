@@ -37,5 +37,12 @@ export function handleApiError(error: unknown, c: Context<ApiEnv>): Response {
   if (status >= 500) {
     console.error(`[api] ${code} requestId=${requestId}`, error);
   }
+  if (status === 429) {
+    c.header("Cache-Control", "no-store");
+    const retryAfter = details?.retryAfterSeconds;
+    if (typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0) {
+      c.header("Retry-After", String(Math.ceil(retryAfter)));
+    }
+  }
   return c.json(errorResponse(code, message, requestId, details), status as 400);
 }

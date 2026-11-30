@@ -5,8 +5,14 @@ Router Hono portátil (Web Standard `Request`/`Response`), montado no Next em
 `next/*` em `packages/core` e `packages/api`.
 
 - Spec OpenAPI **3.1.0** gerada automaticamente: `GET /api/v1/openapi.json`
-- Scalar: `/api/docs` (inclui a spec v1, a legada e o schema do Better Auth)
+- Scalar: `/api/docs` (inclui a spec v1 e o schema do Better Auth)
 - Health: `GET /api/v1/health`
+
+## Fronteira arquitetural
+
+- **Todo REST de negócio vive em `/api/v1/*`** (`packages/api` + `packages/core`).
+- **Server Actions (`apps/app/src/app/actions/*`)** atuam apenas como BFF interno do frontend Next.js.
+- **`apps/app/src/app/api/*` (fora de `v1/`)** mantém apenas infraestrutura e callbacks de terceiros: `auth/[...all]`, `health`, `docs`, `uploadthing`, `webhooks/*`, `jobs/*` e `workflows/*`. Não adicione novas rotas REST de domínio fora de `/api/v1/*`.
 
 ## Autenticação dual
 
@@ -105,9 +111,13 @@ alcançadas por join com a tabela pai do tenant.
 | POST/PATCH/DELETE | `/plans/{eventId}/items`, `/plans/items/{id}`, `/plans/{eventId}/order` | `plans:write` | Builder; exige módulo `schedules` ativo e liderança/admin |
 | GET/POST/DELETE | `/plans/templates`, `/plans/{eventId}/template`, `/plans/templates/{id}` | `plans:read|write` | Templates reutilizáveis por igreja |
 | GET/POST | `/plans/{eventId}/export`, `/plans/{eventId}/import` | `plans:read|write` | JSON v1; import sem vínculo de pessoas |
+| GET | `/plans/{eventId}/pdf` | `plans:read` | Stream PDF síncrono autenticado do cronograma |
 | POST | `/plans/{eventId}/share`, `/plans/{eventId}/pdf` | `plans:write` | Token público (renovação/revogação) e job PDF via `JobPort` |
 | GET | `/share/plans/{token}` | público | Só campos litúrgicos; token ativo e com até 365 dias |
-| GET/POST/DELETE | `/rehearsals`, `/rehearsals/{id}` | `rehearsals:read|write` | Exige módulo ativo na igreja **e** no departamento |
+| GET | `/share/plans/{token}/pdf` | público | PDF do cronograma compartilhado (exige `allowPdf`, rate limit por IP) |
+| GET | `/calendar/feed/{token}` | público | Feed ICS pessoal por token (rate limit por IP, ETag/304, `noindex`) |
+| GET/POST/PATCH/DELETE | `/rehearsals`, `/rehearsals/{id}` | `rehearsals:read\|write` | Exige módulo ativo na igreja **e** no departamento |
+| GET/PUT/POST | `/departments/{id}/rehearsals/alerts` | `rehearsals:read\|write` | Regras de lembrete de ensaio do departamento (POST restaura padrão) |
 | GET/POST | `/rehearsals/{id}/attendance` | `rehearsals:read|write` | Presença (marcação só líder/admin) |
 
 Todas as queries usam `organizationId`; tabelas sem a coluna (`event_plan_item`,
@@ -123,6 +133,7 @@ com RLS por `current_user_org_ids()`.
 | :--- | :--- | :--- | :--- |
 | GET | `/songs` | `music:read` | Busca por `search`/`tone`/`tag`/`collection`, ordenação por `title`/`sortOrder` |
 | GET | `/songs/collections` | `music:read` | Coleções distintas da igreja |
+| GET | `/songs/usage`, `/songs/{id}/usage` | `music:read` | Resumo de uso nos cultos e histórico recente |
 | GET | `/songs/{id}` | `music:read` | Detalhe do catálogo |
 | POST | `/songs` | `music:write` | Admin ou líder de departamento com módulo `music` ativo |
 | PATCH/DELETE | `/songs/{id}` | `music:write` | Admin (política `updateSong`/`deleteSong` da igreja) |
@@ -146,7 +157,8 @@ já cobre catálogo, notas e formação.
 | Área | Rotas | Escopo |
 | :--- | :--- | :--- |
 | Comunicação | \`GET /notifications\`, \`GET /notifications/unread-count\`, \`POST /notifications/{id}/read\`, \`POST /notifications/read-all\` | \`communication:read\` / \`communication:write\` |
-| Comunicação | \`POST /announcements\`, \`GET/POST/DELETE /communication/templates\`, \`GET /communication/logs/whatsapp\`, \`GET /communication/logs/emails\`, \`POST /communication/whatsapp/{id}/retry\` | \`communication:read\` / \`communication:write\` |
+| Comunicação | \`POST /announcements\`, \`GET/POST/DELETE /communication/templates\`, \`GET /communication/logs/whatsapp\`, \`GET /communication/whatsapp/logs\`, \`GET /communication/logs/emails\`, \`POST /communication/whatsapp/{id}/retry\` | \`communication:read\` / \`communication:write\` |
+| Offline | \`GET /offline-data\` | \`me:read\` | Pacote offline consolidado do membro autenticado |
 | Tarefas | \`GET/POST /tasks\`, \`GET/PATCH/DELETE /tasks/{id}\`, \`POST /tasks/{id}/status\`, \`POST /tasks/{id}/pin\`, \`PUT /tasks/order\`, \`GET /tasks/{id}/audit\` | \`tasks:read\` / \`tasks:write\` |
 | Bíblia | \`GET /bible/verse-of-the-day\` | \`bible:read\` |
 | Jobs | \`GET /jobs\`, \`GET/DELETE /jobs/{id}\` | \`jobs:read\` / \`jobs:write\` |

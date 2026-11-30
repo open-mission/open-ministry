@@ -91,6 +91,15 @@ export const listDeliveryLogsSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+export const listWhatsappLogsSchema = z.object({
+  status: z.string().trim().max(40).optional(),
+  type: z.string().trim().max(40).optional(),
+  search: z.string().trim().max(120).optional(),
+  batchId: z.string().trim().min(1).max(120).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export const deliveryIdSchema = z.string().min(1);
 export const templateIdSchema = z.string().min(1);
 export const retryDeliverySchema = z.object({

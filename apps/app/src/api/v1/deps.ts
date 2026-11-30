@@ -34,6 +34,12 @@ import {
   createDrizzlePlanRepository,
   createDrizzleAttendanceRepository,
   createDrizzleSongRepository,
+  createOfflineBundleAdapter,
+  createCalendarFeedAdapter,
+  createPlanPdfAdapter,
+  createDrizzleRehearsalAlertsPort,
+  createDrizzleWhatsappLogsPort,
+  createDrizzleSongUsagePort,
 } from "./adapters/drizzle";
 import { createLyricsSearchAdapter } from "./adapters/lyrics";
 import { createYouVersionAdapter } from "./adapters/youversion";
@@ -79,11 +85,18 @@ export async function createV1Context(request: Request): Promise<{
   // The claim `org_id` is only used after confirming an active membership.
   const bearer = session ? null : await resolveBearerIdentity(request);
 
-  // Anonymous visitors still need the real plan repository for /share/plans/{token};
-  // every other module stays unavailable because no identity is resolved.
+  // Anonymous visitors still need the real plan, planPdf, calendarFeed and rateLimiter
+  // adapters for /share/plans/{token}* and /calendar/feed/{token}; every other module
+  // stays unavailable because no identity is resolved.
   if (!session && !bearer) {
     return {
-      deps: createAppDeps({ clock: systemClock, plans: createDrizzlePlanRepository() }),
+      deps: createAppDeps({
+        clock: systemClock,
+        plans: createDrizzlePlanRepository(),
+        planPdf: createPlanPdfAdapter(),
+        calendarFeed: createCalendarFeedAdapter(),
+        rateLimiter: createSharedRateLimitPort(),
+      }),
       identity: null,
     };
   }
@@ -203,12 +216,18 @@ export async function createV1Context(request: Request): Promise<{
     departments: createDrizzleDepartmentRepository(),
     availability: createDrizzleAvailabilityRepository(),
     events: createDrizzleEventRepository(),
+    calendarFeed: createCalendarFeedAdapter(),
     schedules: createDrizzleScheduleRepository(),
     plans: createDrizzlePlanRepository(),
+    planPdf: createPlanPdfAdapter(),
     attendance: createDrizzleAttendanceRepository(),
+    rehearsalAlerts: createDrizzleRehearsalAlertsPort(),
     songs: createDrizzleSongRepository(),
+    songUsage: createDrizzleSongUsagePort(),
     lyrics: createLyricsSearchAdapter(),
     communication: createDrizzleCommunicationRepository(clock),
+    whatsappLogs: createDrizzleWhatsappLogsPort(),
+    offline: createOfflineBundleAdapter(),
     tasks: createDrizzleTaskRepository(clock),
     youVersion: createYouVersionAdapter(),
     jobs: createDrizzleJobRepository(),

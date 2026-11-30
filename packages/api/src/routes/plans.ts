@@ -4,8 +4,10 @@ import {
   deletePlanItem,
   deleteTemplate,
   exportPlan,
+  getAuthenticatedPlanPdf,
   getPlan,
   getPublicPlan,
+  getPublicPlanPdf,
   importPlan,
   listTemplates,
   reorderPlanItems,
@@ -16,6 +18,7 @@ import {
   type AppDeps,
 } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { extractClientIp } from "../http/client-ip";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
 import { data } from "./schemas";
@@ -219,6 +222,33 @@ export function registerPlanRoutes(
 
   app.openapi(
     createRoute({
+      method: "get",
+      path: "/plans/{eventId}/pdf",
+      tags: ["Plans"],
+      summary: "Stream liturgical plan PDF for authenticated organization members",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: z.object({ eventId: z.string() }) },
+      responses: {
+        200: { description: "PDF stream" },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const doc = await getAuthenticatedPlanPdf(deps, c.get("identity").actor, c.req.param("eventId"));
+      return new Response(doc.stream as BodyInit, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${doc.filename}"`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    },
+  );
+
+  app.openapi(
+    createRoute({
       method: "post",
       path: "/plans/{eventId}/pdf",
       tags: ["Plans"],
@@ -244,5 +274,33 @@ export function registerPlanRoutes(
       responses: { 200: { description: "Public plan", content: jsonContent(data(z.unknown())) }, ...errorResponses },
     }),
     async (c) => c.json({ data: await getPublicPlan(deps, c.req.param("token")) }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/share/plans/{token}/pdf",
+      tags: ["Plans"],
+      summary: "Public liturgical plan PDF by share token",
+      security: [],
+      request: { params: z.object({ token: z.string().min(1) }) },
+      responses: {
+        200: { description: "PDF stream" },
+        ...errorResponses,
+      },
+    }),
+    async (c) => {
+      const clientIp = extractClientIp(c.req.raw.headers);
+      const doc = await getPublicPlanPdf(deps, c.req.param("token"), clientIp);
+      return new Response(doc.stream as BodyInit, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `inline; filename="${doc.filename}"`,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      });
+    },
   );
 }

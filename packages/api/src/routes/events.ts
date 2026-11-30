@@ -3,6 +3,7 @@ import {
   deleteEvent,
   eventSchema,
   getEvent,
+  getPersonalCalendarFeed,
   listEvents,
   listEventsSchema,
   updateEvent,
@@ -10,10 +11,23 @@ import {
   type AppDeps,
 } from "@openministry/core";
 import { createRoute, z, type OpenAPIHono } from "@hono/zod-openapi";
+import { extractClientIp } from "../http/client-ip";
 import { dualSecurity, errorResponses, jsonContent } from "../http/openapi";
 import { requireIdentity, requireTenant } from "../middleware/auth";
 import { data } from "./schemas";
 import type { ApiEnv, ApiOptions } from "../types";
+
+const CALENDAR_NOT_FOUND_HEADERS = {
+  "content-type": "text/plain; charset=utf-8",
+  "cache-control": "no-store",
+  "x-robots-tag": "noindex, nofollow",
+};
+
+async function sha256Hex(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
 const idParam = z.object({ id: z.string().min(1) });
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
@@ -125,5 +139,53 @@ export function registerEventRoutes(
           c.req.query("scope") === "series" ? "series" : "single",
         ),
       }),
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/calendar/feed/{token}",
+      tags: ["Events"],
+      summary: "Public personal calendar ICS feed by private token",
+      security: [],
+      request: { params: z.object({ token: z.string().min(1) }) },
+      responses: {
+        200: { description: "ICS calendar feed" },
+        304: { description: "Not modified" },
+        404: { description: "Calendar not found" },
+        429: { description: "Rate limited" },
+      },
+    }),
+    async (c) => {
+      const token = c.req.param("token");
+      const clientIp = extractClientIp(c.req.raw.headers);
+      const feed = await getPersonalCalendarFeed(deps, token, clientIp);
+      if (!feed) {
+        return new Response("Calendário não encontrado.", {
+          status: 404,
+          headers: CALENDAR_NOT_FOUND_HEADERS,
+        });
+      }
+
+      const etag = `"${await sha256Hex(feed.ics)}"`;
+      const headers = {
+        "content-type": "text/calendar; charset=utf-8",
+        "content-disposition": `inline; filename="${feed.fileName}"`,
+        "cache-control": "private, max-age=300",
+        etag,
+        "x-content-type-options": "nosniff",
+        "x-robots-tag": "noindex, nofollow",
+      };
+
+      const ifNoneMatch = c.req.header("if-none-match");
+      if (ifNoneMatch) {
+        const candidates = ifNoneMatch.split(",").map((value) => value.trim());
+        if (candidates.includes(etag) || candidates.includes("*")) {
+          return new Response(null, { status: 304, headers });
+        }
+      }
+
+      return new Response(feed.ics, { status: 200, headers });
+    },
   );
 }

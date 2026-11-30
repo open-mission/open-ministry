@@ -76,6 +76,11 @@ async function setup() {
   };
   const deps: CommunicationDeps = {
     communication,
+    whatsappLogs: {
+      async list() {
+        return { logs: [], total: 0 };
+      },
+    },
     permissions,
     mailer: { async send(message) { sent.email.push(message); } },
     whatsapp: { async send(message) { sent.whatsapp.push(message); } },

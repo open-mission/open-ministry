@@ -47,6 +47,13 @@ export function assertCanReadLogs(actor: ActorContext): void {
   throw forbiddenError("Only church administrators can read delivery logs.");
 }
 
+/** WhatsApp message logs allow church admins (org-wide) or department leaders (scoped to led departments). */
+export function assertCanReadWhatsappLogs(actor: ActorContext): readonly string[] | undefined {
+  if (isOrganizationAdmin(actor)) return undefined;
+  if (actor.ledDepartmentIds.length > 0) return actor.ledDepartmentIds;
+  throw forbiddenError("Only administrators or department leaders can read WhatsApp message logs.");
+}
+
 export function assertCanRetryDelivery(actor: ActorContext): void {
   requireNotImpersonating(actor);
   if (isOrganizationAdmin(actor)) return;
