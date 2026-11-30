@@ -1,4 +1,9 @@
-import { InMemoryRateLimiter, PUBLIC_SHARE_MAX_AGE_DAYS } from "@openministry/core";
+import {
+  InMemoryRateLimiter,
+  PUBLIC_SHARE_MAX_AGE_DAYS,
+  scopesForChurchRole,
+} from "@openministry/core";
+import type { JWK } from "jose";
 
 import { isBootstrapSuperAdminEmail } from "../../lib/platform/super-admin-emails";
 
@@ -73,4 +78,71 @@ export function maskStoredSecret(
   const plain = decrypt(secret);
   if (plain === null) return "••••";
   return plain.length <= 4 ? "••••" : `••••${plain.slice(-4)}`;
+}
+
+export type StoredJwkRow = {
+  id: string;
+  publicKey: string;
+  alg?: string | null;
+  expiresAt?: Date | null;
+};
+
+/** Hydrates Better Auth JWKS rows with `kid` (from `id`) and drops expired keys. */
+export function toLocalJwksKeys(
+  rows: readonly StoredJwkRow[],
+  now: Date = new Date(),
+): JWK[] {
+  const keys: JWK[] = [];
+  for (const row of rows) {
+    if (row.expiresAt && row.expiresAt.getTime() <= now.getTime()) continue;
+    try {
+      const parsed = JSON.parse(row.publicKey) as JWK;
+      if (!parsed || typeof parsed !== "object") continue;
+      keys.push({
+        ...parsed,
+        kid: parsed.kid ?? row.id,
+        ...(parsed.alg || !row.alg ? {} : { alg: row.alg }),
+      });
+    } catch {
+      continue;
+    }
+  }
+  return keys;
+}
+
+/** Builds signed JWT claims with verified church membership and least-privilege API scopes. */
+export function buildJwtClaimsPayload<
+  T extends { organizationId: string; role: string },
+>({
+  user,
+  activeOrganizationId,
+  memberships,
+}: {
+  user: { email: string; name: string };
+  activeOrganizationId: string | null | undefined;
+  memberships: readonly T[];
+}): {
+  email: string;
+  name: string;
+  org_id: string | null;
+  scopes: string[];
+} {
+  const membership = selectClaimedMembership(
+    memberships,
+    activeOrganizationId ?? null,
+  );
+  if (!membership) {
+    return {
+      email: user.email,
+      name: user.name,
+      org_id: null,
+      scopes: [],
+    };
+  }
+  return {
+    email: user.email,
+    name: user.name,
+    org_id: membership.organizationId,
+    scopes: [...scopesForChurchRole(toChurchRole(membership.role))],
+  };
 }
