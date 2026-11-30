@@ -12,6 +12,7 @@ import { DepartmentCoverageBoard } from "@/components/events/department-coverage
 import { EventFilters } from "@/components/events/event-filters";
 import { PastEventsSheet } from "@/components/events/past-events-sheet";
 import { ScheduleList } from "@/components/events/schedule-list";
+import { SchedulesGrid } from "@/components/schedules/schedules-grid";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -126,8 +127,11 @@ async function SchedulesContent({
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 min-w-0">
       <DomainSubtabs domain="cultos" />
       <header className="space-y-2">
+        <p className="text-[11px] font-semibold tracking-[0.14em] text-santuario-tinta-suave uppercase">
+          Cultos &amp; escalas · {organization.name}
+        </p>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="font-heading text-4xl leading-none tracking-tight">
+          <h1 className="font-santuario-display text-[30px] leading-tight font-semibold tracking-tight text-santuario-tinta">
             Escalas
           </h1>
           <PageInfo
@@ -167,6 +171,10 @@ async function SchedulesContent({
         </div>
       ) : (
         <>
+          <div className="hidden md:block">
+            <SchedulesGrid events={filteredUpcoming} />
+          </div>
+
           <DepartmentCoverageBoard
             departments={coverageBoard}
             eventsCount={upcoming.length}

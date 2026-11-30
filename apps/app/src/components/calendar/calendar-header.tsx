@@ -362,10 +362,17 @@ export function CalendarHeader({
             <SidebarTrigger className="hidden shrink-0 lg:inline-flex" />
           ) : null}
           <div className="min-w-0">
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground xl:text-3xl">
+            <p className="truncate text-[11px] font-semibold tracking-[0.14em] text-santuario-tinta-suave uppercase">
+              Agenda da igreja ·{" "}
+              {formatCalendarDate(currentDate, "MMMM 'de' yyyy", {
+                timeZone,
+                locale: ptBR,
+              })}
+            </p>
+            <h1 className="font-santuario-display text-2xl leading-tight font-semibold tracking-tight text-santuario-tinta xl:text-[30px]">
               {getPeriodLabel()}
             </h1>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-santuario-tinta-suave">
               <span>
                 {totalCount === 0
                   ? "Sem compromissos neste período"
