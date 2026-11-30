@@ -6,7 +6,7 @@ import { createLocalJWKSet, jwtVerify } from "jose";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 
-import { isActiveBan, selectClaimedMembership } from "../helpers";
+import { isActiveBan, selectClaimedMembership, toLocalJwksKeys } from "../helpers";
 
 export interface BearerIdentity {
   readonly userId: string;
@@ -33,15 +33,7 @@ export async function resolveBearerIdentity(request: Request): Promise<BearerIde
 
   try {
     const rows = await db.select().from(schema.jwks);
-    const keys = rows
-      .map((row) => {
-        try {
-          return JSON.parse(row.publicKey) as JsonWebKey;
-        } catch {
-          return null;
-        }
-      })
-      .filter((key): key is JsonWebKey => key !== null);
+    const keys = toLocalJwksKeys(rows);
     if (!keys.length) return null;
 
     const { payload } = await jwtVerify(token, createLocalJWKSet({ keys }), {
