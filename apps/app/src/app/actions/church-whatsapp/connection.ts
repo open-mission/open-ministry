@@ -37,9 +37,14 @@ function buildChurchWhatsAppInstanceName(slug: string): string {
   return `${base}-${randomUUID().slice(0, 8)}`;
 }
 
-type ChurchWhatsAppProvisionResult =
-  | { ok: true; qrCode?: string; pairingCode?: string }
-  | { ok: false; error?: string };
+type ChurchWhatsAppProvisionResult = {
+  ok: boolean;
+  qrCode?: string;
+  pairingCode?: string;
+  passkeyStage?: string;
+  passkeyOpenUrl?: string;
+  error?: string;
+};
 
 /**
  * Fluxo único de criação + pareamento da instância Evolution. Usado tanto na
@@ -130,20 +135,30 @@ async function provisionChurchWhatsAppInstance({
   // A Evolution Go publica o QR em /instance/qr; versões antigas já
   // devolviam o QR na resposta de connect.
   const qr =
-    connected.qrCode || connected.pairingCode
-      ? { ok: true as const, qrCode: connected.qrCode, pairingCode: connected.pairingCode }
+    connected.qrCode ||
+    connected.pairingCode ||
+    connected.passkeyStage ||
+    connected.passkeyOpenUrl
+      ? {
+          ok: true as const,
+          qrCode: connected.qrCode,
+          pairingCode: connected.pairingCode,
+          passkeyStage: connected.passkeyStage,
+          passkeyOpenUrl: connected.passkeyOpenUrl,
+        }
       : await getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
   if (!qr.ok) return { ok: false, error: qr.error ?? "Não foi possível obter o QR Code." };
 
-  return { ok: true, qrCode: qr.qrCode, pairingCode: qr.pairingCode };
+  return {
+    ok: true,
+    qrCode: qr.qrCode,
+    pairingCode: qr.pairingCode,
+    passkeyStage: qr.passkeyStage,
+    passkeyOpenUrl: qr.passkeyOpenUrl,
+  };
 }
 
-export async function createChurchWhatsAppInstanceAction(): Promise<{
-  ok: boolean;
-  qrCode?: string;
-  pairingCode?: string;
-  error?: string;
-}> {
+export async function createChurchWhatsAppInstanceAction(): Promise<ChurchWhatsAppProvisionResult> {
   const context = await requireChurchAdmin();
   if (!context) return { ok: false, error: "Apenas administradores podem criar a conexão." };
   const entitlements = await getOrganizationEntitlements(context.organization.id);
@@ -167,12 +182,7 @@ export async function createChurchWhatsAppInstanceAction(): Promise<{
   });
 }
 
-export async function refreshChurchWhatsAppQrAction(): Promise<{
-  ok: boolean;
-  qrCode?: string;
-  pairingCode?: string;
-  error?: string;
-}> {
+export async function refreshChurchWhatsAppQrAction(): Promise<ChurchWhatsAppProvisionResult> {
   const context = await requireChurchAdmin();
   if (!context) return { ok: false, error: "Sem permissão." };
   const decision = await checkRateLimit(
@@ -232,7 +242,15 @@ export async function refreshChurchWhatsAppQrAction(): Promise<{
     instanceName: channel.instanceName,
     webhookUrl: webhookUrl(webhookSecret),
   });
-  if (!result.ok || result.qrCode || result.pairingCode) return result;
+  if (
+    !result.ok ||
+    result.qrCode ||
+    result.pairingCode ||
+    result.passkeyStage ||
+    result.passkeyOpenUrl
+  ) {
+    return result;
+  }
 
   return getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
 }

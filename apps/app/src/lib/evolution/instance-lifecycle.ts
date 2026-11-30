@@ -15,6 +15,58 @@ function readToken(value: unknown): string | null {
   return null;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return value as Record<string, unknown>;
+  }
+  return null;
+}
+
+const EVOLUTION_GO_EVENTS = ["MESSAGE", "CONNECTION"] as const;
+
+export function sanitizePasskeyOpenUrl(value: unknown): string | undefined {
+  const raw = readToken(value);
+  if (!raw) return undefined;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      return undefined;
+    }
+    return parsed.toString();
+  } catch {
+    return undefined;
+  }
+}
+
+function extractEvolutionQrCode(
+  body: Record<string, unknown> | null,
+  includeTopLevelCode = false,
+): string | undefined {
+  const data = asRecord(body?.data);
+  return (
+    readToken(data?.qrcode) ??
+    readToken(data?.base64) ??
+    readToken(body?.qrcode) ??
+    readToken(body?.base64) ??
+    readToken(data?.code) ??
+    (includeTopLevelCode ? readToken(body?.code) : null) ??
+    undefined
+  );
+}
+
+function extractEvolutionPasskey(body: Record<string, unknown> | null): {
+  passkeyStage?: string;
+  passkeyOpenUrl?: string;
+} {
+  const data = asRecord(body?.data);
+  const passkeyStage =
+    readToken(data?.passkeyStage) ?? readToken(body?.passkeyStage) ?? undefined;
+  const passkeyOpenUrl =
+    sanitizePasskeyOpenUrl(data?.passkeyOpenUrl) ??
+    sanitizePasskeyOpenUrl(body?.passkeyOpenUrl);
+  return { passkeyStage, passkeyOpenUrl };
+}
+
 export type EvolutionHealthResult = {
   ok: boolean;
   latencyMs: number | null;
@@ -185,7 +237,7 @@ export async function createEvolutionInstance({
         name,
         token: instanceToken,
         webhook: webhookUrl,
-        webhookEvents: ["messages.upsert", "connection.update"],
+        webhookEvents: [...EVOLUTION_GO_EVENTS],
       }),
       redirect: "error",
       signal: AbortSignal.timeout(12000),
@@ -219,6 +271,8 @@ export type EvolutionConnectResult = {
   ok: boolean;
   qrCode?: string;
   pairingCode?: string;
+  passkeyStage?: string;
+  passkeyOpenUrl?: string;
   error?: string;
 };
 
@@ -253,7 +307,7 @@ export async function connectEvolutionInstance({
       },
       body: JSON.stringify({
         webhookUrl,
-        subscribe: ["messages.upsert", "connection.update"],
+        subscribe: [...EVOLUTION_GO_EVENTS],
       }),
       redirect: "error",
       signal: AbortSignal.timeout(12000),
@@ -266,19 +320,24 @@ export async function connectEvolutionInstance({
       };
     }
 
-    const body = await response.json().catch(() => null);
+    const body = asRecord(await response.json().catch(() => null));
     // Versões antigas devolvem o QR aqui; a Evolution Go não.
-    const qrCode =
-      readToken(body?.base64) ??
-      readToken(body?.qrcode) ??
-      readToken(body?.data?.base64) ??
-      readToken(body?.data?.qrcode) ??
-      readToken(body?.data?.code) ??
-      undefined;
+    const qrCode = extractEvolutionQrCode(body, false);
+    const data = asRecord(body?.data);
     const pairingCode =
-      readToken(body?.pairingCode) ?? readToken(body?.code) ?? undefined;
+      readToken(data?.pairingCode) ??
+      readToken(body?.pairingCode) ??
+      readToken(body?.code) ??
+      undefined;
+    const passkey = extractEvolutionPasskey(body);
 
-    return { ok: true, qrCode, pairingCode };
+    return {
+      ok: true,
+      qrCode,
+      pairingCode,
+      passkeyStage: passkey.passkeyStage,
+      passkeyOpenUrl: passkey.passkeyOpenUrl,
+    };
   } catch (error) {
     return {
       ok: false,
@@ -291,6 +350,8 @@ export type EvolutionQrResult = {
   ok: boolean;
   qrCode?: string;
   pairingCode?: string;
+  passkeyStage?: string;
+  passkeyOpenUrl?: string;
   error?: string;
 };
 
@@ -327,7 +388,7 @@ export async function getEvolutionInstanceQr({
         cache: "no-store",
       });
 
-      const body = await response.json().catch(() => null);
+      const body = asRecord(await response.json().catch(() => null));
       const detail = readToken(body?.error) ?? readToken(body?.message);
 
       if (!response.ok) {
@@ -337,24 +398,19 @@ export async function getEvolutionInstanceQr({
         // Erro de autenticação não melhora com nova tentativa.
         if (response.status === 401 || response.status === 403) return { ok: false, error: lastError };
       } else {
-        const qrCode =
-          readToken(body?.data?.code) ??
-          readToken(body?.data?.base64) ??
-          readToken(body?.data?.qrcode) ??
-          readToken(body?.code) ??
-          readToken(body?.qrcode) ??
-          readToken(body?.base64) ??
-          undefined;
+        const qrCode = extractEvolutionQrCode(body, true);
+        const data = asRecord(body?.data);
         const pairingCode =
-          readToken(body?.data?.pairingCode) ?? readToken(body?.pairingCode) ?? undefined;
+          readToken(data?.pairingCode) ?? readToken(body?.pairingCode) ?? undefined;
 
         if (qrCode || pairingCode) return { ok: true, qrCode, pairingCode };
 
-        const passkeyStage = readToken(body?.data?.passkeyStage) ?? readToken(body?.passkeyStage);
-        if (passkeyStage) {
+        const { passkeyStage, passkeyOpenUrl } = extractEvolutionPasskey(body);
+        if (passkeyStage || passkeyOpenUrl) {
           return {
-            ok: false,
-            error: "A Evolution iniciou a autenticação por passkey. Conclua no WhatsApp Web e tente novamente.",
+            ok: true,
+            passkeyStage,
+            passkeyOpenUrl,
           };
         }
 
@@ -457,9 +513,8 @@ export async function disconnectEvolutionInstance({
   const token = instanceToken.trim() || globalApiKey.trim();
   try {
     const response = await fetch(`${baseUrl}/instance/logout`, {
-      method: "POST",
-      headers: { apikey: token, "Content-Type": "application/json" },
-      body: JSON.stringify({ instanceName: instanceName.trim() }),
+      method: "DELETE",
+      headers: { apikey: token },
       redirect: "error",
       signal: AbortSignal.timeout(10000),
     });
