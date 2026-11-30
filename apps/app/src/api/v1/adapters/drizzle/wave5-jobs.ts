@@ -92,6 +92,22 @@ export function createDrizzleJobRepository(): JobRepositoryPort {
         .where(and(jobScope(organizationId), eq(schema.backgroundJob.id, jobId)));
     },
 
+    async retry(organizationId, jobId) {
+      const row = await findRow(organizationId, jobId);
+      if (!row) throw notFoundError("Job");
+      const [updated] = await db
+        .update(schema.backgroundJob)
+        .set({
+          status: "pending",
+          progress: 0,
+          error: null,
+          result: {},
+        })
+        .where(and(jobScope(organizationId), eq(schema.backgroundJob.id, jobId)))
+        .returning();
+      if (!updated) throw notFoundError("Job");
+      return toJob(updated);
+    },
     async delete(organizationId, jobId) {
       await db
         .delete(schema.backgroundJob)

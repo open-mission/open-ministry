@@ -13,3 +13,5 @@ export * from "./use-cases/manage-member";
 export * from "./use-cases/set-leader";
 export * from "./use-cases/toggle-module";
 export * from "./use-cases/set-experience";
+
+export * from "./use-cases/list-permission-grants";

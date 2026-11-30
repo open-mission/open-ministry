@@ -8,3 +8,5 @@ export * from "./use-cases/types";
 export * from "./use-cases/list";
 export * from "./use-cases/get";
 export * from "./use-cases/remove";
+
+export * from "./use-cases/retry";

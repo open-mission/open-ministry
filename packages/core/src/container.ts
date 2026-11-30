@@ -26,6 +26,7 @@ import { createInMemoryAvailabilityRepository } from "./modules/availability/rep
 import type { AvailabilityRepositoryPort } from "./modules/availability/ports";
 import { createInMemoryEventRepository } from "./modules/events/repository";
 import type { CalendarFeedPort, EventRepositoryPort } from "./modules/events/ports";
+import type { CalendarRepositoryPort } from "./modules/calendar/ports";
 import { createInMemoryScheduleRepository } from "./modules/schedules/repository";
 import type { ScheduleRepositoryPort } from "./modules/schedules/ports";
 import { createInMemoryPlanRepository } from "./modules/plans/repository";
@@ -74,6 +75,7 @@ export interface AppDeps {
   readonly departments: DepartmentRepositoryPort;
   readonly availability: AvailabilityRepositoryPort;
   readonly events: EventRepositoryPort;
+  readonly calendar: CalendarRepositoryPort;
   readonly calendarFeed: CalendarFeedPort;
   readonly schedules: ScheduleRepositoryPort;
   readonly plans: PlanRepositoryPort;
@@ -145,6 +147,16 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
     departments: overrides.departments ?? createInMemoryDepartmentRepository(clock),
     availability: overrides.availability ?? createInMemoryAvailabilityRepository(clock),
     events: overrides.events ?? createInMemoryEventRepository(),
+    calendar:
+      overrides.calendar ?? {
+        async getBundle() {
+          return {
+            items: [],
+            preferences: { weekStartsOn: 0, timezone: "America/Sao_Paulo" },
+            canViewTeamAvailability: false,
+          };
+        },
+      },
     calendarFeed: overrides.calendarFeed ?? {
       async loadByToken() {
         return null;
