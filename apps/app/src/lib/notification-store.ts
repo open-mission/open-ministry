@@ -3,11 +3,13 @@
 import { useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
+import { toastActionError } from "@/components/ui/feedback-toast";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import {
-  getRecentNotificationsAction,
-  markAllNotificationsReadAction,
-  markNotificationReadAction,
-} from "@/app/actions/notifications";
+  listNotificationsV1,
+  markAllNotificationsReadV1,
+  markNotificationReadV1,
+} from "@/lib/api-v1/operations-endpoints";
 
 export type NotificationItem = {
   id: string;
@@ -121,7 +123,16 @@ export const notificationStore = {
     }
 
     try {
-      const data = await getRecentNotificationsAction(5);
+      const res = await listNotificationsV1({ limit: 5 });
+      const data: NotificationItem[] = (res.data ?? []).map((item) => ({
+        id: item.id,
+        type: item.type,
+        title: item.title,
+        body: item.body,
+        href: item.href,
+        read: Boolean(item.readAt),
+        createdAt: item.createdAt,
+      }));
       state = {
         ...state,
         items: data,
@@ -156,32 +167,21 @@ export const notificationStore = {
     };
     emitChange();
 
-    // Mutação assíncrona em background
-    markNotificationReadAction(notificationId)
-      .then((res) => {
-        if (!res.ok) {
-          // Rollback se falhar
-          state = {
-            ...state,
-            count: previousState.count,
-            items: previousState.items,
-            dismissedBarIds: previousState.dismissedBarIds,
-          };
-          emitChange();
-          toast.error(res.error ?? "Não foi possível marcar como lida.");
-        }
-      })
-      .catch(() => {
-        // Rollback em caso de erro de rede
-        state = {
-          ...state,
-          count: previousState.count,
-          items: previousState.items,
-          dismissedBarIds: previousState.dismissedBarIds,
-        };
-        emitChange();
-        toast.error("Erro ao conectar com o servidor.");
+    // Mutação assíncrona em background via API v1
+    markNotificationReadV1(notificationId).catch((error) => {
+      // Rollback em caso de erro
+      state = {
+        ...state,
+        count: previousState.count,
+        items: previousState.items,
+        dismissedBarIds: previousState.dismissedBarIds,
+      };
+      emitChange();
+      toastActionError({
+        message: "Não foi possível marcar como lida.",
+        description: getApiV1ErrorMessage(error),
       });
+    });
   },
 
   markAsRead(notificationId: string) {
@@ -207,29 +207,19 @@ export const notificationStore = {
     };
     emitChange();
 
-    markNotificationReadAction(notificationId)
-      .then((res) => {
-        if (!res.ok) {
-          state = {
-            ...state,
-            count: previousState.count,
-            items: previousState.items,
-            dismissedBarIds: previousState.dismissedBarIds,
-          };
-          emitChange();
-          toast.error(res.error ?? "Não foi possível marcar como lida.");
-        }
-      })
-      .catch(() => {
-        state = {
-          ...state,
-          count: previousState.count,
-          items: previousState.items,
-          dismissedBarIds: previousState.dismissedBarIds,
-        };
-        emitChange();
-        toast.error("Erro de conexão.");
+    markNotificationReadV1(notificationId).catch((error) => {
+      state = {
+        ...state,
+        count: previousState.count,
+        items: previousState.items,
+        dismissedBarIds: previousState.dismissedBarIds,
+      };
+      emitChange();
+      toastActionError({
+        message: "Não foi possível marcar como lida.",
+        description: getApiV1ErrorMessage(error),
       });
+    });
   },
 
   markAllAsRead() {
@@ -258,31 +248,20 @@ export const notificationStore = {
     emitChange();
     toast.success("Todas as notificações foram marcadas como lidas.");
 
-    markAllNotificationsReadAction()
-      .then((res) => {
-        if (!res.ok) {
-          state = {
-            ...state,
-            count: previousState.count,
-            items: previousState.items,
-            dismissedBarIds: previousState.dismissedBarIds,
-            allReadAt: previousState.allReadAt,
-          };
-          emitChange();
-          toast.error(res.error ?? "Não foi possível marcar todas como lidas.");
-        }
-      })
-      .catch(() => {
-        state = {
-          ...state,
-          count: previousState.count,
-          items: previousState.items,
-          dismissedBarIds: previousState.dismissedBarIds,
-          allReadAt: previousState.allReadAt,
-        };
-        emitChange();
-        toast.error("Erro de conexão.");
+    markAllNotificationsReadV1().catch((error) => {
+      state = {
+        ...state,
+        count: previousState.count,
+        items: previousState.items,
+        dismissedBarIds: previousState.dismissedBarIds,
+        allReadAt: previousState.allReadAt,
+      };
+      emitChange();
+      toastActionError({
+        message: "Não foi possível marcar todas como lidas.",
+        description: getApiV1ErrorMessage(error),
       });
+    });
   },
 };
 

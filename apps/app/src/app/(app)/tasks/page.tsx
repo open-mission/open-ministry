@@ -1,9 +1,11 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ShieldAlertIcon } from "lucide-react";
 
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
+import { PageSkeleton } from "@/components/ui/loading-state";
 import { db } from "@/db";
 import { TasksView } from "@/features/tasks/components/tasks-view";
 import { listTasks } from "@/features/tasks/services/tasks-service";
@@ -59,18 +61,17 @@ async function TasksContent({
 
   if (!hasAccess) {
     return (
-      <div className="mx-auto flex w-full max-w-4xl flex-col items-center justify-center gap-4 py-16 text-center">
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-muted text-muted-foreground">
-          <ShieldAlertIcon className="size-7" />
-        </span>
-        <div className="space-y-1.5">
-          <h1 className="font-heading text-2xl font-bold tracking-tight">
-            Módulo de Tarefas desativado
-          </h1>
-          <p className="max-w-md text-sm text-muted-foreground">
-            O módulo de Tarefas está desativado para esta igreja. Entre em contato com a administração caso precise ativá-lo.
-          </p>
-        </div>
+      <div className="mx-auto flex w-full max-w-4xl items-center justify-center py-12">
+        <ErrorState
+          variant="forbidden"
+          title="Módulo de Tarefas desativado"
+          description="O módulo de Tarefas está desativado para esta igreja. Entre em contato com a administração caso precise ativá-lo."
+          primaryAction={
+            <Button asChild className="min-h-11">
+              <Link href="/">Voltar ao Início</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -144,22 +145,5 @@ async function TasksContent({
 }
 
 function TasksSkeleton() {
-  return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 min-w-0">
-      <div className="flex items-center justify-between gap-4">
-        <div className="space-y-2">
-          <Skeleton className="h-8 w-40 rounded-lg" />
-          <Skeleton className="h-4 w-72 rounded-lg" />
-        </div>
-        <Skeleton className="h-10 w-36 rounded-lg" />
-      </div>
-      <Skeleton className="h-11 w-full rounded-xl" />
-      <div className="space-y-2.5 pt-2">
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
-        <Skeleton className="h-16 w-full rounded-xl" />
-      </div>
-    </div>
-  );
+  return <PageSkeleton variant="list" label="Carregando tarefas" />;
 }

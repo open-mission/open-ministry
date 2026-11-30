@@ -19,17 +19,17 @@ import {
   Trash2Icon,
 } from "lucide-react";
 
-import {
-  deleteBackgroundJobAction,
-  getBackgroundJobsAction,
-  retryBackgroundJobAction,
-} from "@/app/actions/jobs";
+import { retryBackgroundJobAction } from "@/app/actions/jobs";
 import type { BackgroundJobRecord } from "@/lib/jobs/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { StandardEmptyState } from "@/components/ui/empty-state";
+import { toastActionError } from "@/components/ui/feedback-toast";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
+import { deleteJobV1, listJobsV1 } from "@/lib/api-v1/operations-endpoints";
 
 type JobsConsoleProps = {
   initialJobs: BackgroundJobRecord[];
@@ -49,11 +49,24 @@ export function JobsConsole({ initialJobs }: JobsConsoleProps) {
   const { data, isFetching, refetch } = useQuery<BackgroundJobsQueryData>({
     queryKey: BACKGROUND_JOBS_QUERY_KEY,
     queryFn: async () => {
-      const res = await getBackgroundJobsAction();
-      if (!res.ok) {
-        throw new Error(res.error || "Erro ao carregar tarefas em background.");
-      }
-      return { jobs: res.jobs ?? [] };
+      const res = await listJobsV1({ limit: 50 });
+      const mapped: BackgroundJobRecord[] = (res.data ?? []).map((job) => ({
+        id: job.id,
+        organizationId: job.organizationId,
+        createdById: null,
+        type: job.type as BackgroundJobRecord["type"],
+        title: job.title,
+        status: job.status,
+        progress: job.progress,
+        payload: null,
+        result: job.downloadUrl ? { downloadUrl: job.downloadUrl } : null,
+        error: job.error,
+        createdAt: new Date(job.createdAt),
+        startedAt: job.status === "processing" ? new Date(job.updatedAt) : null,
+        updatedAt: new Date(job.updatedAt),
+        completedAt: job.status === "completed" ? new Date(job.updatedAt) : null,
+      }));
+      return { jobs: mapped };
     },
     initialData: { jobs: initialJobs },
     placeholderData: keepPreviousData,
@@ -102,15 +115,19 @@ export function JobsConsole({ initialJobs }: JobsConsoleProps) {
           jobs: (current?.jobs ?? jobs).filter((j) => j.id !== jobId),
         }),
       );
-      const res = await deleteBackgroundJobAction(jobId);
-      if (res.error) {
+      try {
+        await deleteJobV1(jobId);
+        toast.success("Tarefa removida.");
+      } catch (error) {
         if (previous) {
           queryClient.setQueryData(BACKGROUND_JOBS_QUERY_KEY, previous);
         }
-        toast.error(res.error);
-        return;
+        toastActionError({
+          message: "Não foi possível remover a tarefa.",
+          description: getApiV1ErrorMessage(error),
+          onRetry: () => handleDelete(jobId),
+        });
       }
-      toast.success("Tarefa removida.");
     });
   };
 
@@ -176,20 +193,12 @@ export function JobsConsole({ initialJobs }: JobsConsoleProps) {
 
       {/* Jobs List */}
       {filteredJobs.length === 0 ? (
-        <Card className="border-dashed">
-          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-            <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground mb-3">
-              <LayersIcon className="size-6" />
-            </div>
-            <p className="font-heading text-lg font-medium">
-              Nenhuma tarefa nesta visualização
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground max-w-sm">
-              Quando você solicitar a exportação de cronogramas em segundo plano
-              ou outras rotinas assíncronas, o progresso aparecerá aqui.
-            </p>
-          </CardContent>
-        </Card>
+        <StandardEmptyState
+          variant={filter === "all" ? "first-time" : "filtered"}
+          icon={<LayersIcon className="size-6" aria-hidden="true" />}
+          title="Nenhuma tarefa nesta visualização"
+          description="Quando você solicitar a exportação de cronogramas em segundo plano ou outras rotinas assíncronas, o progresso aparecerá aqui."
+        />
       ) : (
         <div className="space-y-3">
           {filteredJobs.map((job) => {
