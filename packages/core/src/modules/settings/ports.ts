@@ -1,0 +1,46 @@
+import type {
+  CalendarFeedRecord,
+  CalendarFeedToken,
+  CalendarPreferenceInput,
+  NotificationPreferenceInput,
+  NotificationPreferencePatch,
+  PasskeyRecord,
+  PermissionSettingsView,
+  SessionRecord,
+  WhatsAppIntegrationView,
+} from "./schemas";
+
+export interface SettingsRepositoryPort {
+  getNotificationPreferences(userId: string): Promise<NotificationPreferenceInput>;
+  setNotificationPreferences(
+    userId: string,
+    patch: NotificationPreferencePatch,
+  ): Promise<NotificationPreferenceInput>;
+
+  getCalendarPreferences(userId: string): Promise<CalendarPreferenceInput>;
+  listCalendarFeeds(organizationId: string, personId: string): Promise<CalendarFeedRecord[]>;
+  createCalendarFeed(input: {
+    organizationId: string;
+    personId: string;
+    userId: string;
+    label: string | null;
+  }): Promise<CalendarFeedToken>;
+  deleteCalendarFeed(input: {
+    organizationId: string;
+    personId: string;
+    feedId: string;
+  }): Promise<boolean>;
+
+  listSessions(userId: string, currentSessionId: string | null): Promise<SessionRecord[]>;
+  deleteSession(input: {
+    userId: string;
+    sessionId: string;
+    currentSessionId: string | null;
+  }): Promise<"deleted" | "not_found" | "current">;
+
+  listPasskeys(userId: string): Promise<PasskeyRecord[]>;
+  deletePasskey(userId: string, passkeyId: string): Promise<boolean>;
+
+  getWhatsAppIntegration(organizationId: string): Promise<WhatsAppIntegrationView>;
+  getPermissionSettings(organizationId: string): Promise<PermissionSettingsView>;
+}

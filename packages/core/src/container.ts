@@ -13,6 +13,8 @@ import type {
   OrganizationRecord,
   OrganizationRepositoryPort,
 } from "./modules/organizations/ports";
+import { createInMemorySettingsRepository } from "./modules/settings/in-memory";
+import type { SettingsRepositoryPort } from "./modules/settings/ports";
 import { createInMemoryPermissionRepository } from "./modules/permissions/repository";
 import type { PermissionRepositoryPort } from "./modules/permissions/ports";
 import { createInMemoryPlatformRepository } from "./modules/platform/repository";
@@ -65,6 +67,7 @@ import type {
 export interface AppDeps {
   readonly auth: AuthRepositoryPort;
   readonly organizations: OrganizationRepositoryPort;
+  readonly settings: SettingsRepositoryPort;
   readonly permissions: PermissionRepositoryPort;
   readonly platform: PlatformRepositoryPort;
   readonly people: PeopleRepositoryPort;
@@ -135,6 +138,7 @@ export function createAppDeps(overrides: Partial<AppDeps> = {}, seed: InMemorySe
     }),
     organizations:
       overrides.organizations ?? createInMemoryOrganizationRepository(clock, seed.organizations),
+    settings: overrides.settings ?? createInMemorySettingsRepository(clock),
     permissions: overrides.permissions ?? createInMemoryPermissionRepository(clock),
     platform: overrides.platform ?? createInMemoryPlatformRepository(clock, seed.platform),
     people: overrides.people ?? createInMemoryPeopleRepository(clock),

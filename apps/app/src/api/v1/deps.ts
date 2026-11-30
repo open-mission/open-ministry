@@ -24,6 +24,7 @@ import {
   createDrizzleAuditPort,
   createDrizzleAuthRepository,
   createDrizzleOrganizationRepository,
+  createDrizzleSettingsRepository,
   createDrizzlePermissionRepository,
   createDrizzlePlatformRepository,
   createDrizzlePeopleRepository,
@@ -196,6 +197,7 @@ export async function createV1Context(request: Request): Promise<{
           ]
         : bearer!.scopes,
       authType: session ? "session" : "bearer",
+      sessionId: session?.session.id ?? null,
       impersonatorId: session?.session.impersonatedBy ?? undefined,
       requestId: crypto.randomUUID(),
     }),
@@ -211,6 +213,7 @@ export async function createV1Context(request: Request): Promise<{
     clock,
     auth: createDrizzleAuthRepository(clock, session?.session.id ?? null),
     organizations: createDrizzleOrganizationRepository(),
+    settings: createDrizzleSettingsRepository(),
     permissions: createDrizzlePermissionRepository(),
     people: createDrizzlePeopleRepository(),
     departments: createDrizzleDepartmentRepository(),
