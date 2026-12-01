@@ -31,16 +31,45 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.13.1";
+export const CURRENT_APP_VERSION = "1.14.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.14.0",
+    title: "Louvor no Santuário Editorial",
+    subtitle:
+      "O catálogo de músicas ganhou o visual do Santuário, com tom em destaque e o repertório do próximo culto ao lado das cifras.",
+    releaseDate: "30 de novembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Músicas & Repertório",
+        badge: "Novo",
+        features: [
+          {
+            title: "Catálogo com a cara do Santuário",
+            description:
+              "O cabeçalho mostra quantas canções estão catalogadas e uma ilustração do ministério de louvor; cada música traz o tom como selo, mais fácil de ler à distância.",
+            iconName: "MusicIcon",
+            badge: "Catálogo",
+          },
+          {
+            title: "Repertório do próximo culto ao lado",
+            description:
+              "Um painel lateral lista as músicas do próximo culto com numeração, tom e tempo, e leva direto para a cifra ao vivo. O painel aparece quando existe um culto futuro com repertório definido.",
+            iconName: "CalendarDaysIcon",
+            badge: "Repertório",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.13.1",
     title: "Home Legível no Tema Escuro e com Ilustrações",
     subtitle:
       "O destaque do próximo culto agora fica legível no modo escuro e a Home ganhou as ilustrações do Santuário, com a arte do encontro e o card de primeiros passos.",
     releaseDate: "30 de novembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Home",
