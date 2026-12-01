@@ -23,6 +23,8 @@ type PageHeaderScaffoldProps = {
   level?: HeaderScaffoldLevel;
   mobileAction?: ReactNode;
   desktopActions?: ReactNode;
+  /** Ilustração editorial à direita do título no desktop (frame M.1). */
+  desktopIllustration?: ReactNode;
   showMobileDivider?: boolean;
   className?: string;
 };
@@ -42,6 +44,7 @@ export function PageHeaderScaffold({
   level: levelOverride,
   mobileAction,
   desktopActions,
+  desktopIllustration,
   showMobileDivider = true,
   className,
 }: PageHeaderScaffoldProps) {
@@ -132,11 +135,18 @@ export function PageHeaderScaffold({
           </div>
         </div>
 
-        {desktopActions ? (
-          <div className="flex shrink-0 items-center gap-2">
-            {desktopActions}
-          </div>
-        ) : null}
+        <div className="flex shrink-0 items-center gap-3">
+          {desktopIllustration ? (
+            <div className="pointer-events-none hidden lg:block">
+              {desktopIllustration}
+            </div>
+          ) : null}
+          {desktopActions ? (
+            <div className="flex shrink-0 items-center gap-2">
+              {desktopActions}
+            </div>
+          ) : null}
+        </div>
       </header>
     </div>
   );

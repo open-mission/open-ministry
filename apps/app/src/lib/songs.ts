@@ -332,3 +332,60 @@ export async function getNextPlanItemOrder(eventId: string) {
   });
   return items.reduce((max, item) => Math.max(max, item.order), -1) + 1;
 }
+
+export type NextServiceSetlist = {
+  eventId: string;
+  eventTitle: string;
+  startsAt: Date;
+  songs: { id: string; title: string; tone: string | null }[];
+  totalMinutes: number;
+};
+
+/**
+ * Repertório do próximo culto, para o painel lateral do quadro `M.1`.
+ * Lê o plano do primeiro culto futuro que já tem músicas vinculadas.
+ */
+export async function getNextServiceSetlist(
+  organizationId: string,
+): Promise<NextServiceSetlist | null> {
+  const now = new Date();
+  const event = await db.query.event.findFirst({
+    where: and(
+      eq(schema.event.organizationId, organizationId),
+      eq(schema.event.kind, "service"),
+      gte(schema.event.startsAt, now),
+    ),
+    orderBy: (events, { asc }) => [asc(events.startsAt)],
+    with: {
+      planItems: {
+        with: { song: true },
+        orderBy: (items, { asc }) => [asc(items.order)],
+      },
+    },
+  });
+
+  if (!event) return null;
+
+  const items = event.planItems ?? [];
+  const songs = items
+    .filter((item) => item.song)
+    .map((item) => ({
+      id: item.song!.id,
+      title: item.song!.title,
+      tone: item.song!.tone,
+    }));
+
+  if (songs.length === 0) return null;
+
+  const songSeconds = items
+    .filter((item) => item.song)
+    .reduce((total, item) => total + (item.durationSeconds ?? 0), 0);
+
+  return {
+    eventId: event.id,
+    eventTitle: event.title,
+    startsAt: event.startsAt,
+    songs,
+    totalMinutes: Math.round(songSeconds / 60),
+  };
+}

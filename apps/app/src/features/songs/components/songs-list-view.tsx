@@ -16,10 +16,12 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { PlusIcon } from "lucide-react";
+import { ArrowRightIcon, PlusIcon } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { PageHeaderScaffold } from "@/components/app/page-header-scaffold";
+import { RehearsalArt } from "@/components/home/illustrations";
 import { Button } from "@/components/ui/button";
 import { toastActionError } from "@/components/ui/feedback-toast";
 import { songKeys, useSongsQuery } from "@/hooks/use-songs";
@@ -30,7 +32,7 @@ import {
   isSongReorderingEnabled,
   moveSongId,
 } from "@/lib/songs-order";
-import type { SongWithUsage } from "@/lib/songs";
+import type { NextServiceSetlist, SongWithUsage } from "@/lib/songs";
 import { AddSongChoiceDialog } from "./add-song-choice-dialog";
 import { SongCard } from "./song-card";
 import { SortableSongCard } from "./sortable-song-card";
@@ -51,6 +53,7 @@ type SongsListViewProps = {
   canManage?: boolean;
   canAddToNextService?: boolean;
   canReorder?: boolean;
+  nextSetlist?: NextServiceSetlist | null;
 };
 
 const songReorderInstructions = {
@@ -61,10 +64,12 @@ const songReorderInstructions = {
 export function SongsListView({
   songs: initialSongs,
   existingCollections = [],
-  organizationName,
+  // `organizationName` continua na API do componente, mas o cabeçalho do
+  // quadro M.1 mostra a contagem em vez do nome da igreja.
   canManage = true,
   canAddToNextService = false,
   canReorder = false,
+  nextSetlist = null,
 }: SongsListViewProps) {
   const { data } = useSongsQuery({
     initialData: { songs: initialSongs, collections: existingCollections },
@@ -276,12 +281,8 @@ export function SongsListView({
     <div className="flex min-w-0 max-w-full flex-col gap-4">
       <PageHeaderScaffold
         title="Repertório"
-        desktopTitle="Repertório de Músicas"
-        subtitle={
-          organizationName
-            ? `${organizationName} · ${songs.length} ${songs.length === 1 ? "canção catalogada" : "canções catalogadas"}`
-            : `${songs.length} ${songs.length === 1 ? "canção catalogada" : "canções catalogadas"}`
-        }
+        desktopTitle="Músicas & Repertório"
+        subtitle={`${songs.length} ${songs.length === 1 ? "canção catalogada" : "canções catalogadas"} · cifras transponíveis, tons e arranjos`}
         level="root-tab"
         badge={
           <span
@@ -306,6 +307,9 @@ export function SongsListView({
               }
             />
           ) : null
+        }
+        desktopIllustration={
+          <RehearsalArt withFrame className="h-[100px] w-[170px] rounded-[14px]" />
         }
         desktopActions={
           canManage ? (
@@ -345,6 +349,8 @@ export function SongsListView({
         ) : null}
       </div>
 
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_324px]">
+      <div className="flex min-w-0 flex-col gap-4">
       {filteredSongs.length > 0 ? (
         <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
           <SongListHeader />
@@ -390,6 +396,69 @@ export function SongsListView({
           onClearFilters={clearFilters}
         />
       )}
+      </div>
+
+      {nextSetlist ? (
+        <aside
+          aria-labelledby="next-setlist-title"
+          className="flex flex-col gap-3 self-start rounded-2xl border border-santuario-linha bg-santuario-cartao p-5 xl:sticky xl:top-4"
+        >
+          <p className="text-[11px] font-semibold tracking-[0.14em] text-santuario-tinta-suave uppercase">
+            Repertório ·{" "}
+            {new Intl.DateTimeFormat("pt-BR", {
+              weekday: "short",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+            })
+              .format(nextSetlist.startsAt)
+              .replace(",", "")}
+          </p>
+          <h2
+            id="next-setlist-title"
+            className="font-santuario-display text-lg leading-tight font-semibold text-santuario-tinta"
+          >
+            {nextSetlist.eventTitle}
+          </h2>
+          <p className="text-xs text-santuario-tinta-suave tabular-nums">
+            {nextSetlist.songs.length}{" "}
+            {nextSetlist.songs.length === 1 ? "música" : "músicas"}
+            {nextSetlist.totalMinutes > 0
+              ? ` · ${nextSetlist.totalMinutes} min`
+              : ""}
+          </p>
+
+          <ol className="flex flex-col divide-y divide-santuario-linha">
+            {nextSetlist.songs.map((song, index) => (
+              <li
+                key={song.id}
+                className="flex items-center gap-2.5 py-2 first:pt-0 last:pb-0"
+              >
+                <span className="w-5 shrink-0 font-santuario-mono text-[11px] text-santuario-tinta-suave tabular-nums">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm text-santuario-tinta">
+                  {song.title}
+                </span>
+                {song.tone ? (
+                  <span className="inline-flex min-w-8 justify-center rounded-md border border-santuario-linha bg-santuario-alabastro px-1.5 font-santuario-mono text-[11px] font-semibold text-santuario-pinho">
+                    {song.tone}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+
+          <Link
+            href={`/events/${nextSetlist.eventId}`}
+            className="mt-1 inline-flex min-h-9 items-center justify-between gap-2 rounded-xl bg-santuario-sobre-hero-tinta px-3 text-[13px] font-semibold text-santuario-sobre-hero hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            Abrir Cifra ao Vivo
+            <ArrowRightIcon className="size-4" aria-hidden="true" />
+          </Link>
+        </aside>
+      ) : null}
+      </div>
     </div>
   );
 }

@@ -10,7 +10,11 @@ import { ErrorState } from "@/components/ui/error-state";
 import { PageSkeleton } from "@/components/ui/loading-state";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { can } from "@/lib/permissions/service";
-import { listSongCollections, listSongs } from "@/lib/songs";
+import {
+  getNextServiceSetlist,
+  listSongCollections,
+  listSongs,
+} from "@/lib/songs";
 
 export const metadata: Metadata = {
   title: "Músicas & Repertório",
@@ -52,9 +56,10 @@ async function SongsContent() {
     );
   }
 
-  const [songs, collections] = await Promise.all([
+  const [songs, collections, nextSetlist] = await Promise.all([
     listSongs(organization.id),
     listSongCollections(organization.id),
+    getNextServiceSetlist(organization.id).catch(() => null),
   ]);
 
   return (
@@ -62,6 +67,7 @@ async function SongsContent() {
       <DomainSubtabs domain="louvor" />
       <SongsListView
         songs={songs}
+        nextSetlist={nextSetlist}
         existingCollections={collections}
         organizationName={organization.name}
         canManage={canCreate}
