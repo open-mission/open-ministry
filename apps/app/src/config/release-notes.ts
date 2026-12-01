@@ -31,16 +31,51 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.14.0";
+export const CURRENT_APP_VERSION = "1.15.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.15.0",
+    title: "Dados da Home e Filtros de Calendário pela API",
+    subtitle:
+      "A API passou a entregar a equipe e o repertório do próximo culto junto com o tempo de casa, e o link de calendário aceita escolher o que entra na assinatura.",
+    releaseDate: "1 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Home",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Equipe e repertório do próximo culto em uma chamada",
+            description:
+              "A Home passa a receber quem está escalado, as músicas com seus tons e há quanto tempo você está na igreja, sem precisar de várias requisições.",
+            iconName: "UsersIcon",
+            badge: "Dados",
+          },
+        ],
+      },
+      {
+        moduleName: "Calendário",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Assinatura do calendário do seu jeito",
+            description:
+              "Ao criar ou editar o link de calendário, dá para escolher se entram cultos, ensaios, eventos de departamento e suas escalas.",
+            iconName: "CalendarDaysIcon",
+            badge: "Feed",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.14.0",
     title: "Louvor no Santuário Editorial",
     subtitle:
       "O catálogo de músicas ganhou o visual do Santuário, com tom em destaque e o repertório do próximo culto ao lado das cifras.",
     releaseDate: "30 de novembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Músicas & Repertório",
