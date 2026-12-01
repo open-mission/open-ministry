@@ -31,16 +31,45 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.13.0";
+export const CURRENT_APP_VERSION = "1.13.1";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.13.1",
+    title: "Home Legível no Tema Escuro e com Ilustrações",
+    subtitle:
+      "O destaque do próximo culto agora fica legível no modo escuro e a Home ganhou as ilustrações do Santuário, com a arte do encontro e o card de primeiros passos.",
+    releaseDate: "30 de novembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Home",
+        badge: "Correção",
+        features: [
+          {
+            title: "Destaque do culto legível no escuro",
+            description:
+              "O bloco verde do próximo culto passa a usar cores próprias, iguais nos dois temas: título, horário e os botões Ver detalhes e Abrir agenda ficam com contraste correto também no modo escuro.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Tema escuro",
+          },
+          {
+            title: "Ilustrações do Santuário na Home",
+            description:
+              "A arte do sol, arcos e onda aparece no destaque do culto no computador, e o card de primeiros passos ganha a ilustração de portas abertas, nos dois tamanhos de tela.",
+            iconName: "SparklesIcon",
+            badge: "Ilustração",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.13.0",
     title: "Telas do Santuário Editorial",
     subtitle:
       "A Home, a Agenda, as Escalas e as Configurações ganharam o novo visual do Santuário Editorial, com a mesma navegação por domínios e dados vindos da API v1 — mais rápido e consistente no computador e no celular.",
     releaseDate: "30 de novembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Home",

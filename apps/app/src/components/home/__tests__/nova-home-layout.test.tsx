@@ -1136,7 +1136,10 @@ describe("MobileHomeView (Santuário Editorial)", () => {
     expect(markup).toContain("from-santuario-hero-inicio");
     expect(markup).toContain("to-santuario-hero-fim");
     expect(markup).toContain("bg-santuario-ambar-fundo");
-    expect(markup).toContain("text-santuario-pergaminho");
+    expect(markup).toContain("text-santuario-sobre-hero");
+    // Regressão de tema escuro: o hero não pode usar tokens que invertem.
+    expect(markup).not.toContain("text-santuario-pergaminho");
+    expect(markup).not.toContain("text-santuario-pinho-profundo");
     expect(markup).toContain("Abrir minha escala");
     expect(markup).toContain('href="/events/event-1"');
     expect(markup).toContain("min-h-11");
@@ -1457,5 +1460,27 @@ describe("Início · Santuário Editorial (tokens e estados)", () => {
 
     expect(markup).toContain("Novo culto");
     expect(markup).toContain("Boa tarde, Ana");
+  });
+});
+
+
+describe("Hero do próximo culto (2.1 / 1.1)", () => {
+  it("desenha a ilustração de Celebração no desktop", () => {
+    const markup = renderDesktop();
+    expect(markup).toContain('transform="translate(96 12)"');
+    expect(markup).toContain("fill-santuario-terra");
+  });
+
+  it("não duplica a ilustração do hero no mobile", () => {
+    expect(renderMobile()).not.toContain('transform="translate(96 12)"');
+  });
+
+  it("usa a ilustração de estado vazio quando não há escala", () => {
+    const markup = renderDesktop({
+      nextAssignment: null,
+      featuredEvent: null,
+    });
+    expect(markup).toContain('transform="translate(34 24)"');
+    expect(markup).toContain("Primeiros passos");
   });
 });
