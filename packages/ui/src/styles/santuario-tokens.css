@@ -36,6 +36,13 @@
   --santuario-menta: #7fd4c0; /* acento sobre pinho */
   --santuario-hero-inicio: #16805a; /* gradiente do próximo culto */
   --santuario-hero-fim: #0a4a33;
+  /*
+   * Cores "sobre o hero". São iguais nos dois temas de propósito: o hero é
+   * sempre verde-escuro, então texto e botão não podem usar tokens que
+   * invertem no modo escuro (pergaminho vira #0F1413).
+   */
+  --santuario-sobre-hero: #fdfbf7;
+  --santuario-sobre-hero-tinta: #16231a;
 
   /* Estados */
   --santuario-ambar: #b45309;
@@ -72,6 +79,9 @@
   --santuario-menta: #7fd4c0;
   --santuario-hero-inicio: #123f31;
   --santuario-hero-fim: #0a241c;
+  /* Mantidos iguais ao tema claro: o hero continua verde-escuro. */
+  --santuario-sobre-hero: #fdfbf7;
+  --santuario-sobre-hero-tinta: #16231a;
 
   --santuario-ambar: #fbbf24;
   --santuario-ambar-fundo: #422006;

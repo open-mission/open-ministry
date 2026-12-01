@@ -7,6 +7,10 @@ import {
 } from "lucide-react";
 
 import { AvailabilityReminderWidget } from "@/components/availability/availability-reminder-widget";
+import {
+  CelebrationArt,
+  NoSchedulesArt,
+} from "@/components/home/illustrations";
 import { birthdaysForCurrentMonth } from "@/components/home/birthdays-card";
 import { buildWeekAttentionItems } from "@/components/home/week-attention-card";
 import type {
@@ -45,14 +49,14 @@ export type DesktopHomeViewProps = {
 };
 
 const HERO_SURFACE =
-  "bg-linear-to-br from-santuario-hero-inicio to-santuario-hero-fim text-santuario-pergaminho";
+  "bg-linear-to-br from-santuario-hero-inicio to-santuario-hero-fim text-santuario-sobre-hero";
 const HERO_KICKER =
-  "text-[11px] font-semibold tracking-[0.16em] text-santuario-pergaminho/75 uppercase";
-const HERO_META = "text-xs text-santuario-pergaminho/80";
+  "text-[11px] font-semibold tracking-[0.16em] text-santuario-sobre-hero/75 uppercase";
+const HERO_META = "text-xs text-santuario-sobre-hero/80";
 const HERO_PRIMARY =
-  "inline-flex min-h-9 items-center justify-between gap-4 rounded-xl bg-santuario-pergaminho px-4 text-[13px] font-semibold text-santuario-pinho-profundo transition-colors hover:bg-santuario-pergaminho/90 focus-visible:ring-2 focus-visible:ring-santuario-pergaminho focus-visible:outline-none";
+  "inline-flex min-h-9 items-center justify-between gap-4 rounded-xl bg-santuario-sobre-hero px-4 text-[13px] font-semibold text-santuario-sobre-hero-tinta transition-colors hover:bg-santuario-sobre-hero/90 focus-visible:ring-2 focus-visible:ring-santuario-sobre-hero focus-visible:outline-none";
 const HERO_SECONDARY =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-santuario-pergaminho/25 bg-santuario-pergaminho/10 px-3 text-[13px] font-semibold text-santuario-pergaminho transition-colors hover:bg-santuario-pergaminho/15 focus-visible:ring-2 focus-visible:ring-santuario-pergaminho focus-visible:outline-none";
+  "inline-flex min-h-9 items-center gap-1.5 rounded-xl border border-santuario-sobre-hero/25 bg-santuario-sobre-hero/10 px-3 text-[13px] font-semibold text-santuario-sobre-hero transition-colors hover:bg-santuario-sobre-hero/15 focus-visible:ring-2 focus-visible:ring-santuario-sobre-hero focus-visible:outline-none";
 
 function HeroBadge({ children }: { children: ReactNode }) {
   return (
@@ -70,9 +74,13 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
   return (
     <section
       aria-labelledby="home-desktop-hero-title"
-      className={`flex flex-col gap-4 rounded-2xl p-6 ${HERO_SURFACE}`}
+      className={`relative flex flex-col gap-4 overflow-hidden rounded-2xl p-6 ${HERO_SURFACE}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-[11px] bg-santuario-sobre-hero/10 p-2 lg:block">
+        <CelebrationArt />
+      </div>
+
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
         <p className={HERO_KICKER}>
           Próxima escala · {relativeDay ?? parts.weekday} ·{" "}
           {formatEventTimeRange(event.startsAt, event.endsAt)}
@@ -80,7 +88,7 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
         <HeroBadge>Sua função</HeroBadge>
       </div>
 
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <div className="relative flex flex-wrap items-end justify-between gap-4 lg:pr-44">
         <div className="min-w-0 space-y-1.5">
           <h2
             id="home-desktop-hero-title"
@@ -100,7 +108,7 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="relative flex flex-wrap items-center gap-3 lg:pr-44">
         <Link href={`/events/${event.id}`} className={HERO_PRIMARY}>
           Abrir minha escala
           <ArrowRightIcon className="size-4" aria-hidden="true" />
@@ -117,9 +125,13 @@ function FeaturedEventCard({ event }: { event: HomeEventSummary }) {
   return (
     <section
       aria-labelledby="home-desktop-featured-title"
-      className={`flex flex-col gap-4 rounded-2xl p-6 ${HERO_SURFACE}`}
+      className={`relative flex flex-col gap-4 overflow-hidden rounded-2xl p-6 ${HERO_SURFACE}`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-[11px] bg-santuario-sobre-hero/10 p-2 lg:block">
+        <CelebrationArt />
+      </div>
+
+      <div className="relative flex flex-wrap items-center justify-between gap-3">
         <p className={HERO_KICKER}>
           Próximo encontro · {formatEventFullDate(event.startsAt)} ·{" "}
           {formatEventTimeRange(event.startsAt, event.endsAt)}
@@ -142,7 +154,7 @@ function FeaturedEventCard({ event }: { event: HomeEventSummary }) {
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="relative flex flex-wrap items-center gap-3 lg:pr-44">
         <Link href={`/events/${event.id}`} className={HERO_PRIMARY}>
           Ver detalhes
           <ArrowRightIcon className="size-4" aria-hidden="true" />
@@ -163,9 +175,12 @@ function FirstStepsCard({
   return (
     <section
       aria-labelledby="home-desktop-first-steps-title"
-      className={`flex flex-col gap-3 rounded-2xl p-6 ${HERO_SURFACE}`}
+      className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl p-6 ${HERO_SURFACE}`}
     >
-      <p className={HERO_KICKER}>Primeiros passos</p>
+      <div className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-[11px] bg-santuario-sobre-hero/10 p-2 lg:block">
+        <NoSchedulesArt />
+      </div>
+      <p className={`relative ${HERO_KICKER}`}>Primeiros passos</p>
 
       <h2
         id="home-desktop-first-steps-title"
