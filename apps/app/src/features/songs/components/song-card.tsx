@@ -180,11 +180,14 @@ export function SongCard({
         {/* TOM */}
         <div className="hidden min-w-0 md:block">
           {song.tone ? (
-            <span className="text-xs font-semibold text-primary">
-              Tom {song.tone}
+            <span
+              className="inline-flex min-w-10 items-center justify-center rounded-lg border border-santuario-linha bg-santuario-alabastro px-2 py-0.5 font-santuario-mono text-xs font-semibold text-santuario-pinho"
+              title={`Tom ${song.tone}`}
+            >
+              {song.tone}
             </span>
           ) : (
-            <span className="text-xs text-muted-foreground">—</span>
+            <span className="text-xs text-santuario-tinta-suave">—</span>
           )}
           {song.capo > 0 ? (
             <span className="mt-0.5 block text-[11px] text-muted-foreground">
