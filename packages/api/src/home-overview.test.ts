@@ -104,13 +104,38 @@ describe("#55 home overview contract", () => {
       songId: song.id,
     });
 
-    as(member);
-    const response = await body(await app.request("/home/overview"));
+    // O culto pede duas funções; só uma está preenchida.
+    const appWithRequirements = createApiApp(
+      {
+        ...deps,
+        events: {
+          ...deps.events,
+          async listFunctionRequirements() {
+            return [
+              { departmentId: department.id, functionId: "fn-1" },
+              { departmentId: department.id, functionId: "fn-2" },
+            ];
+          },
+        },
+      },
+      {
+        resolver: {
+          async resolve() {
+            return { actor: member, platformRole: "user", platformStatements: [] };
+          },
+        },
+      },
+    );
+
+    const response = await body(await appWithRequirements.request("/home/overview"));
 
     expect(response.data.nextService).toMatchObject({
       eventId: event.id,
       title: "Culto de domingo",
       startsAt: "2026-06-21T22:00:00.000Z",
+      functionsTotal: 2,
+      functionsFilled: 1,
+      openSlots: 1,
     });
     expect(response.data.team).toEqual([
       { personId: person.id, name: "Ana", role: "Equipe", avatarUrl: null },

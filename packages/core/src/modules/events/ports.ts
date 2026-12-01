@@ -1,6 +1,11 @@
 import type { Page } from "../../shared/pagination";
 import type { EventInput } from "./schemas";
 
+export interface EventFunctionRequirement {
+  readonly departmentId: string;
+  readonly functionId: string;
+}
+
 export interface EventRecord {
   readonly id: string;
   readonly organizationId: string;
@@ -45,6 +50,11 @@ export interface EventRepositoryPort {
     limit: number;
   }): Promise<Page<EventRecord>>;
   findById(organizationId: string, eventId: string): Promise<EventRecord | null>;
+  /** Funções pedidas explicitamente para o evento (vazio = usar as do departamento). */
+  listFunctionRequirements(
+    organizationId: string,
+    eventId: string,
+  ): Promise<readonly EventFunctionRequirement[]>;
   listBySeries(organizationId: string, seriesId: string): Promise<readonly EventRecord[]>;
   create(organizationId: string, input: EventInput): Promise<EventRecord>;
   update(organizationId: string, eventId: string, patch: Partial<EventInput>): Promise<EventRecord>;
