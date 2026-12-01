@@ -1492,6 +1492,9 @@ describe("Home com /home/overview", () => {
       eventId: "event-1",
       title: "Culto de domingo",
       startsAt: "2026-11-22T09:00:00.000Z",
+      functionsTotal: 8,
+      functionsFilled: 6,
+      openSlots: 2,
     },
     team: [
       { personId: "p1", name: "Ana", role: "Voz", avatarUrl: null },
@@ -1528,5 +1531,49 @@ describe("Home com /home/overview", () => {
     const markup = renderDesktop({ overview: null });
     expect(markup).not.toContain("músicas no repertório");
     expect(markup).not.toContain("Você serve nesta igreja");
+  });
+});
+
+
+describe("Hero com funções e vagas", () => {
+  const overview = {
+    nextService: {
+      eventId: "event-1",
+      title: "Culto de domingo",
+      startsAt: "2026-11-22T09:00:00.000Z",
+      functionsTotal: 8,
+      functionsFilled: 6,
+      openSlots: 2,
+    },
+    team: [],
+    songs: [{ songId: "s1", title: "Bondade", key: "G" }],
+    membership: { joinedAt: null },
+  };
+
+  it("mostra X de Y funções e as vagas abertas", () => {
+    const markup = renderDesktop({ overview });
+    expect(markup).toContain("6 de 8 funções preenchidas");
+    expect(markup).toContain("1 música no repertório (G)");
+    expect(markup).toContain("2 vagas abertas");
+  });
+
+  it("time completo mostra Equipe completa em vez de vagas", () => {
+    const markup = renderDesktop({
+      overview: {
+        ...overview,
+        nextService: { ...overview.nextService, functionsFilled: 8, openSlots: 0 },
+      },
+    });
+    expect(markup).toContain("Equipe completa");
+    expect(markup).not.toContain("vagas abertas");
+  });
+
+  it("sem nextService o bloco some", () => {
+    const markup = renderDesktop({
+      overview: { ...overview, nextService: null },
+    });
+    expect(markup).not.toContain("funções preenchidas");
+    expect(markup).not.toContain("vagas abertas");
+    expect(markup).not.toContain("Equipe completa");
   });
 });
