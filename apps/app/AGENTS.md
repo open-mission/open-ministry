@@ -7,3 +7,15 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+# Escopo `apps/app`
+
+Siga todas as regras da raiz: `../../AGENTS.md` e `../../DESIGN.md`.
+
+Para qualquer tela em `src/app/(app)/`:
+
+- Use `PageHeaderScaffold` (ou `EditorialHeader`) e apenas os tokens semânticos
+  `santuario-*`; zero cor literal.
+- Copie estrutura do molde oficial listado no `AGENTS.md`, nunca de arquivo
+  marcado `@deprecated` nem de tela legada.
+- Tela já migrada consome a API v1 (`/api/v1/*`), não `@/app/actions`.
