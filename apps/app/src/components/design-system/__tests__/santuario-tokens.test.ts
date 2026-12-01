@@ -161,6 +161,22 @@ describe("Santuário Editorial tokens", () => {
     }
   });
 
+  test("on-hero tokens stay identical in light and dark", () => {
+    expect(SANTUARIO_PALETTE.light.sobreHero).toBe("#FDFBF7");
+    expect(SANTUARIO_PALETTE.dark.sobreHero).toBe("#FDFBF7");
+    expect(SANTUARIO_PALETTE.light.sobreHeroTinta).toBe("#16231A");
+    expect(SANTUARIO_PALETTE.dark.sobreHeroTinta).toBe("#16231A");
+    expect(
+      contrastRatio(SANTUARIO_PALETTE.dark.sobreHero, SANTUARIO_PALETTE.dark.heroFim),
+    ).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(
+        SANTUARIO_PALETTE.dark.sobreHeroTinta,
+        SANTUARIO_PALETTE.dark.sobreHero,
+      ),
+    ).toBeGreaterThanOrEqual(4.5);
+  });
+
   test("legacy palette stays untouched for unmigrated screens", () => {
     expect(SANTUARIO_TOKENS.light.background).toBe("#FBF9F5");
     expect(SANTUARIO_TOKENS.light.paper).toBe("#F4EFE6");

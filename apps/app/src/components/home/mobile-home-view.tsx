@@ -55,14 +55,14 @@ type Shortcut = {
 };
 
 const HERO_SURFACE =
-  "bg-linear-to-br from-santuario-hero-inicio to-santuario-hero-fim text-santuario-pergaminho";
+  "bg-linear-to-br from-santuario-hero-inicio to-santuario-hero-fim text-santuario-sobre-hero";
 const HERO_KICKER =
-  "text-[11px] font-semibold tracking-[0.14em] text-santuario-pergaminho/75 uppercase";
-const HERO_META = "text-xs text-santuario-pergaminho/80";
+  "text-[11px] font-semibold tracking-[0.14em] text-santuario-sobre-hero/75 uppercase";
+const HERO_META = "text-xs text-santuario-sobre-hero/80";
 const HERO_PRIMARY =
-  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[13px] bg-santuario-pergaminho px-4 text-[13px] font-semibold text-santuario-pinho transition-colors hover:bg-santuario-pergaminho/90 focus-visible:ring-2 focus-visible:ring-santuario-pergaminho focus-visible:outline-none";
+  "flex min-h-11 flex-1 items-center justify-center gap-2 rounded-[13px] bg-santuario-sobre-hero px-4 text-[13px] font-semibold text-santuario-sobre-hero-tinta transition-colors hover:bg-santuario-sobre-hero/90 focus-visible:ring-2 focus-visible:ring-santuario-sobre-hero focus-visible:outline-none";
 const HERO_SECONDARY =
-  "flex min-h-11 shrink-0 items-center justify-center rounded-[13px] border border-santuario-pergaminho/25 bg-santuario-pergaminho/10 px-4 text-[13px] font-semibold text-santuario-pergaminho transition-colors hover:bg-santuario-pergaminho/15 focus-visible:ring-2 focus-visible:ring-santuario-pergaminho focus-visible:outline-none";
+  "flex min-h-11 shrink-0 items-center justify-center rounded-[13px] border border-santuario-sobre-hero/25 bg-santuario-sobre-hero/10 px-4 text-[13px] font-semibold text-santuario-sobre-hero transition-colors hover:bg-santuario-sobre-hero/15 focus-visible:ring-2 focus-visible:ring-santuario-sobre-hero focus-visible:outline-none";
 
 function HeroBadge({ children }: { children: ReactNode }) {
   return (
