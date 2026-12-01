@@ -38,11 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
-import {
-  createCalendarFeedAction,
-  updateCalendarFeedAction,
-  type CalendarFeedLink,
-} from "@/features/calendar/actions/feed.actions";
+import type { CalendarFeedLink } from "@/features/calendar/actions/feed.actions";
 import { apiV1, ApiV1RequestError } from "@/lib/api-v1";
 import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 
@@ -92,12 +88,28 @@ export function CalendarSyncCard({ feeds }: { feeds: CalendarFeedView[] }) {
 
   function handleCreate() {
     startTransition(async () => {
-      const result = await createCalendarFeedAction({ label, ...settings });
-      if (!result.ok) {
-        toast.error(result.error);
+      try {
+        const result = await apiV1<{
+          feed: CalendarFeedView;
+          token: string;
+          url: string;
+        }>("/settings/calendar", {
+          method: "POST",
+          json: { label: label.trim() || undefined, ...settings },
+        });
+        setNewLink({
+          id: result.feed.id,
+          url: result.url,
+          webcalUrl: result.url.replace(/^https?:/, "webcal:"),
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof ApiV1RequestError
+            ? error.message
+            : "Não foi possível criar o link.",
+        );
         return;
       }
-      setNewLink(result.feed);
       setLabel("");
       toast.success("Link criado! Copie e guarde agora — ele não aparecerá de novo.");
       refreshFeeds();
@@ -156,14 +168,22 @@ export function CalendarSyncCard({ feeds }: { feeds: CalendarFeedView[] }) {
   function handleToggle(feed: CalendarFeedView, key: ToggleKey, value: boolean) {
     const next = { ...feed, [key]: value };
     startTransition(async () => {
-      const result = await updateCalendarFeedAction(feed.id, {
-        includeServices: next.includeServices,
-        includeRehearsals: next.includeRehearsals,
-        includeDepartmentEvents: next.includeDepartmentEvents,
-        includeAssignments: next.includeAssignments,
-      });
-      if (!result.ok) {
-        toast.error(result.error);
+      try {
+        await apiV1(`/settings/calendar/${encodeURIComponent(feed.id)}`, {
+          method: "PATCH",
+          json: {
+            includeServices: next.includeServices,
+            includeRehearsals: next.includeRehearsals,
+            includeDepartmentEvents: next.includeDepartmentEvents,
+            includeAssignments: next.includeAssignments,
+          },
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof ApiV1RequestError
+            ? error.message
+            : "Não foi possível atualizar o link.",
+        );
         return;
       }
       setCurrentFeeds((previous) => previous.map((item) => item.id === feed.id ? next : item));

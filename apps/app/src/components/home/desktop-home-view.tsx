@@ -28,7 +28,15 @@ import {
 } from "@/lib/events";
 import { getInitials } from "@/lib/format";
 
+export type HomeOverview = {
+  nextService: { eventId: string; title: string; startsAt: string } | null;
+  team: { personId: string; name: string; role: string; avatarUrl: string | null }[];
+  songs: { songId: string; title: string; key: string | null }[];
+  membership: { joinedAt: string | null };
+};
+
 export type DesktopHomeViewProps = {
+  overview?: HomeOverview | null;
   organizationName: string;
   greeting: string;
   firstName: string;
@@ -48,6 +56,19 @@ export type DesktopHomeViewProps = {
   verseSlot: ReactNode;
 };
 
+function tenureLabel(joinedAt: string | null): string | null {
+  if (!joinedAt) return null;
+  const start = new Date(joinedAt);
+  if (Number.isNaN(start.getTime())) return null;
+  const months = Math.max(
+    1,
+    Math.floor((Date.now() - start.getTime()) / (1000 * 60 * 60 * 24 * 30.44)),
+  );
+  if (months < 12) return `há ${months} ${months === 1 ? "mês" : "meses"}`;
+  const years = Math.floor(months / 12);
+  return `há ${years} ${years === 1 ? "ano" : "anos"}`;
+}
+
 const HERO_SURFACE =
   "bg-linear-to-br from-santuario-hero-inicio to-santuario-hero-fim text-santuario-sobre-hero";
 const HERO_KICKER =
@@ -66,7 +87,14 @@ function HeroBadge({ children }: { children: ReactNode }) {
   );
 }
 
-function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
+function HeroCard({
+  assignment,
+  songs = [],
+}: {
+  assignment: HomeAssignmentSummary;
+  songs?: HomeOverview["songs"];
+}) {
+  const songsLine = songsSummaryLine(songs);
   const event = assignment.schedule.event;
   const parts = eventDateParts(event.startsAt);
   const relativeDay = relativeDayLabel(event.startsAt);
@@ -105,6 +133,7 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
               <span className="truncate">{event.location}</span>
             </p>
           ) : null}
+          {songsLine ? <p className={HERO_META}>{songsLine}</p> : null}
         </div>
       </div>
 
@@ -121,7 +150,23 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
   );
 }
 
-function FeaturedEventCard({ event }: { event: HomeEventSummary }) {
+function songsSummaryLine(songs: HomeOverview["songs"]): string | null {
+  if (songs.length === 0) return null;
+  const keys = songs
+    .map((song) => song.key)
+    .filter((key): key is string => Boolean(key));
+  const count = `${songs.length} ${songs.length === 1 ? "música" : "músicas"} no repertório`;
+  return keys.length > 0 ? `${count} (${keys.join(", ")})` : count;
+}
+
+function FeaturedEventCard({
+  event,
+  songs = [],
+}: {
+  event: HomeEventSummary;
+  songs?: HomeOverview["songs"];
+}) {
+  const songsLine = songsSummaryLine(songs);
   return (
     <section
       aria-labelledby="home-desktop-featured-title"
@@ -152,6 +197,7 @@ function FeaturedEventCard({ event }: { event: HomeEventSummary }) {
             <span className="truncate">{event.location}</span>
           </p>
         ) : null}
+        {songsLine ? <p className={HERO_META}>{songsLine}</p> : null}
       </div>
 
       <div className="relative flex flex-wrap items-center gap-3 lg:pr-44">
@@ -426,6 +472,7 @@ export function DesktopHomeView({
   greeting,
   firstName,
   dateLabel,
+  overview = null,
   nextAssignment,
   featuredEvent,
   canManageOwnAvailability,
@@ -444,6 +491,7 @@ export function DesktopHomeView({
     canManageOwnAvailability && availability !== null && !availability.hasSaved;
   const hasNotifications = notifications.length > 0;
   const hasBirthdays = birthdaysForCurrentMonth(birthdays, today).length > 0;
+  const tenure = tenureLabel(overview?.membership?.joinedAt ?? null);
 
   return (
     <div className="flex flex-col gap-7">
@@ -455,6 +503,11 @@ export function DesktopHomeView({
           <h1 className="font-santuario-display text-[30px] leading-tight tracking-tight text-santuario-tinta">
             {greeting}, {firstName}
           </h1>
+          {tenure ? (
+            <p className="text-[11px] font-medium text-santuario-tinta-suave">
+              Você serve nesta igreja {tenure}
+            </p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -472,9 +525,24 @@ export function DesktopHomeView({
       <div className="grid grid-cols-1 items-start gap-7 lg:grid-cols-[minmax(0,1fr)_316px] lg:gap-6 xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8">
         <div className="flex min-w-0 flex-col gap-6">
           {nextAssignment ? (
-            <HeroCard assignment={nextAssignment} />
+            <HeroCard
+              assignment={nextAssignment}
+              songs={
+                overview?.nextService?.eventId ===
+                nextAssignment.schedule.event.id
+                  ? overview.songs
+                  : []
+              }
+            />
           ) : featuredEvent ? (
-            <FeaturedEventCard event={featuredEvent} />
+            <FeaturedEventCard
+              event={featuredEvent}
+              songs={
+                overview?.nextService?.eventId === featuredEvent.id
+                  ? overview.songs
+                  : []
+              }
+            />
           ) : (
             <FirstStepsCard canManageAvailability={canManageOwnAvailability} />
           )}
