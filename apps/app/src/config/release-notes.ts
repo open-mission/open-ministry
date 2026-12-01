@@ -31,16 +31,78 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.15.0";
+export const CURRENT_APP_VERSION = "1.16.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.16.0",
+    title: "Home Completa e Modo Palco",
+    subtitle:
+      "A Home mostra a equipe e o repertório do próximo culto, as Configurações deixaram de depender de ações antigas e o Louvor ganhou uma tela de palco para cantar e tocar ao vivo.",
+    releaseDate: "1 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Home",
+        badge: "Novo",
+        features: [
+          {
+            title: "Quem está no próximo culto",
+            description:
+              "O destaque do próximo culto mostra quantas funções já estão preenchidas, quantas vagas faltam (ou Equipe completa), as músicas do repertório com seus tons e há quanto tempo você serve na igreja.",
+            iconName: "UsersIcon",
+            badge: "Equipe",
+          },
+          {
+            title: "Tudo em um só olhar",
+            description:
+              "As informações chegam junto com o próximo culto — sem esperar uma segunda consulta — e o bloco inteiro desaparece quando não há culto futuro.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Dados",
+          },
+        ],
+      },
+      {
+        moduleName: "Configurações",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Link de calendário com filtros",
+            description:
+              "Ao criar ou editar a assinatura do calendário, escolha se entram cultos, ensaios, eventos de departamento e suas escalas. Tudo salvo pela API, com o mesmo link renovável.",
+            iconName: "CalendarDaysIcon",
+            badge: "Calendário",
+          },
+        ],
+      },
+      {
+        moduleName: "Louvor",
+        badge: "Novo",
+        features: [
+          {
+            title: "Modo Palco",
+            description:
+              "Uma tela cheia e escura para tocar ao vivo: cifra com transposição em semitons, rolagem automática em quatro velocidades e troca de música pelo repertório.",
+            iconName: "MusicIcon",
+            badge: "Palco",
+          },
+          {
+            title: "Sem inventar seção",
+            description:
+              "Os títulos de Verso e Refrão aparecem apenas quando a cifra já traz essa marcação; caso contrário, a tela mostra o texto como está.",
+            iconName: "SparklesIcon",
+            badge: "Fidelidade",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.15.0",
     title: "Dados da Home e Filtros de Calendário pela API",
     subtitle:
       "A API passou a entregar a equipe e o repertório do próximo culto junto com o tempo de casa, e o link de calendário aceita escolher o que entra na assinatura.",
     releaseDate: "1 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Home",
