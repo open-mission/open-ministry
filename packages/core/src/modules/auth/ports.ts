@@ -29,6 +29,8 @@ export interface MembershipRecord {
   readonly organizationName: string;
   readonly userId: string;
   readonly role: OrganizationRole;
+  /** Quando o usuário entrou na igreja, quando o adaptador souber. */
+  readonly joinedAt?: Date;
 }
 
 export interface InvitationRecord {
@@ -53,6 +55,7 @@ export interface AuthRepositoryPort {
   ): Promise<ProfileRecord>;
   listMemberships(userId: string): Promise<readonly MembershipRecord[]>;
   getActiveOrganizationId(userId: string): Promise<string | null>;
+  getMembershipJoinedAt(organizationId: string, userId: string): Promise<Date | null>;
   setActiveOrganizationId(userId: string, organizationId: string | null): Promise<void>;
   listInvitations(organizationId: string): Promise<readonly InvitationRecord[]>;
   findInvitation(invitationId: string): Promise<InvitationRecord | null>;
