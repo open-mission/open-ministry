@@ -131,6 +131,19 @@ export function createDrizzleEventRepository(): EventRepositoryPort {
       };
     },
     findById: find,
+    async listFunctionRequirements(organizationId, eventId) {
+      const row = await db.query.event.findFirst({
+        where: and(eq(schema.event.id, eventId), eq(schema.event.organizationId, organizationId)),
+        columns: { id: true },
+        with: { functions: { columns: { departmentId: true, functionId: true } } },
+      });
+      return (
+        row?.functions.map((item) => ({
+          departmentId: item.departmentId,
+          functionId: item.functionId,
+        })) ?? []
+      );
+    },
     async listBySeries(organizationId, seriesId) {
       const rows = await db
         .select()

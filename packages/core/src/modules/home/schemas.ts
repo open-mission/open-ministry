@@ -19,6 +19,12 @@ export const homeNextServiceSchema = z.object({
   eventId: z.string(),
   title: z.string(),
   startsAt: z.string(),
+  /** Funções pedidas para o culto (evento explícito ou, na falta, as do departamento). */
+  functionsTotal: z.number().int().min(0),
+  /** Funções já preenchidas por alguma atribuição. */
+  functionsFilled: z.number().int().min(0),
+  /** `functionsTotal - functionsFilled`, nunca negativo. */
+  openSlots: z.number().int().min(0),
 });
 
 export const homeOverviewSchema = z.object({

@@ -28,6 +28,10 @@ export function createInMemoryEventRepository(): EventRepositoryPort {
       const event = scoped(organizationId, eventId);
       return event ? { ...event, departmentIds: [...event.departmentIds] } : null;
     },
+    async listFunctionRequirements(organizationId, eventId) {
+      if (!scoped(organizationId, eventId)) return [];
+      return [];
+    },
     async listBySeries(organizationId, seriesId) {
       return events
         .filter((item) => item.organizationId === organizationId && item.seriesId === seriesId)
