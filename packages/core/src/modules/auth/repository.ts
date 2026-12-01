@@ -61,6 +61,12 @@ export function createInMemoryAuthRepository(clock: ClockPort, seed?: {
         image: next.image ?? null,
       };
     },
+    async getMembershipJoinedAt(organizationId, userId) {
+      const membership = memberships.find(
+        (item) => item.organizationId === organizationId && item.userId === userId,
+      );
+      return membership?.joinedAt ?? null;
+    },
     async listMemberships(userId) {
       return memberships.filter((item) => item.userId === userId).map((item) => ({ ...item }));
     },

@@ -67,6 +67,13 @@ export function createDrizzleAuthRepository(
         image: updated.image,
       };
     },
+    async getMembershipJoinedAt(organizationId, userId) {
+      const row = await db.query.member.findFirst({
+        where: and(eq(schema.member.organizationId, organizationId), eq(schema.member.userId, userId)),
+        columns: { createdAt: true },
+      });
+      return row?.createdAt ?? null;
+    },
     async listMemberships(userId) {
       const rows = await db.query.member.findMany({
         where: eq(schema.member.userId, userId),

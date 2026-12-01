@@ -24,6 +24,7 @@ import { registerPermissionRoutes } from "./routes/permissions";
 import { registerPlatformRoutes } from "./routes/platform";
 import { registerSettingsRoutes } from "./routes/settings";
 import { registerCalendarRoutes } from "./routes/calendar";
+import { registerHomeRoutes } from "./routes/home";
 import { data, healthSchema } from "./routes/schemas";
 import type { ApiEnv, ApiOptions } from "./types";
 
@@ -79,6 +80,7 @@ export function createApiApp(deps: AppDeps, options: ApiOptions): OpenAPIHono<Ap
   registerPermissionRoutes(app, deps, options);
   registerSettingsRoutes(app, deps, options);
   registerCalendarRoutes(app, deps, options);
+  registerHomeRoutes(app, deps, options);
   registerPlatformRoutes(app, deps, options, options.hidePlatformRoutes === true);
   registerPeopleRoutes(app, deps, options);
   registerDepartmentRoutes(app, deps, options);
