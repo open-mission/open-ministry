@@ -1465,14 +1465,22 @@ describe("Início · Santuário Editorial (tokens e estados)", () => {
 
 
 describe("Hero do próximo culto (2.1 / 1.1)", () => {
-  it("desenha a ilustração no desktop", () => {
+  it("desenha a ilustração de Celebração no desktop", () => {
     const markup = renderDesktop();
-    expect(markup).toContain('<svg');
-    expect(markup).toContain("fill-santuario-menta/30");
-    expect(markup).toContain("fill-santuario-terra/85");
+    expect(markup).toContain('transform="translate(96 12)"');
+    expect(markup).toContain("fill-santuario-terra");
   });
 
-  it("não duplica a ilustração no mobile", () => {
-    expect(renderMobile()).not.toContain("fill-santuario-menta/30");
+  it("não duplica a ilustração do hero no mobile", () => {
+    expect(renderMobile()).not.toContain('transform="translate(96 12)"');
+  });
+
+  it("usa a ilustração de estado vazio quando não há escala", () => {
+    const markup = renderDesktop({
+      nextAssignment: null,
+      featuredEvent: null,
+    });
+    expect(markup).toContain('transform="translate(34 24)"');
+    expect(markup).toContain("Primeiros passos");
   });
 });

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 
 import { AvailabilityReminderWidget } from "@/components/availability/availability-reminder-widget";
+import { NoSchedulesArt } from "@/components/home/illustrations";
 import { NotificationsCard, type NotificationItem } from "@/components/home/notifications-card";
 import { WeekAttentionCard } from "@/components/home/week-attention-card";
 import type {
@@ -174,9 +175,13 @@ function FirstStepsCard({
   return (
     <section
       aria-labelledby="home-mobile-first-steps-title"
-      className={`flex h-full flex-col gap-3 rounded-[22px] p-5 ${HERO_SURFACE}`}
+      className={`relative flex h-full flex-col gap-3 overflow-hidden rounded-[22px] p-5 ${HERO_SURFACE}`}
     >
-      <p className={HERO_KICKER}>Primeiros passos</p>
+      <NoSchedulesArt
+        withFrame
+        className="pointer-events-none absolute -top-2 right-0 opacity-80"
+      />
+      <p className={`relative ${HERO_KICKER}`}>Primeiros passos</p>
 
       <h2
         id="home-mobile-first-steps-title"

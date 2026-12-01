@@ -7,7 +7,10 @@ import {
 } from "lucide-react";
 
 import { AvailabilityReminderWidget } from "@/components/availability/availability-reminder-widget";
-import { HeroArt } from "@/components/home/hero-art";
+import {
+  CelebrationArt,
+  NoSchedulesArt,
+} from "@/components/home/illustrations";
 import { birthdaysForCurrentMonth } from "@/components/home/birthdays-card";
 import { buildWeekAttentionItems } from "@/components/home/week-attention-card";
 import type {
@@ -73,7 +76,9 @@ function HeroCard({ assignment }: { assignment: HomeAssignmentSummary }) {
       aria-labelledby="home-desktop-hero-title"
       className={`relative flex flex-col gap-4 overflow-hidden rounded-2xl p-6 ${HERO_SURFACE}`}
     >
-      <HeroArt className="pointer-events-none absolute top-1/2 right-4 hidden h-[92px] w-[168px] -translate-y-1/2 lg:block" />
+      <div className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-[11px] bg-santuario-sobre-hero/10 p-2 lg:block">
+        <CelebrationArt />
+      </div>
 
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <p className={HERO_KICKER}>
@@ -122,7 +127,9 @@ function FeaturedEventCard({ event }: { event: HomeEventSummary }) {
       aria-labelledby="home-desktop-featured-title"
       className={`relative flex flex-col gap-4 overflow-hidden rounded-2xl p-6 ${HERO_SURFACE}`}
     >
-      <HeroArt className="pointer-events-none absolute top-1/2 right-4 hidden h-[92px] w-[168px] -translate-y-1/2 lg:block" />
+      <div className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-[11px] bg-santuario-sobre-hero/10 p-2 lg:block">
+        <CelebrationArt />
+      </div>
 
       <div className="relative flex flex-wrap items-center justify-between gap-3">
         <p className={HERO_KICKER}>
@@ -168,9 +175,12 @@ function FirstStepsCard({
   return (
     <section
       aria-labelledby="home-desktop-first-steps-title"
-      className={`flex flex-col gap-3 rounded-2xl p-6 ${HERO_SURFACE}`}
+      className={`relative flex flex-col gap-3 overflow-hidden rounded-2xl p-6 ${HERO_SURFACE}`}
     >
-      <p className={HERO_KICKER}>Primeiros passos</p>
+      <div className="pointer-events-none absolute top-1/2 right-4 hidden -translate-y-1/2 rounded-[11px] bg-santuario-sobre-hero/10 p-2 lg:block">
+        <NoSchedulesArt />
+      </div>
+      <p className={`relative ${HERO_KICKER}`}>Primeiros passos</p>
 
       <h2
         id="home-desktop-first-steps-title"
