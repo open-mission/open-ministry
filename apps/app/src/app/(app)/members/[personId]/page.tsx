@@ -1,3 +1,4 @@
+/** @deprecated Visual legado. Não usar como referência para novas telas; seguir DESIGN.md (Santuário). */
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";

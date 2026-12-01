@@ -1,3 +1,4 @@
+/** @deprecated Visual legado. Não usar como referência para novas telas; seguir DESIGN.md (Santuário). */
 "use client";
 
 import {

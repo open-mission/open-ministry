@@ -19,6 +19,49 @@ Read `docs/README.md` inside that installed package first, then read the relevan
 This block is written and re-added by `turbo` before repository-scoped commands when an AI agent is detected. In the Turborepo source repository, its template is defined in `crates/turborepo-cli/src/cli/agent_guidance.rs`. Removing the managed block while updates are enabled means a later qualifying invocation will add it again. Set `"agentGuidance": true` in the root `turbo.json` or `turbo.jsonc` to opt in; this does not remove an existing block. Keep the block committed with your work to avoid an uncommitted change on the next agent invocation.
 <!-- END:turborepo-agent-rules -->
 
+## Design System Santuário — regras obrigatórias para UI
+
+**Nunca inferir padrão visual lendo telas antigas.** A fonte da verdade é o
+arquivo de design `new-open-ministry.pen`, traduzido em `DESIGN.md` e nos tokens
+de `packages/ui/src/styles/santuario-tokens.css`.
+
+**Moldes oficiais (Golden References)** — copie a estrutura destas telas, não de
+outras:
+
+| Tela | Molde |
+| :--- | :--- |
+| Home (painel) | `apps/app/src/components/home/desktop-home-view.tsx` + `app/(app)/page.tsx` |
+| Agenda | `apps/app/src/app/(app)/calendar/page.tsx` |
+| Escalas | `apps/app/src/app/(app)/schedules/page.tsx` |
+| Configurações | `apps/app/src/app/(app)/settings/page.tsx` |
+| Louvor | `apps/app/src/app/(app)/songs/page.tsx` |
+| Detalhe de evento | `apps/app/src/app/(app)/events/[eventId]/page.tsx` |
+
+**Primitivos obrigatórios:**
+
+- Cabeçalho: `PageHeaderScaffold` (`components/app/page-header-scaffold.tsx`) ou
+  `EditorialHeader` (`components/app/editorial-header.tsx`).
+- Navegação secundária: `DomainSubtabs` (`components/app/domain-subtabs.tsx`).
+- Indicadores de topo: `StatStrip` (`components/app/stat-strip.tsx`).
+- Modais: `ResponsiveDialog` / `ResponsiveAlertDialog` (padrão híbrido desta
+  seção), nunca `Dialog` cru do Radix sem o wrapper responsivo.
+- Rota nova ou pesada: `loading.tsx` próprio.
+
+**Proibições:**
+
+- Zero cor literal (`bg-slate-*`, `text-gray-*`, `#RRGGBB`, `rgb()`): use só os
+  tokens semânticos `santuario-*`, cobertos por
+  `components/design-system/__tests__/santuario-tokens.test.ts`.
+- Não adicione entradas em
+  `components/design-system/__tests__/hardcoded-colors.baseline.json` — o arquivo
+  existe apenas para dívida legada.
+- Não copie estrutura visual de arquivos marcados `@deprecated` (ex.:
+  `native-calendar.tsx`, `announcements-console.tsx`, `availability-editor.tsx`).
+- Em telas redesignadas, a tela não importa `@/app/actions`: dados de leitura e
+  mutação vêm da API v1 (`packages/api` + `packages/core`, servida em
+  `/api/v1/*`). Server Actions seguem apenas como BFF fino de formulários SSR
+  nunca como fonte de dados de uma tela migrada.
+
 ## Arquitetura & Fonte Única
 
 - **Nunca mantenha duas cópias reais do mesmo arquivo** entre `features/` e
