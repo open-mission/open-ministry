@@ -28,6 +28,10 @@ export interface SettingsRepositoryPort {
     personId: string;
     userId: string;
     label: string | null;
+    includeServices?: boolean;
+    includeRehearsals?: boolean;
+    includeDepartmentEvents?: boolean;
+    includeAssignments?: boolean;
   }): Promise<CalendarFeedToken>;
   /** Renomeia e/ou rotaciona o token (devolvido uma única vez). */
   updateCalendarFeed(input: {
@@ -36,6 +40,10 @@ export interface SettingsRepositoryPort {
     feedId: string;
     label?: string | null;
     rotate?: boolean;
+    includeServices?: boolean;
+    includeRehearsals?: boolean;
+    includeDepartmentEvents?: boolean;
+    includeAssignments?: boolean;
   }): Promise<CalendarFeedToken | null>;
   deleteCalendarFeed(input: {
     organizationId: string;

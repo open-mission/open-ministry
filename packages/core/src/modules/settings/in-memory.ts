@@ -49,15 +49,23 @@ export function createInMemorySettingsRepository(clock: ClockPort): SettingsRepo
         .filter((feed) => feed.organizationId === organizationId && feed.personId === personId)
         .map(({ organizationId: _o, personId: _p, ...feed }) => feed);
     },
-    async createCalendarFeed({ organizationId, personId, label }) {
+    async createCalendarFeed({
+      organizationId,
+      personId,
+      label,
+      includeServices,
+      includeRehearsals,
+      includeDepartmentEvents,
+      includeAssignments,
+    }) {
       const token = randomUUID();
       const feed: CalendarFeedRecord & { organizationId: string; personId: string } = {
         id: randomUUID(),
         label,
-        includeServices: true,
-        includeRehearsals: true,
-        includeDepartmentEvents: true,
-        includeAssignments: true,
+        includeServices: includeServices ?? true,
+        includeRehearsals: includeRehearsals ?? true,
+        includeDepartmentEvents: includeDepartmentEvents ?? true,
+        includeAssignments: includeAssignments ?? true,
         lastUsedAt: null,
         createdAt: clock.now().toISOString(),
         organizationId,
@@ -67,10 +75,24 @@ export function createInMemorySettingsRepository(clock: ClockPort): SettingsRepo
       const { organizationId: _o, personId: _p, ...view } = feed;
       return { feed: view, token, url: `https://app.test/api/v1/calendar/feed/${token}` };
     },
-    async updateCalendarFeed({ organizationId, personId, feedId, label, rotate }) {
+    async updateCalendarFeed({
+      organizationId,
+      personId,
+      feedId,
+      label,
+      rotate,
+      includeServices,
+      includeRehearsals,
+      includeDepartmentEvents,
+      includeAssignments,
+    }) {
       const feed = feeds.get(feedId);
       if (!feed || feed.organizationId !== organizationId || feed.personId !== personId) return null;
       if (label !== undefined) feed.label = label;
+      if (includeServices !== undefined) feed.includeServices = includeServices;
+      if (includeRehearsals !== undefined) feed.includeRehearsals = includeRehearsals;
+      if (includeDepartmentEvents !== undefined) feed.includeDepartmentEvents = includeDepartmentEvents;
+      if (includeAssignments !== undefined) feed.includeAssignments = includeAssignments;
       const token = rotate ? randomUUID() : null;
       feeds.set(feedId, feed);
       const { organizationId: _o, personId: _p, ...view } = feed;

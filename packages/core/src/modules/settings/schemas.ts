@@ -55,8 +55,16 @@ export const calendarFeedTokenSchema = z.object({
 export type CalendarFeedRecord = z.infer<typeof calendarFeedSchema>;
 export type CalendarFeedToken = z.infer<typeof calendarFeedTokenSchema>;
 
+const calendarFeedFlagsShape = {
+  includeServices: z.boolean().optional(),
+  includeRehearsals: z.boolean().optional(),
+  includeDepartmentEvents: z.boolean().optional(),
+  includeAssignments: z.boolean().optional(),
+};
+
 export const createCalendarFeedSchema = z.object({
   label: z.string().trim().max(80).optional(),
+  ...calendarFeedFlagsShape,
 });
 
 export const updateCalendarFeedSchema = z
@@ -64,10 +72,18 @@ export const updateCalendarFeedSchema = z
     label: z.string().trim().max(80).nullable().optional(),
     /** Gera um novo token e invalida o anterior. */
     rotate: z.boolean().optional(),
+    ...calendarFeedFlagsShape,
   })
-  .refine((value) => value.label !== undefined || value.rotate === true, {
-    message: "Informe label ou rotate=true.",
-  });
+  .refine(
+    (value) =>
+      value.label !== undefined ||
+      value.rotate === true ||
+      value.includeServices !== undefined ||
+      value.includeRehearsals !== undefined ||
+      value.includeDepartmentEvents !== undefined ||
+      value.includeAssignments !== undefined,
+    { message: "Informe label, rotate ou ao menos um filtro." },
+  );
 
 export const sessionSchema = z.object({
   id: z.string(),
