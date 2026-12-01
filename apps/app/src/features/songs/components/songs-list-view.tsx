@@ -277,7 +277,11 @@ export function SongsListView({
       <PageHeaderScaffold
         title="Repertório"
         desktopTitle="Repertório de Músicas"
-        subtitle={organizationName}
+        subtitle={
+          organizationName
+            ? `${organizationName} · ${songs.length} ${songs.length === 1 ? "canção catalogada" : "canções catalogadas"}`
+            : `${songs.length} ${songs.length === 1 ? "canção catalogada" : "canções catalogadas"}`
+        }
         level="root-tab"
         badge={
           <span
