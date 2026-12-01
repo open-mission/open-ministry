@@ -86,7 +86,13 @@ export async function updateCalendarPreferences(
 export async function createCalendarFeed(
   deps: SettingsDeps,
   actor: ActorContext,
-  input: { label?: string },
+  input: {
+    label?: string;
+    includeServices?: boolean;
+    includeRehearsals?: boolean;
+    includeDepartmentEvents?: boolean;
+    includeAssignments?: boolean;
+  },
 ): Promise<CalendarFeedToken> {
   requirePersonalWrite(actor);
   const organizationId = requireOrganizationId(actor);
@@ -98,6 +104,12 @@ export async function createCalendarFeed(
     personId: actor.personId,
     userId: actor.userId,
     label: input.label ?? null,
+    ...(input.includeServices !== undefined ? { includeServices: input.includeServices } : {}),
+    ...(input.includeRehearsals !== undefined ? { includeRehearsals: input.includeRehearsals } : {}),
+    ...(input.includeDepartmentEvents !== undefined
+      ? { includeDepartmentEvents: input.includeDepartmentEvents }
+      : {}),
+    ...(input.includeAssignments !== undefined ? { includeAssignments: input.includeAssignments } : {}),
   });
 }
 
@@ -105,7 +117,14 @@ export async function updateCalendarFeed(
   deps: SettingsDeps,
   actor: ActorContext,
   feedId: string,
-  input: { label?: string | null; rotate?: boolean },
+  input: {
+    label?: string | null;
+    rotate?: boolean;
+    includeServices?: boolean;
+    includeRehearsals?: boolean;
+    includeDepartmentEvents?: boolean;
+    includeAssignments?: boolean;
+  },
 ): Promise<CalendarFeedToken> {
   requirePersonalWrite(actor);
   const organizationId = requireOrganizationId(actor);
@@ -116,6 +135,12 @@ export async function updateCalendarFeed(
     feedId,
     ...(input.label !== undefined ? { label: input.label } : {}),
     ...(input.rotate ? { rotate: true } : {}),
+    ...(input.includeServices !== undefined ? { includeServices: input.includeServices } : {}),
+    ...(input.includeRehearsals !== undefined ? { includeRehearsals: input.includeRehearsals } : {}),
+    ...(input.includeDepartmentEvents !== undefined
+      ? { includeDepartmentEvents: input.includeDepartmentEvents }
+      : {}),
+    ...(input.includeAssignments !== undefined ? { includeAssignments: input.includeAssignments } : {}),
   });
   if (!updated) throw notFoundError("Calendar feed");
   return updated;

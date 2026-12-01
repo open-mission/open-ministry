@@ -1,5 +1,30 @@
 # Regras e Diretrizes do Projeto (OpenMinistry)
 
+Leia `AGENTS.md` (raiz) e `DESIGN.md` antes de iniciar qualquer tarefa.
+
+## Fluxo obrigatório antes de criar ou refatorar interface
+
+1. **Pare e inspecione.** Antes de escrever JSX/TSX, abra `DESIGN.md` e o molde
+   oficial indicado em `AGENTS.md` (Home, Agenda, Escalas, Configurações, Louvor)
+   para alinhar espaçamento, tipografia, hierarquia de cabeçalho e tokens.
+2. **Reutilize antes de criar.** Verifique `apps/app/src/components/app/` e
+   `apps/app/src/components/design-system/`: `PageHeaderScaffold`,
+   `EditorialHeader`, `DomainSubtabs`, `StatStrip`, `ResponsiveDialog`.
+3. **Confira os tokens.** Nenhum hex, `rgb()` ou cor padrão do Tailwind (`gray`,
+   `zinc`, `slate`, `blue`) pode entrar; o teste
+   `components/design-system/__tests__/santuario-tokens.test.ts` barra isso.
+4. **Confira a camada de dados.** Tela já migrada lê e grava pela API v1
+   (`/api/v1/*`), não por `@/app/actions`.
+5. **Entregue com o checklist abaixo preenchido.**
+
+## Checklist de entrega de UI
+
+- [ ] Segue o visual Santuário (`DESIGN.md`), não o layout legado
+- [ ] Funciona em mobile e desktop (`ResponsiveDialog`, mobile-first)
+- [ ] Rota nova tem `loading.tsx`
+- [ ] Passa em `santuario-tokens.test.ts` sem alterar o baseline
+- [ ] `bun run lint`, `typecheck`, `test` e `build` verdes
+
 ## Git Flow
 
 Este projeto segue o Git Flow. Respeite estas regras em qualquer alteração:
