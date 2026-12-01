@@ -237,4 +237,37 @@ describe("#60 profile, calendar preferences and feed lifecycle", () => {
     expect(updated.status).toBe(200);
     expect((await body(updated)).data.name).toBe("Nova Igreja");
   });
+  it("applies calendar feed content filters on create and update", async () => {
+    const { app, as } = setup();
+    as(admin);
+
+    const created = await body(
+      await app.request("/settings/calendar", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ label: "Sem ensaios", includeRehearsals: false }),
+      }),
+    );
+    const feedId = created.data.feed.id as string;
+    expect(created.data.feed.includeRehearsals).toBe(false);
+    expect(created.data.feed.includeServices).toBe(true);
+
+    const updated = await body(
+      await app.request(`/settings/calendar/${feedId}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ includeServices: false, includeAssignments: false }),
+      }),
+    );
+    expect(updated.data.feed.includeServices).toBe(false);
+    expect(updated.data.feed.includeAssignments).toBe(false);
+    expect(updated.data.feed.includeRehearsals).toBe(false);
+
+    const list = await body(await app.request("/settings/calendar"));
+    expect(list.data.feeds[0]).toMatchObject({
+      includeServices: false,
+      includeRehearsals: false,
+      includeAssignments: false,
+    });
+  });
 });

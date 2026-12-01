@@ -135,7 +135,16 @@ export function createDrizzleSettingsRepository(): SettingsRepositoryPort {
       }));
     },
 
-    async createCalendarFeed({ organizationId, personId, userId, label }) {
+    async createCalendarFeed({
+      organizationId,
+      personId,
+      userId,
+      label,
+      includeServices,
+      includeRehearsals,
+      includeDepartmentEvents,
+      includeAssignments,
+    }) {
       const token = generateFeedToken();
       const createdAt = new Date();
       const [row] = await db
@@ -146,6 +155,10 @@ export function createDrizzleSettingsRepository(): SettingsRepositoryPort {
           personId,
           tokenHash: hashFeedToken(token),
           label,
+          ...(includeServices !== undefined ? { includeServices } : {}),
+          ...(includeRehearsals !== undefined ? { includeRehearsals } : {}),
+          ...(includeDepartmentEvents !== undefined ? { includeDepartmentEvents } : {}),
+          ...(includeAssignments !== undefined ? { includeAssignments } : {}),
           createdByUserId: userId,
         })
         .returning();
@@ -166,7 +179,17 @@ export function createDrizzleSettingsRepository(): SettingsRepositoryPort {
       };
     },
 
-    async updateCalendarFeed({ organizationId, personId, feedId, label, rotate }) {
+    async updateCalendarFeed({
+      organizationId,
+      personId,
+      feedId,
+      label,
+      rotate,
+      includeServices,
+      includeRehearsals,
+      includeDepartmentEvents,
+      includeAssignments,
+    }) {
       const existing = await db.query.calendarFeed.findFirst({
         where: and(
           eq(schema.calendarFeed.id, feedId),
@@ -180,6 +203,10 @@ export function createDrizzleSettingsRepository(): SettingsRepositoryPort {
         .update(schema.calendarFeed)
         .set({
           ...(label !== undefined ? { label } : {}),
+          ...(includeServices !== undefined ? { includeServices } : {}),
+          ...(includeRehearsals !== undefined ? { includeRehearsals } : {}),
+          ...(includeDepartmentEvents !== undefined ? { includeDepartmentEvents } : {}),
+          ...(includeAssignments !== undefined ? { includeAssignments } : {}),
           ...(token ? { tokenHash: hashFeedToken(token) } : {}),
           updatedAt: new Date(),
         })
