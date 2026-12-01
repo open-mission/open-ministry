@@ -29,7 +29,14 @@ import {
 import { getInitials } from "@/lib/format";
 
 export type HomeOverview = {
-  nextService: { eventId: string; title: string; startsAt: string } | null;
+  nextService: {
+    eventId: string;
+    title: string;
+    startsAt: string;
+    functionsTotal: number;
+    functionsFilled: number;
+    openSlots: number;
+  } | null;
   team: { personId: string; name: string; role: string; avatarUrl: string | null }[];
   songs: { songId: string; title: string; key: string | null }[];
   membership: { joinedAt: string | null };
@@ -90,11 +97,15 @@ function HeroBadge({ children }: { children: ReactNode }) {
 function HeroCard({
   assignment,
   songs = [],
+  slots = null,
 }: {
   assignment: HomeAssignmentSummary;
   songs?: HomeOverview["songs"];
+  slots?: HomeOverview["nextService"];
 }) {
   const songsLine = songsSummaryLine(songs);
+  const functionsLine = functionsSummaryLine(slots);
+  const badgeLabel = slotsBadgeLabel(slots);
   const event = assignment.schedule.event;
   const parts = eventDateParts(event.startsAt);
   const relativeDay = relativeDayLabel(event.startsAt);
@@ -113,7 +124,11 @@ function HeroCard({
           Próxima escala · {relativeDay ?? parts.weekday} ·{" "}
           {formatEventTimeRange(event.startsAt, event.endsAt)}
         </p>
-        <HeroBadge>Sua função</HeroBadge>
+        {badgeLabel ? (
+          <HeroBadge>{badgeLabel}</HeroBadge>
+        ) : (
+          <HeroBadge>Sua função</HeroBadge>
+        )}
       </div>
 
       <div className="relative flex flex-wrap items-end justify-between gap-4 lg:pr-44">
@@ -133,7 +148,11 @@ function HeroCard({
               <span className="truncate">{event.location}</span>
             </p>
           ) : null}
-          {songsLine ? <p className={HERO_META}>{songsLine}</p> : null}
+          {functionsLine || songsLine ? (
+            <p className={HERO_META}>
+              {[functionsLine, songsLine].filter(Boolean).join(" · ")}
+            </p>
+          ) : null}
         </div>
       </div>
 
@@ -150,6 +169,21 @@ function HeroCard({
   );
 }
 
+function slotsBadgeLabel(slots: {
+  openSlots: number;
+} | null): string | null {
+  if (!slots) return null;
+  if (slots.openSlots === 0) return "Equipe completa";
+  return `${slots.openSlots} ${slots.openSlots === 1 ? "vaga aberta" : "vagas abertas"}`;
+}
+
+function functionsSummaryLine(
+  slots: { functionsTotal: number; functionsFilled: number } | null,
+): string | null {
+  if (!slots || slots.functionsTotal === 0) return null;
+  return `${slots.functionsFilled} de ${slots.functionsTotal} funções preenchidas`;
+}
+
 function songsSummaryLine(songs: HomeOverview["songs"]): string | null {
   if (songs.length === 0) return null;
   const keys = songs
@@ -162,11 +196,15 @@ function songsSummaryLine(songs: HomeOverview["songs"]): string | null {
 function FeaturedEventCard({
   event,
   songs = [],
+  slots = null,
 }: {
   event: HomeEventSummary;
   songs?: HomeOverview["songs"];
+  slots?: HomeOverview["nextService"];
 }) {
   const songsLine = songsSummaryLine(songs);
+  const functionsLine = functionsSummaryLine(slots);
+  const badgeLabel = slotsBadgeLabel(slots);
   return (
     <section
       aria-labelledby="home-desktop-featured-title"
@@ -181,7 +219,11 @@ function FeaturedEventCard({
           Próximo encontro · {formatEventFullDate(event.startsAt)} ·{" "}
           {formatEventTimeRange(event.startsAt, event.endsAt)}
         </p>
-        <HeroBadge>Próximo encontro</HeroBadge>
+        {badgeLabel ? (
+          <HeroBadge>{badgeLabel}</HeroBadge>
+        ) : (
+          <HeroBadge>Próximo encontro</HeroBadge>
+        )}
       </div>
 
       <div className="space-y-1.5">
@@ -197,7 +239,11 @@ function FeaturedEventCard({
             <span className="truncate">{event.location}</span>
           </p>
         ) : null}
-        {songsLine ? <p className={HERO_META}>{songsLine}</p> : null}
+        {functionsLine || songsLine ? (
+          <p className={HERO_META}>
+            {[functionsLine, songsLine].filter(Boolean).join(" · ")}
+          </p>
+        ) : null}
       </div>
 
       <div className="relative flex flex-wrap items-center gap-3 lg:pr-44">
@@ -533,6 +579,12 @@ export function DesktopHomeView({
                   ? overview.songs
                   : []
               }
+              slots={
+                overview?.nextService?.eventId ===
+                nextAssignment.schedule.event.id
+                  ? overview.nextService
+                  : null
+              }
             />
           ) : featuredEvent ? (
             <FeaturedEventCard
@@ -541,6 +593,11 @@ export function DesktopHomeView({
                 overview?.nextService?.eventId === featuredEvent.id
                   ? overview.songs
                   : []
+              }
+              slots={
+                overview?.nextService?.eventId === featuredEvent.id
+                  ? overview.nextService
+                  : null
               }
             />
           ) : (

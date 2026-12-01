@@ -55,7 +55,14 @@ export const metadata: Metadata = {
 };
 
 type HomeOverview = {
-  nextService: { eventId: string; title: string; startsAt: string } | null;
+  nextService: {
+    eventId: string;
+    title: string;
+    startsAt: string;
+    functionsTotal: number;
+    functionsFilled: number;
+    openSlots: number;
+  } | null;
   team: { personId: string; name: string; role: string; avatarUrl: string | null }[];
   songs: { songId: string; title: string; key: string | null }[];
   membership: { joinedAt: string | null };
