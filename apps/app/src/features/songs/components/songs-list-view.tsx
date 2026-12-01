@@ -450,7 +450,7 @@ export function SongsListView({
           </ol>
 
           <Link
-            href={`/events/${nextSetlist.eventId}`}
+            href={`/events/${nextSetlist.eventId}/stage`}
             className="mt-1 inline-flex min-h-9 items-center justify-between gap-2 rounded-xl bg-santuario-sobre-hero-tinta px-3 text-[13px] font-semibold text-santuario-sobre-hero hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             Abrir Cifra ao Vivo

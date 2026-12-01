@@ -34,6 +34,7 @@ import {
   splitEvents,
 } from "@/lib/events";
 import { formatHomeDateLabel, getHomeGreeting } from "@/lib/home-greeting";
+import { apiV1Server } from "@/lib/api-v1-server";
 import { getUserAccessibleModuleKeys } from "@/lib/modules/service";
 import { getUnreadAnnouncements } from "@/lib/notifications";
 import { requireOrganizationContext } from "@/lib/organizations";
@@ -53,6 +54,20 @@ export const metadata: Metadata = {
   title: "Início",
 };
 
+type HomeOverview = {
+  nextService: {
+    eventId: string;
+    title: string;
+    startsAt: string;
+    functionsTotal: number;
+    functionsFilled: number;
+    openSlots: number;
+  } | null;
+  team: { personId: string; name: string; role: string; avatarUrl: string | null }[];
+  songs: { songId: string; title: string; key: string | null }[];
+  membership: { joinedAt: string | null };
+};
+
 export default function HomePage() {
   return (
     <Suspense fallback={<HomeSkeleton />}>
@@ -68,6 +83,9 @@ async function HomeContent() {
   const today = getTodayInSaoPaulo();
   const greeting = getHomeGreeting();
   const dateLabel = formatHomeDateLabel();
+  const homeOverview = await apiV1Server<HomeOverview>("/home/overview").catch(
+    () => null,
+  );
 
   // Inicia a busca do versículo cedo, mas a renderização acontece em um
   // limite de Suspense próprio para não bloquear o restante da home.
@@ -315,6 +333,7 @@ async function HomeContent() {
           greeting={greeting}
           firstName={firstName}
           dateLabel={dateLabel}
+          overview={homeOverview}
           nextAssignment={nextAssignment}
           featuredEvent={featuredEvent}
           canManageOwnAvailability={canManageOwnAvailability}

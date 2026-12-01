@@ -67,6 +67,33 @@ export async function getHomeOverview(
     people.filter((person) => person !== null).map((person) => [person!.id, person!.name]),
   );
 
+  const assignedPairs = new Set(
+    assignments.map((item) => `${item.departmentId}:${item.functionId}`),
+  );
+  const required = await deps.events.listFunctionRequirements(organizationId, nextService.id);
+  let functionsTotal = 0;
+  let functionsFilled = 0;
+  if (required.length > 0) {
+    functionsTotal = required.length;
+    functionsFilled = required.filter((item) =>
+      assignedPairs.has(`${item.departmentId}:${item.functionId}`),
+    ).length;
+  } else {
+    // Sem funções explícitas do culto, vale o que o departamento define.
+    const perDepartment = await Promise.all(
+      nextService.departmentIds.map((departmentId) =>
+        deps.departments.listFunctions(organizationId, departmentId),
+      ),
+    );
+    const expected = new Set<string>();
+    nextService.departmentIds.forEach((departmentId, index) => {
+      for (const fn of perDepartment[index]) expected.add(`${departmentId}:${fn.id}`);
+    });
+    functionsTotal = expected.size;
+    functionsFilled = [...assignedPairs].filter((pair) => expected.has(pair)).length;
+  }
+  const openSlots = Math.max(0, functionsTotal - functionsFilled);
+
   const team = assignments
     .map((assignment) => ({
       personId: assignment.personId,
@@ -95,6 +122,9 @@ export async function getHomeOverview(
       eventId: nextService.id,
       title: nextService.title,
       startsAt: nextService.startsAt.toISOString(),
+      functionsTotal,
+      functionsFilled,
+      openSlots,
     },
     team,
     songs: planSongs,

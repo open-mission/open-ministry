@@ -1484,3 +1484,96 @@ describe("Hero do próximo culto (2.1 / 1.1)", () => {
     expect(markup).toContain("Primeiros passos");
   });
 });
+
+
+describe("Home com /home/overview", () => {
+  const overview = {
+    nextService: {
+      eventId: "event-1",
+      title: "Culto de domingo",
+      startsAt: "2026-11-22T09:00:00.000Z",
+      functionsTotal: 8,
+      functionsFilled: 6,
+      openSlots: 2,
+    },
+    team: [
+      { personId: "p1", name: "Ana", role: "Voz", avatarUrl: null },
+      { personId: "p2", name: "Beto", role: "Violão", avatarUrl: null },
+    ],
+    songs: [
+      { songId: "s1", title: "Bondade", key: "G" },
+      { songId: "s2", title: "A Casa", key: "E" },
+    ],
+    membership: { joinedAt: "2023-03-01T12:00:00.000Z" },
+  };
+
+  it("mostra as músicas do próximo culto com os tons", () => {
+    const markup = renderDesktop({ overview });
+    expect(markup).toContain("2 músicas no repertório (G, E)");
+  });
+
+  it("não mostra a linha quando o culto do hero não é o próximo do overview", () => {
+    const markup = renderDesktop({
+      overview: {
+        ...overview,
+        nextService: { ...overview.nextService, eventId: "outro-evento" },
+      },
+    });
+    expect(markup).not.toContain("músicas no repertório");
+  });
+
+  it("mostra o tempo de casa na saudação", () => {
+    const markup = renderDesktop({ overview });
+    expect(markup).toContain("Você serve nesta igreja há");
+  });
+
+  it("sem overview o hero continua igual, sem linha inventada", () => {
+    const markup = renderDesktop({ overview: null });
+    expect(markup).not.toContain("músicas no repertório");
+    expect(markup).not.toContain("Você serve nesta igreja");
+  });
+});
+
+
+describe("Hero com funções e vagas", () => {
+  const overview = {
+    nextService: {
+      eventId: "event-1",
+      title: "Culto de domingo",
+      startsAt: "2026-11-22T09:00:00.000Z",
+      functionsTotal: 8,
+      functionsFilled: 6,
+      openSlots: 2,
+    },
+    team: [],
+    songs: [{ songId: "s1", title: "Bondade", key: "G" }],
+    membership: { joinedAt: null },
+  };
+
+  it("mostra X de Y funções e as vagas abertas", () => {
+    const markup = renderDesktop({ overview });
+    expect(markup).toContain("6 de 8 funções preenchidas");
+    expect(markup).toContain("1 música no repertório (G)");
+    expect(markup).toContain("2 vagas abertas");
+  });
+
+  it("time completo mostra Equipe completa em vez de vagas", () => {
+    const markup = renderDesktop({
+      overview: {
+        ...overview,
+        nextService: { ...overview.nextService, functionsFilled: 8, openSlots: 0 },
+      },
+    });
+    expect(markup).toContain("Equipe completa");
+    expect(markup).not.toContain("vagas abertas");
+  });
+
+  it("sem nextService o bloco some", () => {
+    const markup = renderDesktop({
+      overview: { ...overview, nextService: null },
+    });
+    expect(markup).not.toContain("funções preenchidas");
+    expect(markup).not.toContain("vagas abertas");
+    expect(markup).not.toContain("Equipe completa");
+  });
+});
