@@ -638,6 +638,33 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(update?.instanceToken).toBe("enc:token-criado");
   });
 
+  it("sincroniza o canal quando a instância já está logada (sem QR)", async () => {
+    entitlementsEnabled = true;
+    fetchCalls.length = 0;
+    lastUpdate = null;
+    statusBody = { data: { Connected: true, state: "open" } };
+    qrStatus = 400;
+    qrBodyOverride = { error: "session already logged in" };
+    channel = {
+      id: "ch-logado",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-abc12345",
+      instanceToken: "enc:token",
+      webhookSecret: "secret-1",
+      managedByPlatform: true,
+    };
+
+    const result = await refreshChurchWhatsAppQrAction();
+
+    expect(result.ok).toBe(true);
+    expect(result.alreadyConnected).toBe(true);
+    expect(result.qrCode).toBeUndefined();
+    expect(fetchCalls.some((call) => call.url.includes("/instance/create"))).toBe(false);
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.connectionStatus).toBe("connected");
+    expect(JSON.stringify(result) + JSON.stringify(update)).not.toContain("token");
+  });
+
   it("reprovisiona quando o status do token gravado não responde", async () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;

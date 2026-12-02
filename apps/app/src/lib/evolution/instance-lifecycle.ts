@@ -354,6 +354,8 @@ export type EvolutionQrResult = {
   passkeyStage?: string;
   passkeyOpenUrl?: string;
   error?: string;
+  /** A instância já está pareada: não há QR para exibir, e isso não é erro. */
+  alreadyLoggedIn?: boolean;
 };
 
 function wait(ms: number): Promise<void> {
@@ -418,6 +420,14 @@ export async function getEvolutionInstanceQr({
           console.warn(message);
         } else {
           console.error(message);
+        }
+        // Instância já pareada: não é falha e a tela deve mostrar "conectado".
+        if (response.status === 400 && /session already logged in/i.test(detail ?? "")) {
+          return {
+            ok: false,
+            alreadyLoggedIn: true,
+            error: "O WhatsApp já está conectado nesta instância.",
+          };
         }
         lastError = `Falha ao obter QR Code (HTTP ${response.status}).`;
         // Erro de autenticação não melhora com nova tentativa.
