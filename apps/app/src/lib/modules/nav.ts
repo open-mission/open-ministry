@@ -24,6 +24,7 @@ import {
   mobileNavItems,
   navGroups,
   whatsappNavItem,
+  whatsappSettingsHref,
   type NavGroup,
   type NavItem,
 } from "@/components/app/nav-config";
@@ -163,7 +164,11 @@ export function buildAccessibleMobileMenuGroups(
     title: string;
     match: Set<string>;
   }> = [
-    { title: "Principal", match: new Set(["Principal"]) },
+    {
+      title: "Principal",
+      // Bíblia entra aqui para não criar uma seção de um único item na gaveta.
+      match: new Set(["Principal", "Bíblia"]),
+    },
     {
       title: "Cultos & Louvor",
       match: new Set(["Cultos & Escalas", "Repertório", "Ensaios"]),
@@ -215,10 +220,17 @@ export function buildAccessibleMobileNavItems(
 }
 
 /** Domínios exibidos como item único na navegação desktop. */
-export type DesktopDomainKey = "cultos" | "louvor" | "pessoas" | "comunicacao";
+export type DesktopDomainKey =
+  | "cultos"
+  | "louvor"
+  | "pessoas"
+  | "comunicacao"
+  | "biblia";
 
 export type DesktopSidebarItem = {
   href: string;
+  /** Destino de navegação quando difere do `href` de identidade. */
+  canonicalHref?: string;
   label: string;
   icon: LucideIcon;
   exact: boolean;
@@ -299,11 +311,15 @@ const desktopDomainTabs: Record<DesktopDomainKey, NavItem[]> = {
     },
     {
       href: "/whatsapp",
+      canonicalHref: whatsappSettingsHref,
       label: "WhatsApp",
       icon: MessageSquareIcon,
       exact: false,
     },
     { href: "/emails", label: "Emails", icon: MailIcon, exact: false },
+  ],
+  biblia: [
+    { href: "/bible", label: "Bíblia", icon: BookOpenIcon, exact: false },
   ],
 };
 
@@ -325,6 +341,7 @@ const desktopDomainConfig: {
   { key: "louvor", label: "Louvor", icon: Music2Icon },
   { key: "pessoas", label: "Pessoas", icon: UsersIcon },
   { key: "comunicacao", label: "Comunicação", icon: MegaphoneIcon },
+  { key: "biblia", label: "Bíblia", icon: BookOpenIcon },
 ];
 
 /**
@@ -370,6 +387,7 @@ export function buildDesktopSidebarNavigation(
       domain: config.key,
       tabs,
       matchPrefixes: [
+        // Prefixos sempre sem query string: servem para destacar o domínio.
         ...tabs.map((tab) => tab.href),
         ...aliasPrefixes.filter(
           (href) => !tabs.some((tab) => tab.href === href),
@@ -382,7 +400,6 @@ export function buildDesktopSidebarNavigation(
   const primary: DesktopSidebarItem[] = [
     { href: "/", label: "Início", icon: LayoutDashboardIcon, exact: true },
     ...domains,
-    { href: "/bible", label: "Bíblia", icon: BookOpenIcon, exact: false },
   ];
 
   const secondary: DesktopSidebarItem[] = [];
@@ -410,6 +427,7 @@ export function buildDesktopSidebarNavigation(
 /** Rota plana usada pela busca e pelos atalhos do menu Explorar (mobile). */
 export type MobileExploreRoute = {
   href: string;
+  canonicalHref?: string;
   label: string;
   domainLabel: string;
   exact: boolean;

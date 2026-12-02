@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { ChevronDownIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { isNavItemActive, type NavGroup } from "@/components/app/nav-config";
+import { isNavItemActive, navItemHref, type NavGroup } from "@/components/app/nav-config";
 import { buildDesktopSidebarNavigation } from "@/lib/modules/nav";
 import type { ModuleKey } from "@/lib/modules/types";
 import {
@@ -112,7 +112,7 @@ function renderMenu(
                 : undefined,
             )}
           >
-            <Link href={item.href} prefetch={true}>
+            <Link href={navItemHref(item)} prefetch={true}>
               <item.icon />
               <span>{item.label}</span>
             </Link>
@@ -170,7 +170,7 @@ function LegacyGroups({
                         tooltip={item.label}
                         className="h-9 gap-2.5 rounded-lg px-2.5 text-[13px] group-data-[collapsible=icon]:mx-auto"
                       >
-                        <Link href={item.href} prefetch={true}>
+                        <Link href={navItemHref(item)} prefetch={true}>
                           <item.icon />
                           <span>{item.label}</span>
                         </Link>
