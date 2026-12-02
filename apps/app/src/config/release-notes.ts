@@ -31,16 +31,51 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.16.0";
+export const CURRENT_APP_VERSION = "1.17.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.17.0",
+    title: "Bíblia na Navegação e Acesso Direto às Configurações",
+    subtitle:
+      "A Bíblia ganhou o lugar dela entre os domínios da igreja, e os atalhos de perfil e WhatsApp agora levam direto às Configurações, sem um passo extra.",
+    releaseDate: "1 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Navegação",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Bíblia como domínio próprio",
+            description:
+              "A Bíblia passou a ser um dos domínios da barra lateral e do menu do celular, junto de Início, Cultos & Escalas, Louvor, Pessoas e Comunicação. O trilho recolhido de 56px agora tem teste automatizado.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Domínios",
+          },
+        ],
+      },
+      {
+        moduleName: "Configurações",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Um clique até as Configurações",
+            description:
+              "O avatar, o menu do usuário e o atalho do app instalado levam direto às Configurações da conta; o item de WhatsApp leva à aba certa. Links antigos salvos continuam funcionando.",
+            iconName: "ShieldCheckIcon",
+            badge: "Atalhos",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.16.0",
     title: "Home Completa e Modo Palco",
     subtitle:
       "A Home mostra a equipe e o repertório do próximo culto, as Configurações deixaram de depender de ações antigas e o Louvor ganhou uma tela de palco para cantar e tocar ao vivo.",
     releaseDate: "1 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Home",
