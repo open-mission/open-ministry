@@ -55,10 +55,54 @@ type AdminEvolutionApiCardProps = {
   initialPasskeyOpenUrl?: string | null;
 };
 
-const DATA_IMAGE_QR_RE =
-  /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/i;
+const DATA_IMAGE_QR_RE = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 const STRICT_BASE64_RE =
   /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{4})$/;
+
+/**
+ * Aceita variantes reais do provedor sem abrir a mão da allowlist:
+ * - `image/jpg` além de `jpeg`;
+ * - base64 quebrado em linhas (\n, \r\n) ou com espaços;
+ * - payload URL-encoded (`%2B`, `%2F`, `%3D`);
+ * - base64 sem padding final.
+ * Continua recusando SVG, `data:` que não seja imagem e URLs http(s).
+ */
+function normalizeQrPayload(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  if (/%2B|%2F|%3D/i.test(trimmed)) {
+    try {
+      const decoded = decodeURIComponent(trimmed);
+      if (decoded !== trimmed) return normalizeQrPayload(decoded);
+    } catch {
+      return null;
+    }
+  }
+
+  // Evolution Go guarda `data:image/png;base64,<png>|<raw-code>` no banco e
+  // alguns endpoints devolvem o valor inteiro. O código bruto vem em campo
+  // separado, então descartamos o sufixo antes de validar a imagem.
+  const withoutCode =
+    /^data:image\//i.test(trimmed) && trimmed.includes("|")
+      ? trimmed.slice(0, trimmed.indexOf("|")).trim()
+      : trimmed;
+
+  const match = DATA_IMAGE_QR_RE.exec(withoutCode);
+  if (match) {
+    const [, mime, payload] = match;
+    const compact = payload.replace(/\s+/g, "");
+    const padded = compact.length % 4 === 0 ? compact : compact.padEnd(compact.length + (4 - (compact.length % 4)), "=");
+    if (!STRICT_BASE64_RE.test(padded)) return null;
+    const normalizedMime = mime.toLowerCase() === "jpg" ? "jpeg" : mime.toLowerCase();
+    return `data:image/${normalizedMime};base64,${padded}`;
+  }
+
+  const compact = trimmed.replace(/\s+/g, "");
+  const padded = compact.length % 4 === 0 ? compact : compact.padEnd(compact.length + (4 - (compact.length % 4)), "=");
+  if (STRICT_BASE64_RE.test(padded)) return `data:image/png;base64,${padded}`;
+  return null;
+}
 
 /**
  * Mesma allowlist do servidor: só o próprio WhatsApp Web. Um provedor
@@ -79,24 +123,11 @@ export function normalizeQrCodeSrc(
   raw: string | null | undefined,
 ): string | null {
   if (!raw) return null;
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-
-  if (/^data:/i.test(trimmed)) {
-    const match = DATA_IMAGE_QR_RE.exec(trimmed);
-    if (!match) return null;
-    const [, mime, payload] = match;
-    if (!mime || !payload || !STRICT_BASE64_RE.test(payload)) {
-      return null;
-    }
-    return `data:image/${mime.toLowerCase()};base64,${payload}`;
+  // Só `data:image/...` ou base64 puro; qualquer outro esquema é recusado.
+  if (/^data:/i.test(raw.trim()) && !/^data:image\//i.test(raw.trim())) {
+    return null;
   }
-
-  if (STRICT_BASE64_RE.test(trimmed)) {
-    return `data:image/png;base64,${trimmed}`;
-  }
-
-  return null;
+  return normalizeQrPayload(raw);
 }
 
 export function AdminEvolutionApiCard({
@@ -219,6 +250,11 @@ export function AdminEvolutionApiCard({
         toast.error(message);
         return;
       }
+      if (res.alreadyConnected) {
+        await reloadView();
+        toast.success("O WhatsApp já está conectado nesta instância.");
+        return;
+      }
       await reloadView();
       applyPairingResponse(
         res,
@@ -236,6 +272,11 @@ export function AdminEvolutionApiCard({
           res.error || "Não foi possível gerar um novo QR Code.";
         setActionError(message);
         toast.error(message);
+        return;
+      }
+      if (res.alreadyConnected) {
+        await reloadView();
+        toast.success("O WhatsApp já está conectado nesta instância.");
         return;
       }
       await reloadView();
