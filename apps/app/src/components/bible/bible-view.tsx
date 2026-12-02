@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   YouVersionProvider,
   BibleReader,
@@ -8,105 +7,107 @@ import {
 } from "@youversion/platform-react-ui";
 import "@youversion/platform-react-ui/styles.css";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
-import { BookOpenIcon, SparklesIcon } from "lucide-react";
+import { EditorialHeader } from "@/components/app/editorial-header";
+import { useIsBelowLg } from "@/hooks/use-is-below-lg";
+import { BibleReadingSheet } from "@/components/bible/bible-reading-sheet";
+import { SundayPassagesCard } from "@/components/bible/sunday-passages-card";
+import { VerseOfTheDayCard } from "@/components/bible/verse-of-the-day-card";
+import type { SundayReading } from "@/features/bible/lib/scripture-readings";
 import type { VerseOfTheDayData } from "@/lib/youversion";
 
+type SundayContext = {
+  readings: SundayReading[];
+  eventLabel: string | null;
+  eventTitle: string | null;
+  eventHref: string | null;
+};
+
+/**
+ * Bíblia no padrão Santuário — quadros `BI.1` (mobile) e `BI.2` (desktop) do
+ * `new-open-ministry.pen`.
+ *
+ * O leitor continua sendo o embed do YouVersion (`BibleReader`): ele fornece
+ * capítulo, versículos, seletor de livro/versão, tamanho de fonte e busca. O que
+ * este componente acrescenta é o invólucro editorial — folha de leitura branca,
+ * coluna de contexto e cartão de passagens do domingo.
+ */
 export function BibleView({
   apiKey,
   initialPassage,
   votd,
+  sunday,
 }: {
   apiKey: string;
   initialPassage?: string;
   votd?: VerseOfTheDayData;
+  sunday?: SundayContext;
 }) {
-  // Parse passage if provided, e.g. "HEB.4.16" -> book: "HEB", chapter: "4"
-  let initialBook = "JHN";
-  let initialChapter = "1";
+  const isBelowLg = useIsBelowLg();
+  const initialBook = initialPassage?.split(".")[0] || "JHN";
+  const initialChapter = initialPassage?.split(".")[1] || "1";
 
-  if (initialPassage) {
-    const parts = initialPassage.split(".");
-    if (parts[0]) initialBook = parts[0];
-    if (parts[1]) initialChapter = parts[1];
-  }
-
-  const [activeTab, setActiveTab] = useState<"reader" | "votd">("reader");
+  const passagesCard = sunday ? (
+    <SundayPassagesCard
+      readings={sunday.readings}
+      eventLabel={sunday.eventLabel}
+      eventTitle={sunday.eventTitle}
+      eventHref={sunday.eventHref}
+    />
+  ) : null;
 
   return (
-    <div className="w-full space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="font-heading text-2xl sm:text-3xl tracking-tight text-foreground">
-            Bíblia Sagrada
-          </h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Explore as Escrituras, alterne traduções e capítulos através da
-            plataforma YouVersion.
-          </p>
+    <YouVersionProvider appKey={apiKey} locale="pt-BR">
+      <div className="flex w-full flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_344px] lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
+          <EditorialHeader
+            kicker="Escrituras"
+            title="Bíblia Sagrada"
+            description="Leia o capítulo, alterne a versão e acompanhe as passagens do próximo culto."
+          />
+
+          {votd ? (
+            <VerseOfTheDayCard
+              verse={votd}
+              variant="quote"
+              className="lg:hidden"
+            />
+          ) : null}
+
+          <BibleReader.Root
+            defaultVersionId={129}
+            defaultLanguageId="por"
+            defaultBook={initialBook}
+            defaultChapter={initialChapter}
+            verseActions="popover"
+          >
+            <BibleReadingSheet
+              header={
+                <BibleReader.Toolbar search={isBelowLg ? "none" : "control"} />
+              }
+              className="min-h-0"
+            >
+              <div className="min-h-[52vh] lg:min-h-[560px]">
+                <BibleReader.Content />
+              </div>
+            </BibleReadingSheet>
+          </BibleReader.Root>
+
+          {passagesCard ? (
+            <div className="lg:hidden">{passagesCard}</div>
+          ) : null}
         </div>
 
-        <Tabs
-          value={activeTab}
-          onValueChange={(v) => setActiveTab(v as "reader" | "votd")}
-          className="w-fit"
-        >
-          <TabsList className="h-10">
-            <TabsTrigger value="reader" className="gap-2 text-xs sm:text-sm px-3">
-              <BookOpenIcon className="size-4" />
-              <span>Leitor Bíblico</span>
-            </TabsTrigger>
-            <TabsTrigger value="votd" className="gap-2 text-xs sm:text-sm px-3">
-              <SparklesIcon className="size-4" />
-              <span>Versículo do Dia</span>
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <aside className="hidden min-w-0 flex-col gap-4 lg:flex">
+          {votd ? (
+            <VerseOfTheDayCard verse={votd} variant="hero" />
+          ) : (
+            <div className="rounded-[22px] bg-santuario-hero-fim p-5">
+              <VerseOfTheDay versionId={129} size="default" />
+            </div>
+          )}
+          {passagesCard}
+        </aside>
       </div>
-
-      <YouVersionProvider appKey={apiKey} locale="pt-BR">
-        {activeTab === "reader" ? (
-          <Card className="overflow-hidden border-border/80 shadow-xs">
-            <BibleReader.Root
-              defaultVersionId={129} // NVI Português
-              defaultLanguageId="por"
-              defaultBook={initialBook}
-              defaultChapter={initialChapter}
-              verseActions="popover"
-            >
-              <div className="border-b bg-muted/20 px-2 sm:px-4 py-2">
-                <BibleReader.Toolbar border="bottom" />
-              </div>
-
-              <CardContent className="p-4 sm:p-8 min-h-125">
-                <BibleReader.Content />
-              </CardContent>
-            </BibleReader.Root>
-          </Card>
-        ) : (
-          <div className="max-w-xl mx-auto space-y-6">
-            <Card className="overflow-hidden border-border/80 p-4 sm:p-6 shadow-xs">
-              <VerseOfTheDay
-                versionId={129}
-                size="default"
-                showSunIcon={true}
-                showBibleAppAttribution={true}
-                showShareButton={true}
-              />
-            </Card>
-
-            {votd ? (
-              <p className="text-center text-xs text-muted-foreground">
-                Destaque de hoje:{" "}
-                <span className="font-semibold text-foreground">
-                  {votd.reference} ({votd.versionName})
-                </span>
-              </p>
-            ) : null}
-          </div>
-        )}
-      </YouVersionProvider>
-    </div>
+    </YouVersionProvider>
   );
 }

@@ -15,6 +15,7 @@ import {
   connectEvolutionInstance,
   createEvolutionInstance,
   getEvolutionInstanceQr,
+  getEvolutionInstanceStatus,
   listEvolutionInstances,
   validateEvolutionInstanceToken,
 } from "@/lib/evolution-api";
@@ -41,6 +42,8 @@ function buildChurchWhatsAppInstanceName(slug: string): string {
 
 type ChurchWhatsAppProvisionResult = {
   ok: boolean;
+  /** Verdadeiro quando a instância já está pareada (não há QR a exibir). */
+  alreadyConnected?: boolean;
   qrCode?: string;
   pairingCode?: string;
   passkeyStage?: string;
@@ -291,5 +294,29 @@ export async function refreshChurchWhatsAppQrAction(): Promise<ChurchWhatsAppPro
     return result;
   }
 
-  return getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
+  const qr = await getEvolutionInstanceQr({ apiUrl: platform.apiUrl, instanceToken: token });
+  if (qr.alreadyLoggedIn) {
+    // A instância está logada, mas o canal ainda não sabia (webhook perdido).
+    // Sincroniza o estado em vez de mostrar erro de QR.
+    const status = await getEvolutionInstanceStatus({
+      apiUrl: platform.apiUrl,
+      globalApiKey: platform.globalApiKey,
+      instanceToken: token,
+      instanceName: channel.instanceName,
+    });
+    await db
+      .update(schema.organizationNotificationChannel)
+      .set({
+        connectionStatus: status.connected ? "connected" : "disconnected",
+        connectedPhone: status.connected ? (status.phone ?? null) : null,
+        connectedProfileName: status.connected ? (status.profileName ?? null) : null,
+        lastConnectedAt: status.connected ? new Date() : null,
+        lastError: status.connected ? null : (status.error ?? null),
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.organizationNotificationChannel.id, channel.id));
+    await invalidateOrganizationEntitlements(context.organization.id);
+    return { ok: true, alreadyConnected: status.connected };
+  }
+  return qr;
 }

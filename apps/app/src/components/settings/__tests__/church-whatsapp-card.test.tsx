@@ -174,6 +174,41 @@ describe("AdminEvolutionApiCard — WhatsApp gerenciado pela plataforma", () => 
     expect(normalizeQrCodeSrc(null)).toBeNull();
   });
 
+  it("aceita as variantes reais do QR da Evolution Go sem perder a allowlist", () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+    // Base64 quebrado em linhas (\n) — o caso que derrubava a imagem.
+    expect(normalizeQrCodeSrc(`data:image/png;base64,${png.slice(0, 40)}\n${png.slice(40)}`)).toBe(
+      `data:image/png;base64,${png}`,
+    );
+    // CRLF e espaços.
+    expect(
+      normalizeQrCodeSrc(`data:image/png;base64,${png.slice(0, 40)}\r\n  ${png.slice(40)}`),
+    ).toBe(`data:image/png;base64,${png}`);
+    // Base64 puro com quebra de linha.
+    expect(normalizeQrCodeSrc(`${png.slice(0, 40)}\n${png.slice(40)}`)).toBe(
+      `data:image/png;base64,${png}`,
+    );
+    // MIME `image/jpg` (Evolution/outros provedores) vira `image/jpeg`.
+    expect(normalizeQrCodeSrc("data:image/jpg;base64,/9j/4AAQ")).toBe(
+      "data:image/jpeg;base64,/9j/4AAQ",
+    );
+    // Payload URL-encoded.
+    expect(normalizeQrCodeSrc("data:image/png;base64,iVBORw0KGgo%3D")).toBe(
+      "data:image/png;base64,iVBORw0KGgo=",
+    );
+    // Formato persistido pela Evolution Go: imagem + "|<código bruto>".
+    expect(
+      normalizeQrCodeSrc(`data:image/png;base64,${png}|2@abc/def+ghi=`),
+    ).toBe(`data:image/png;base64,${png}`);
+    // Sem padding final — completa e valida.
+    expect(normalizeQrCodeSrc(`data:image/png;base64,${png.slice(0, 43)}`)).not.toBeNull();
+
+    // Allowlist continua valendo.
+    expect(normalizeQrCodeSrc("data:image/svg+xml;base64,PHN2Zz4=")).toBeNull();
+    expect(normalizeQrCodeSrc("https://evil.test/qr.png")).toBeNull();
+  });
+
   it("renderiza <img> apenas para QR Code válido e exibe aviso limpo quando o QR Code é rejeitado", () => {
     const basePairing = {
       state: "pairing" as const,

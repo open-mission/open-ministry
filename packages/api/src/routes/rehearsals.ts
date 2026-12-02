@@ -1,4 +1,5 @@
 import {
+  attendanceSchema,
   createRehearsal,
   deleteRehearsal,
   getRehearsal,
@@ -19,6 +20,21 @@ import type { ApiEnv, ApiOptions } from "../types";
 
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
 const idParam = z.object({ id: z.string().min(1) });
+
+/**
+ * Contrato público da presença de ensaio. A tabela `rehearsal_attendance` já
+ * isola por organização (RLS + filtros do repositório); aqui só tipamos o que
+ * entra e sai da API v1.
+ */
+const attendanceRecordSchema = z.object({
+  id: z.string(),
+  organizationId: z.string(),
+  eventId: z.string(),
+  personId: z.string(),
+  status: attendanceSchema.shape.status,
+  markedByUserId: z.string().nullable(),
+  markedAt: z.coerce.date(),
+});
 
 export function registerRehearsalRoutes(
   app: OpenAPIHono<ApiEnv>,
@@ -111,7 +127,7 @@ export function registerRehearsalRoutes(
       security: dualSecurity,
       middleware: auth(options),
       request: { params: idParam },
-      responses: { 200: { description: "Attendance", content: jsonContent(data(z.array(z.unknown()))) }, ...errorResponses },
+      responses: { 200: { description: "Attendance", content: jsonContent(data(z.array(attendanceRecordSchema))) }, ...errorResponses },
     }),
     async (c) => c.json({ data: await listAttendance(deps, c.get("identity").actor, c.req.param("id")) }),
   );
@@ -124,8 +140,11 @@ export function registerRehearsalRoutes(
       summary: "Record attendance (leaders/admins only)",
       security: dualSecurity,
       middleware: auth(options),
-      request: { params: idParam, body: { content: jsonContent(z.unknown()), required: true } },
-      responses: { 201: { description: "Recorded", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+      request: {
+        params: idParam,
+        body: { content: jsonContent(attendanceSchema), required: true },
+      },
+      responses: { 201: { description: "Recorded", content: jsonContent(data(attendanceRecordSchema)) }, ...errorResponses },
     }),
     async (c) => {
       const body = await c.req.json();
