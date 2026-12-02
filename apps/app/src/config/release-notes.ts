@@ -31,16 +31,72 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.17.0";
+export const CURRENT_APP_VERSION = "1.17.1";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.17.1",
+    title: "Bíblia Editorial, Arte nos Eventos e QR do WhatsApp",
+    subtitle:
+      "A Bíblia ganhou folha de leitura, contexto e passagens do domingo; as telas de evento receberam a arte do Santuário; e o QR Code do WhatsApp voltou a aparecer.",
+    releaseDate: "2 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Bíblia",
+        badge: "Novo",
+        features: [
+          {
+            title: "Leitura com contexto",
+            description:
+              "A leitura deixou de ser só o leitor embutido: agora vem em uma folha editorial, com o versículo do dia e uma coluna de contexto ao lado no desktop e abaixo no celular.",
+            iconName: "SparklesIcon",
+            badge: "Leitura",
+          },
+          {
+            title: "Passagens do domingo",
+            description:
+              "O cartão de passagens mostra a leitura do próximo culto e a nota do cronograma. Quando não há leitura reconhecida, ele diz isso com clareza — sem inventar referência.",
+            iconName: "CalendarDaysIcon",
+            badge: "Culto",
+          },
+        ],
+      },
+      {
+        moduleName: "Eventos",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Arte do Santuário nas telas de evento",
+            description:
+              "As telas de evento receberam a ilustração panorâmica no desktop e a arte clara no celular, ao lado do cabeçalho, sem cobrir o conteúdo.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Visual",
+          },
+        ],
+      },
+      {
+        moduleName: "WhatsApp",
+        badge: "Correção",
+        features: [
+          {
+            title: "QR Code volta a aparecer",
+            description:
+              "O cartão de conexão aceita o formato real da Evolution Go, inclusive o QR com quebra de linha e o sufixo do código de pareamento. Se a instância já estiver conectada, a tela mostra isso em vez de erro.",
+            iconName: "SmartphoneIcon",
+            badge: "Conexão",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.17.0",
     title: "Bíblia na Navegação e Acesso Direto às Configurações",
     subtitle:
       "A Bíblia ganhou o lugar dela entre os domínios da igreja, e os atalhos de perfil e WhatsApp agora levam direto às Configurações, sem um passo extra.",
     releaseDate: "1 de dezembro de 2026",
-    isLatest: true,
+    isLatest: false,
     moduleGroups: [
       {
         moduleName: "Navegação",
