@@ -24,6 +24,7 @@ import {
   mobileNavItems,
   navGroups,
   whatsappNavItem,
+  whatsappSettingsHref,
   type NavGroup,
   type NavItem,
 } from "@/components/app/nav-config";
@@ -228,6 +229,8 @@ export type DesktopDomainKey =
 
 export type DesktopSidebarItem = {
   href: string;
+  /** Destino de navegação quando difere do `href` de identidade. */
+  canonicalHref?: string;
   label: string;
   icon: LucideIcon;
   exact: boolean;
@@ -308,6 +311,7 @@ const desktopDomainTabs: Record<DesktopDomainKey, NavItem[]> = {
     },
     {
       href: "/whatsapp",
+      canonicalHref: whatsappSettingsHref,
       label: "WhatsApp",
       icon: MessageSquareIcon,
       exact: false,
@@ -383,6 +387,7 @@ export function buildDesktopSidebarNavigation(
       domain: config.key,
       tabs,
       matchPrefixes: [
+        // Prefixos sempre sem query string: servem para destacar o domínio.
         ...tabs.map((tab) => tab.href),
         ...aliasPrefixes.filter(
           (href) => !tabs.some((tab) => tab.href === href),
@@ -422,6 +427,7 @@ export function buildDesktopSidebarNavigation(
 /** Rota plana usada pela busca e pelos atalhos do menu Explorar (mobile). */
 export type MobileExploreRoute = {
   href: string;
+  canonicalHref?: string;
   label: string;
   domainLabel: string;
   exact: boolean;

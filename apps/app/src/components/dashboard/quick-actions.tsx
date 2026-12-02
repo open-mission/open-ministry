@@ -311,7 +311,7 @@ export function QuickActions({
             </Link>
 
             <Link
-              href="/profile"
+              href="/settings?scope=account"
               prefetch={true}
               className={tileClassName}
               aria-label="Abrir meu perfil"

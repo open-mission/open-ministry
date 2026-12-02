@@ -56,7 +56,7 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         name: "Meu perfil",
         short_name: "Perfil",
-        url: "/profile",
+        url: "/settings?scope=account",
         icons: [
           {
             src: "/icons/icon-192.png",

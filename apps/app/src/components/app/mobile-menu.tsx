@@ -83,7 +83,7 @@ const exploreIcons: Record<string, LucideIcon> = {
   "/departments": HandHeartIcon,
   "/birthdays": CakeIcon,
   "/announcements": MegaphoneIcon,
-  "/whatsapp": MessageSquareIcon,
+  "/settings?scope=church&tab=whatsapp": MessageSquareIcon,
   "/emails": MailIcon,
 };
 
@@ -267,7 +267,7 @@ export function MobileMenu({
                         return (
                           <Link
                             key={item.href}
-                            href={item.href}
+                            href={item.canonicalHref ?? item.href}
                             prefetch={true}
                             onClick={closeMenu}
                             aria-current={isActive ? "page" : undefined}
@@ -324,7 +324,7 @@ export function MobileMenu({
                       return (
                         <Link
                           key={route.href}
-                          href={route.href}
+                          href={route.canonicalHref ?? route.href}
                           prefetch={true}
                           onClick={closeMenu}
                           aria-current={isActive ? "page" : undefined}
@@ -422,7 +422,7 @@ export function MobileMenu({
                       return (
                         <Link
                           key={domain.key}
-                          href={domain.href}
+                          href={domain.canonicalHref ?? domain.href}
                           prefetch={true}
                           onClick={closeMenu}
                           aria-current={isActive ? "page" : undefined}
@@ -478,7 +478,7 @@ export function MobileMenu({
                       return (
                         <Link
                           key={item.key}
-                          href={item.href}
+                          href={item.canonicalHref ?? item.href}
                           prefetch={true}
                           onClick={closeMenu}
                           aria-current={isActive ? "page" : undefined}
