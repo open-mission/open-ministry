@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -362,8 +363,8 @@ function EventHeader({
               </span>
             </div>
 
-            <div className="min-w-0 space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 pr-28 sm:pr-0">
                 <h1 className="font-santuario-display text-[26px] leading-tight font-semibold tracking-tight text-santuario-tinta sm:text-[34px]">
                   {event.title}
                 </h1>
@@ -385,6 +386,14 @@ function EventHeader({
                 ) : null}
                 {actions}
               </div>
+
+              <Image
+                src="/illustrations/sanctuary-light.png"
+                alt=""
+                width={112}
+                height={124}
+                className="absolute top-0 right-0 rounded-xl sm:hidden"
+              />
 
               <p className="text-sm text-santuario-tinta-suave">
                 {parts.weekday}, {formatEventFullDate(event.startsAt)} ·{" "}
@@ -427,6 +436,15 @@ function EventHeader({
               </div>
             </div>
           </div>
+
+          <Image
+            src="/illustrations/sanctuary-panoramic.png"
+            alt=""
+            width={224}
+            height={122}
+            priority
+            className="hidden shrink-0 rounded-2xl lg:block"
+          />
         </div>
 
         {event.description ? (
