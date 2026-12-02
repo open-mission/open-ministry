@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { CalendarDaysIcon } from "lucide-react";
 
 import type { MobileExploreDomainData } from "@/components/app/domain-subtabs-data";
+import { buildDesktopSidebarNavigation } from "@/lib/modules/nav";
 
 const actualPathname = { value: "/members" };
 
@@ -368,5 +369,24 @@ describe("MobileMenu — variante A+C (Explorar)", () => {
     expect(homeMarkup).toContain("Igreja Esperança Central");
     expect(homeMarkup).toContain("Boa tarde, Maria");
     expect(homeMarkup).toContain("bg-[#1e472f]");
+  });
+});
+
+describe("Menu mobile com a Bíblia como domínio", () => {
+  it("mantém os 6 domínios no Explorar, incluindo Bíblia", () => {
+    const nav = buildDesktopSidebarNavigation(
+      ["agenda", "schedules", "music", "announcements", "tasks"],
+      {},
+    );
+    const labels = nav.primary.map((item) => item.label);
+
+    expect(labels).toEqual([
+      "Início",
+      "Cultos & Escalas",
+      "Louvor",
+      "Pessoas",
+      "Comunicação",
+      "Bíblia",
+    ]);
   });
 });

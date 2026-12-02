@@ -40,12 +40,6 @@ export const navGroups: NavGroup[] = [
         exact: true,
       },
       {
-        href: "/bible",
-        label: "Bíblia",
-        icon: BookOpenIcon,
-        exact: false,
-      },
-      {
         href: "/tasks",
         label: "Tarefas",
         icon: CheckSquare2Icon,
@@ -101,6 +95,17 @@ export const navGroups: NavGroup[] = [
         href: "/birthdays",
         label: "Aniversariantes",
         icon: CakeIcon,
+        exact: false,
+      },
+    ],
+  },
+  {
+    title: "Bíblia",
+    items: [
+      {
+        href: "/bible",
+        label: "Bíblia",
+        icon: BookOpenIcon,
         exact: false,
       },
     ],
