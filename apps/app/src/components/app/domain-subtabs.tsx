@@ -60,7 +60,7 @@ export function DomainSubtabsNav({
         return (
           <Link
             key={tab.href}
-            href={tab.href}
+            href={tab.canonicalHref ?? tab.href}
             prefetch={true}
             aria-current={isActive ? "page" : undefined}
             className={cn(

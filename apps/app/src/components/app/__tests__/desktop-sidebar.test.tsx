@@ -1,3 +1,4 @@
+import { navItemHref } from "@/components/app/nav-config";
 import { afterAll, describe, expect, it, mock } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -370,5 +371,26 @@ describe("desktop sidebar configuration", () => {
     expect(userMenuDrawer).toContain("Drawer");
     expect(homeHeaderSlot).toContain("HeaderUserSlot");
     expect(homeHeaderSlot).toContain("lg:hidden");
+  });
+});
+
+describe("Destinos canônicos sem hop", () => {
+  it("o item de WhatsApp navega direto para Configurações", () => {
+    const nav = buildDesktopSidebarNavigation([...ALL_MODULES], FULL_OPTIONS);
+    const comunicacao = findItem(nav.primary, "Comunicação");
+    const whatsapp = comunicacao.tabs?.find((tab) => tab.href === "/whatsapp");
+
+    expect(whatsapp?.canonicalHref).toBe(
+      "/settings?scope=church&tab=whatsapp",
+    );
+    // A identidade da rota continua sendo /whatsapp para destacar o domínio.
+    expect(whatsapp?.href).toBe("/whatsapp");
+  });
+
+  it("navItemHref prioriza o destino canônico", () => {
+    expect(
+      navItemHref({ href: "/whatsapp", canonicalHref: "/settings?tab=whatsapp" }),
+    ).toBe("/settings?tab=whatsapp");
+    expect(navItemHref({ href: "/calendar" })).toBe("/calendar");
   });
 });

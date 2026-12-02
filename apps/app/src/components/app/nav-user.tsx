@@ -227,7 +227,7 @@ export function NavUser({
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
-                <Link href="/profile" className="cursor-pointer gap-2">
+                <Link href="/settings?scope=account" className="cursor-pointer gap-2">
                   <UserIcon className="size-4" />
                   <span>Meu perfil</span>
                 </Link>

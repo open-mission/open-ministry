@@ -22,6 +22,12 @@ export type NavItem = {
   label: string;
   icon: LucideIcon;
   exact: boolean;
+  /**
+   * Destino real quando difere do `href` de identidade. Ex.: o item de
+   * WhatsApp é identificado por `/whatsapp` (rota legada) mas navega direto
+   * para `/settings?scope=church&tab=whatsapp`.
+   */
+  canonicalHref?: string;
 };
 
 export type NavGroup = {
@@ -135,8 +141,12 @@ export const jobsNavGroup: NavGroup = {
   items: [jobsNavItem],
 };
 
+/** Destino canônico do WhatsApp da igreja (fatia 2 da consolidação de rotas). */
+export const whatsappSettingsHref = "/settings?scope=church&tab=whatsapp";
+
 export const whatsappNavItem: NavItem = {
   href: "/whatsapp",
+  canonicalHref: whatsappSettingsHref,
   label: "WhatsApp",
   icon: MessageSquareIcon,
   exact: false,
@@ -176,17 +186,29 @@ export const mobileNavItems: NavItem[] = [
   },
 ];
 
+/** Caminho de um href, ignorando query string e hash (`?scope=…`, `?tab=…`). */
+/** Destino de navegação de um item (canônico quando declarado). */
+export function navItemHref(item: Pick<NavItem, "href" | "canonicalHref">): string {
+  return item.canonicalHref ?? item.href;
+}
+
+export function hrefPathname(href: string): string {
+  return href.split(/[?#]/, 1)[0] || "/";
+}
+
 export function isNavItemActive(
   item: Pick<NavItem, "href" | "exact">,
   pathname: string,
 ) {
-  if (item.href === "/") {
+  const href = hrefPathname(item.href);
+
+  if (href === "/") {
     return pathname === "/";
   }
   if (item.exact) {
-    return pathname === item.href;
+    return pathname === href;
   }
-  return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  return pathname === href || pathname.startsWith(`${href}/`);
 }
 
 export function isMobileNavRoute(pathname: string) {

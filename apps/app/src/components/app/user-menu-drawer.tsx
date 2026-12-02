@@ -266,7 +266,7 @@ export function UserMenuDrawer({
             <DropdownMenuGroup>
               <DropdownMenuItem asChild>
                 <Link
-                  href="/profile"
+                  href="/settings?scope=account"
                   prefetch={true}
                   onClick={() => setDesktopMenuOpen(false)}
                   className="min-h-8 cursor-pointer"
@@ -405,7 +405,7 @@ export function UserMenuDrawer({
             <div className="min-h-0 flex-1 overflow-y-auto [-webkit-overflow-scrolling:touch] space-y-4 px-5 pt-4 pb-6">
               {/* User Profile Card (Clickable link to profile) */}
               <Link
-                href="/profile"
+                href="/settings?scope=account"
                 onClick={() => setDrawerOpen(false)}
                 className="group flex w-full items-center gap-3.5 rounded-2xl border border-border/70 bg-card p-3.5 text-left shadow-2xs transition-all hover:bg-muted/50 hover:border-border active:scale-[0.99] cursor-pointer"
               >
