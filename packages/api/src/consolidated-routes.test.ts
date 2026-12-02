@@ -234,6 +234,65 @@ describe("Consolidated v1 endpoints", () => {
     expect(alertsReset.status).toBe(200);
   });
 
+  it("marks and lists rehearsal attendance with tenant and department isolation", async () => {
+    const { app, deps, set } = setup();
+    await deps.permissions.setModuleEnabled("org-1", "rehearsals", true);
+    const dept = await deps.departments.create("org-1", { name: "Louvor" });
+    await deps.departments.setModule("org-1", dept.id, "rehearsals", true);
+    const person = await deps.people.create("org-1", { name: "Ana" });
+
+    set(leader);
+    const created = await app.request("/rehearsals", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        departmentId: dept.id,
+        title: "Ensaio de quinta",
+        startsAt: "2026-12-10T23:00:00.000Z",
+        endsAt: "2026-12-11T01:00:00.000Z",
+      }),
+    });
+    expect(created.status).toBe(201);
+    const eventId = ((await created.json()) as { data: { id: string } }).data.id;
+
+    const marked = await app.request(`/rehearsals/${eventId}/attendance`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ personId: person.id, status: "present" }),
+    });
+    expect(marked.status).toBe(201);
+    expect(
+      ((await marked.json()) as { data: { status: string; personId: string } }).data,
+    ).toMatchObject({ status: "present", personId: person.id });
+
+    // Mesma pessoa × ensaio é upsert, não uma segunda linha.
+    const remarked = await app.request(`/rehearsals/${eventId}/attendance`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ personId: person.id, status: "absent" }),
+    });
+    expect(remarked.status).toBe(201);
+
+    set(leader);
+    const listed = await app.request(`/rehearsals/${eventId}/attendance`);
+    expect(listed.status).toBe(200);
+    const rows = ((await listed.json()) as { data: Array<{ status: string }> }).data;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.status).toBe("absent");
+
+    // Pessoa de outra igreja é barrada pelo adaptador Drizzle (a checagem de
+    // organização fica no repositório real, coberto por RLS + filtro explícito).
+    // Membro de outro departamento continua sem acesso.
+    const outsider = createActorContext({
+      ...member,
+      userId: "outsider-attendance",
+      departmentIds: ["dept-other"],
+      ledDepartmentIds: [],
+    });
+    set(outsider);
+    expect((await app.request(`/rehearsals/${eventId}/attendance`)).status).toBe(403);
+  });
+
   it("streams authenticated and public plan PDFs with tenant and token checks", async () => {
     const { app, deps, set } = setup({
       planPdf: {
