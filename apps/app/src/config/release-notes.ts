@@ -36,9 +36,9 @@ export const CURRENT_APP_VERSION = "1.17.1";
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: "1.17.1",
-    title: "Bíblia Editorial e WhatsApp Conectando",
+    title: "Bíblia Editorial, Arte nos Eventos e QR do WhatsApp",
     subtitle:
-      "A Bíblia ganhou a folha de leitura com o versículo do dia e as passagens do domingo, e a conexão do WhatsApp passou a exibir o QR Code em qualquer formato que a Evolution Go devolva.",
+      "A Bíblia ganhou folha de leitura, contexto e passagens do domingo; as telas de evento receberam a arte do Santuário; e o QR Code do WhatsApp voltou a aparecer.",
     releaseDate: "2 de dezembro de 2026",
     isLatest: true,
     moduleGroups: [
@@ -47,24 +47,44 @@ export const RELEASE_NOTES: ReleaseNote[] = [
         badge: "Novo",
         features: [
           {
-            title: "Folha de leitura editorial",
+            title: "Leitura com contexto",
             description:
-              "O leitor agora vem em uma folha de leitura com respiro de livro, o versículo do dia em destaque e, ao lado, as passagens do próximo culto lidas direto do cronograma.",
+              "A leitura deixou de ser só o leitor embutido: agora vem em uma folha editorial, com o versículo do dia e uma coluna de contexto ao lado no desktop e abaixo no celular.",
             iconName: "SparklesIcon",
             badge: "Leitura",
+          },
+          {
+            title: "Passagens do domingo",
+            description:
+              "O cartão de passagens mostra a leitura do próximo culto e a nota do cronograma. Quando não há leitura reconhecida, ele diz isso com clareza — sem inventar referência.",
+            iconName: "CalendarDaysIcon",
+            badge: "Culto",
           },
         ],
       },
       {
-        moduleName: "Comunicação",
+        moduleName: "Eventos",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Arte do Santuário nas telas de evento",
+            description:
+              "As telas de evento receberam a ilustração panorâmica no desktop e a arte clara no celular, ao lado do cabeçalho, sem cobrir o conteúdo.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Visual",
+          },
+        ],
+      },
+      {
+        moduleName: "WhatsApp",
         badge: "Correção",
         features: [
           {
-            title: "QR Code do WhatsApp sempre visível",
+            title: "QR Code volta a aparecer",
             description:
-              "A tela de conexão reconhece os formatos que a Evolution Go devolve — imagem com quebra de linha, com código de pareamento anexado ou em JPG — e trata uma instância já pareada como conectada, sem mostrar erro.",
+              "O cartão de conexão aceita o formato real da Evolution Go, inclusive o QR com quebra de linha e o sufixo do código de pareamento. Se a instância já estiver conectada, a tela mostra isso em vez de erro.",
             iconName: "SmartphoneIcon",
-            badge: "WhatsApp",
+            badge: "Conexão",
           },
         ],
       },
@@ -76,7 +96,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     subtitle:
       "A Bíblia ganhou o lugar dela entre os domínios da igreja, e os atalhos de perfil e WhatsApp agora levam direto às Configurações, sem um passo extra.",
     releaseDate: "1 de dezembro de 2026",
-
+    isLatest: false,
     moduleGroups: [
       {
         moduleName: "Navegação",
