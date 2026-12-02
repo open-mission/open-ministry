@@ -102,6 +102,17 @@ describe("buildDesktopSidebarNavigation", () => {
     expect(comunicacao.badge).toBe("3");
   });
 
+  it("expõe a Bíblia como sexto domínio, não como item avulso", () => {
+    const nav = buildDesktopSidebarNavigation([...ALL_MODULES], FULL_OPTIONS);
+    const biblia = findItem(nav.primary, "Bíblia");
+
+    expect(biblia.domain).toBe("biblia");
+    expect(biblia.href).toBe("/bible");
+    expect(biblia.tabs?.map((tab) => tab.href)).toEqual(["/bible"]);
+    // Um único domínio de uma aba não recebe contador.
+    expect(biblia.badge).toBeUndefined();
+  });
+
   it("omits secondary items when not permitted", () => {
     const nav = buildDesktopSidebarNavigation(
       ALL_MODULES.filter((module) => module !== "tasks"),

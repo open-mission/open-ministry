@@ -13,6 +13,7 @@ const domainLabels: Record<DesktopDomainKey, string> = {
   louvor: "Louvor",
   pessoas: "Pessoas",
   comunicacao: "Comunicação",
+  biblia: "Bíblia",
 };
 
 type DomainSubtabsContext = {
