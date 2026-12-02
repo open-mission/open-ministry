@@ -4,6 +4,10 @@ import { Suspense } from "react";
 
 import { BibleView } from "@/components/bible/bible-view";
 import { PageSkeleton } from "@/components/ui/loading-state";
+import {
+  formatSundayLabel,
+  getSundayReadings,
+} from "@/features/bible/services/sunday-readings-service";
 import { requireOrganizationContext } from "@/lib/organizations";
 import {
   getCachedVerseOfTheDay,
@@ -12,6 +16,8 @@ import {
 
 export const metadata: Metadata = {
   title: "Bíblia Sagrada",
+  description:
+    "Leia as Escrituras, acompanhe o versículo do dia e as passagens do próximo culto.",
 };
 
 export default function BiblePage({
@@ -32,15 +38,30 @@ async function BibleContent({
   searchParams: Promise<{ passage?: string }>;
 }) {
   await connection();
-  await requireOrganizationContext();
+  const { organization } = await requireOrganizationContext();
 
   const { passage } = await searchParams;
   const apiKey = getYouVersionApiKey();
-  const votd = await getCachedVerseOfTheDay();
+  const [votd, sunday] = await Promise.all([
+    getCachedVerseOfTheDay(),
+    getSundayReadings(organization.id),
+  ]);
+
+  const sundayContext = {
+    readings: sunday.readings,
+    eventLabel: sunday.event ? formatSundayLabel(sunday.event.startsAt) : null,
+    eventTitle: sunday.event?.title ?? null,
+    eventHref: sunday.event ? `/events/${sunday.event.id}` : null,
+  };
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 pb-8">
-      <BibleView apiKey={apiKey} initialPassage={passage} votd={votd} />
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 pb-8">
+      <BibleView
+        apiKey={apiKey}
+        initialPassage={passage}
+        votd={votd}
+        sunday={sundayContext}
+      />
     </div>
   );
 }
