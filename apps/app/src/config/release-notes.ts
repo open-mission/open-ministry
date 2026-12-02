@@ -31,16 +31,52 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.17.0";
+export const CURRENT_APP_VERSION = "1.17.1";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.17.1",
+    title: "Bíblia Editorial e WhatsApp Conectando",
+    subtitle:
+      "A Bíblia ganhou a folha de leitura com o versículo do dia e as passagens do domingo, e a conexão do WhatsApp passou a exibir o QR Code em qualquer formato que a Evolution Go devolva.",
+    releaseDate: "2 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Bíblia",
+        badge: "Novo",
+        features: [
+          {
+            title: "Folha de leitura editorial",
+            description:
+              "O leitor agora vem em uma folha de leitura com respiro de livro, o versículo do dia em destaque e, ao lado, as passagens do próximo culto lidas direto do cronograma.",
+            iconName: "SparklesIcon",
+            badge: "Leitura",
+          },
+        ],
+      },
+      {
+        moduleName: "Comunicação",
+        badge: "Correção",
+        features: [
+          {
+            title: "QR Code do WhatsApp sempre visível",
+            description:
+              "A tela de conexão reconhece os formatos que a Evolution Go devolve — imagem com quebra de linha, com código de pareamento anexado ou em JPG — e trata uma instância já pareada como conectada, sem mostrar erro.",
+            iconName: "SmartphoneIcon",
+            badge: "WhatsApp",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.17.0",
     title: "Bíblia na Navegação e Acesso Direto às Configurações",
     subtitle:
       "A Bíblia ganhou o lugar dela entre os domínios da igreja, e os atalhos de perfil e WhatsApp agora levam direto às Configurações, sem um passo extra.",
     releaseDate: "1 de dezembro de 2026",
-    isLatest: true,
+
     moduleGroups: [
       {
         moduleName: "Navegação",
