@@ -22,6 +22,33 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return null;
 }
 
+/**
+ * A Evolution Go devolve `Qrcode`/`Code` capitalizados em produção, enquanto o
+ * código-fonte do provedor usa `qrcode`/`code`. Lê as duas grafias: a primeira
+ * chave não vazia vence.
+ */
+function readField(record: unknown, ...keys: string[]): string | null {
+  const obj = asRecord(record);
+  if (!obj) return null;
+  for (const key of keys) {
+    const value = readToken(obj[key]);
+    if (value) return value;
+  }
+  return null;
+}
+
+/**
+ * `Code` do provedor é o link `https://wa.me/...`, não a imagem do QR. Só aceita
+ * o campo como imagem quando ele realmente parece base64 de imagem.
+ */
+function looksLikeQrImage(value: string | null | undefined): boolean {
+  if (!value) return false;
+  const trimmed = value.trim();
+  if (/^data:image\//i.test(trimmed)) return true;
+  if (/^https?:\/\//i.test(trimmed)) return false;
+  return trimmed.length > 120;
+}
+
 const EVOLUTION_GO_EVENTS = ["MESSAGE", "CONNECTION"] as const;
 
 export function sanitizePasskeyOpenUrl(value: unknown): string | undefined {
@@ -33,15 +60,14 @@ function extractEvolutionQrCode(
   includeTopLevelCode = false,
 ): string | undefined {
   const data = asRecord(body?.data);
-  return (
-    readToken(data?.qrcode) ??
-    readToken(data?.base64) ??
-    readToken(body?.qrcode) ??
-    readToken(body?.base64) ??
-    readToken(data?.code) ??
-    (includeTopLevelCode ? readToken(body?.code) : null) ??
-    undefined
-  );
+  const image =
+    readField(data, "qrcode", "Qrcode", "base64", "Base64") ??
+    readField(body, "qrcode", "Qrcode", "base64", "Base64");
+  if (image) return image;
+
+  // Versões antigas guardam a imagem em `code`; só aceita se parecer imagem.
+  const legacy = readField(data, "code", "Code") ?? (includeTopLevelCode ? readField(body, "code", "Code") : null);
+  return looksLikeQrImage(legacy) ? (legacy ?? undefined) : undefined;
 }
 
 function extractEvolutionPasskey(body: Record<string, unknown> | null): {
@@ -326,9 +352,8 @@ export async function connectEvolutionInstance({
     const qrCode = extractEvolutionQrCode(body, false);
     const data = asRecord(body?.data);
     const pairingCode =
-      readToken(data?.pairingCode) ??
-      readToken(body?.pairingCode) ??
-      readToken(body?.code) ??
+      readField(data, "pairingCode", "PairingCode", "code", "Code") ??
+      readField(body, "pairingCode", "PairingCode", "code", "Code") ??
       undefined;
     const passkey = extractEvolutionPasskey(body);
 
@@ -436,7 +461,9 @@ export async function getEvolutionInstanceQr({
         const qrCode = extractEvolutionQrCode(body, true);
         const data = asRecord(body?.data);
         const pairingCode =
-          readToken(data?.pairingCode) ?? readToken(body?.pairingCode) ?? undefined;
+          readField(data, "pairingCode", "PairingCode", "code", "Code") ??
+          readField(body, "pairingCode", "PairingCode", "code", "Code") ??
+          undefined;
 
         if (qrCode || pairingCode) return { ok: true, qrCode, pairingCode };
 
@@ -515,18 +542,26 @@ export async function getEvolutionInstanceStatus({
 
     const body = await response.json().catch(() => null);
     const data = body?.data ?? body ?? {};
-    const state = String(data.state ?? data.ConnectionStatus ?? "unknown");
-    const connected =
-      data.Connected === true ||
-      state.toLowerCase() === "open" ||
-      state.toLowerCase() === "connected";
+    const state = String(data.state ?? data.State ?? data.ConnectionStatus ?? "unknown");
+    // `Connected` só diz que o cliente abriu o socket; o vínculo real é
+    // `LoggedIn`. Sem separar os dois, a tela anuncia "conectado" no meio do
+    // pareamento, antes de o celular concluir o vínculo.
+    const hasLoggedInField = "LoggedIn" in data || "loggedIn" in data;
+    const loggedIn = data.LoggedIn === true || data.loggedIn === true;
+    const connected = hasLoggedInField
+      ? loggedIn
+      : data.Connected === true ||
+        data.connected === true ||
+        state.toLowerCase() === "open" ||
+        state.toLowerCase() === "connected";
 
     return {
       ok: true,
       connected,
       state,
-      phone: readToken(data.jid ?? data.phone) ?? undefined,
-      profileName: readToken(data.name ?? data.profileName) ?? undefined,
+      phone: readField(data, "jid", "Jid", "phone", "Phone") ?? undefined,
+      profileName:
+        readField(data, "name", "Name", "profileName", "ProfileName") ?? undefined,
     };
   } catch (error) {
     return {
