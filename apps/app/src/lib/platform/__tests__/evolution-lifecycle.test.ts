@@ -202,6 +202,27 @@ describe("ciclo de vida Evolution Go", () => {
     expect(headers.apikey).toBe("instance-token");
   });
 
+  it("lê o QR Code capitalizado da Evolution Go e não confunde Code com imagem", async () => {
+    responder = async (url) =>
+      url.endsWith("/instance/qr")
+        ? json({
+            message: "success",
+            data: {
+              Qrcode: "data:image/png;base64,MAIUSCULO",
+              Code: "https://wa.me/setting/2@abc",
+            },
+          })
+        : json({ message: "success", data: { connected: true } });
+
+    const qr = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+    });
+    expect(qr.ok).toBe(true);
+    expect(qr.qrCode).toBe("data:image/png;base64,MAIUSCULO");
+    expect(qr.pairingCode).toBe("https://wa.me/setting/2@abc");
+  });
+
   it("propaga passkeyStage e passkeyOpenUrl seguro sem retornar erro", async () => {
     responder = async () =>
       json({
@@ -325,6 +346,25 @@ describe("ciclo de vida Evolution Go", () => {
     expect(result.connected).toBe(true);
     expect(result.phone).toBe("5511999999999@s.whatsapp.net");
     expect(result.profileName).toBe("Igreja PCM");
+  });
+
+  it("não anuncia conectado enquanto o celular não vinculou (LoggedIn)", async () => {
+    responder = async () => json({ data: { Connected: true, LoggedIn: false } });
+    const pairing = await getEvolutionInstanceStatus({
+      ...BASE,
+      instanceToken: "instance-token",
+    });
+    expect(pairing.connected).toBe(false);
+
+    responder = async () =>
+      json({ data: { Connected: false, LoggedIn: true, Name: "Igreja PCM", Jid: "5511@s.whatsapp.net" } });
+    const linked = await getEvolutionInstanceStatus({
+      ...BASE,
+      instanceToken: "instance-token",
+    });
+    expect(linked.connected).toBe(true);
+    expect(linked.profileName).toBe("Igreja PCM");
+    expect(linked.phone).toBe("5511@s.whatsapp.net");
   });
 
   it("desconecta via DELETE /instance/logout e exclui instância", async () => {
