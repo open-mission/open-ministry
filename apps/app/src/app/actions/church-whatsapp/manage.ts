@@ -64,11 +64,43 @@ export async function getChurchWhatsAppViewAction(): Promise<ChurchWhatsAppView 
     };
   }
 
+  // Se o banco diz "conectado", confirma no provedor antes de mostrar. Sem
+  // isso, um `Connected` transitório do pareamento deixa a tela travada em
+  // "conectado" e esconde o QR de uma instância que nunca vinculou.
+  let connectionStatus = channel.connectionStatus;
+  if (connectionStatus === "connected") {
+    const platform = await getPlatformEvolutionConfig();
+    const token = decryptSecret(channel.instanceToken);
+    if (platform && token) {
+      const live = await getEvolutionInstanceStatus({
+        apiUrl: platform.apiUrl,
+        globalApiKey: platform.globalApiKey,
+        instanceToken: token,
+        instanceName: channel.instanceName,
+      });
+      if (live.ok && !live.connected) {
+        await db
+          .update(schema.organizationNotificationChannel)
+          .set({
+            connectionStatus: "disconnected",
+            connectedPhone: null,
+            connectedProfileName: null,
+            lastConnectedAt: null,
+            lastError: live.error ?? null,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.organizationNotificationChannel.id, channel.id));
+        await invalidateOrganizationEntitlements(context.organization.id);
+        connectionStatus = "disconnected";
+      }
+    }
+  }
+
   return {
-    state: channel.connectionStatus === "connected" ? "connected" : "pairing",
+    state: connectionStatus === "connected" ? "connected" : "pairing",
     organizationId: context.organization.id,
     instanceName: channel.instanceName,
-    connectionStatus: channel.connectionStatus,
+    connectionStatus,
     connectedPhone: channel.connectedPhone,
     connectedProfileName: channel.connectedProfileName,
     lastError: channel.lastError,
