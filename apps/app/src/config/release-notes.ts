@@ -31,16 +31,45 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.17.1";
+export const CURRENT_APP_VERSION = "1.17.2";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.17.2",
+    title: "Conexão do WhatsApp Confiável",
+    subtitle:
+      "O QR Code voltou a aparecer de verdade e a tela só anuncia WhatsApp conectado depois que o celular conclui a vinculação.",
+    releaseDate: "3 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Comunicação",
+        badge: "Correção",
+        features: [
+          {
+            title: "QR Code lido no formato do provedor",
+            description:
+              "A Evolution Go devolve o QR nos campos com maiúscula; a leitura agora aceita as duas grafias e nunca confunde o link do WhatsApp com a imagem, então o QR aparece em vez de um erro.",
+            iconName: "SmartphoneIcon",
+            badge: "WhatsApp",
+          },
+          {
+            title: "\"Conectado\" só com o celular vinculado",
+            description:
+              "Durante o pareamento o provedor fica conectado por alguns segundos antes de vincular. A tela passou a esperar a confirmação real do vínculo e se corrige sozinha se o status salvo estiver desatualizado.",
+            iconName: "CheckSquare2Icon",
+            badge: "Status",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.17.1",
     title: "Bíblia Editorial, Arte nos Eventos e QR do WhatsApp",
     subtitle:
       "A Bíblia ganhou folha de leitura, contexto e passagens do domingo; as telas de evento receberam a arte do Santuário; e o QR Code do WhatsApp voltou a aparecer.",
     releaseDate: "2 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Bíblia",
