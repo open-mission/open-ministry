@@ -15,6 +15,21 @@ function readToken(value: unknown): string | null {
   return null;
 }
 
+/**
+ * O Evolution Go em produção devolve `Qrcode`/`Code` com maiúsculas, enquanto
+ * o código-fonte usa `qrcode`/`code`. Lê as duas grafias: a primeira chave não
+ * vazia vence.
+ */
+function readField(record: unknown, ...keys: string[]): string | null {
+  const obj = asRecord(record);
+  if (!obj) return null;
+  for (const key of keys) {
+    const value = readToken(obj[key]);
+    if (value) return value;
+  }
+  return null;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;
@@ -30,16 +45,22 @@ export function sanitizePasskeyOpenUrl(value: unknown): string | undefined {
 
 function extractEvolutionQrCode(
   body: Record<string, unknown> | null,
-  includeTopLevelCode = false,
 ): string | undefined {
   const data = asRecord(body?.data);
   return (
-    readToken(data?.qrcode) ??
-    readToken(data?.base64) ??
-    readToken(body?.qrcode) ??
-    readToken(body?.base64) ??
-    readToken(data?.code) ??
-    (includeTopLevelCode ? readToken(body?.code) : null) ??
+    readField(data, "qrcode", "Qrcode", "base64", "Base64") ??
+    readField(body, "qrcode", "Qrcode", "base64", "Base64") ??
+    undefined
+  );
+}
+
+function extractEvolutionPairingCode(
+  body: Record<string, unknown> | null,
+): string | undefined {
+  const data = asRecord(body?.data);
+  return (
+    readField(data, "pairingCode", "PairingCode", "code", "Code") ??
+    readField(body, "pairingCode", "PairingCode", "code", "Code") ??
     undefined
   );
 }
@@ -50,10 +71,12 @@ function extractEvolutionPasskey(body: Record<string, unknown> | null): {
 } {
   const data = asRecord(body?.data);
   const passkeyStage =
-    readToken(data?.passkeyStage) ?? readToken(body?.passkeyStage) ?? undefined;
+    readField(data, "passkeyStage", "PasskeyStage") ??
+    readField(body, "passkeyStage", "PasskeyStage") ??
+    undefined;
   const passkeyOpenUrl =
-    sanitizePasskeyOpenUrl(data?.passkeyOpenUrl) ??
-    sanitizePasskeyOpenUrl(body?.passkeyOpenUrl);
+    sanitizePasskeyOpenUrl(readField(data, "passkeyOpenUrl", "PasskeyOpenUrl")) ??
+    sanitizePasskeyOpenUrl(readField(body, "passkeyOpenUrl", "PasskeyOpenUrl"));
   return { passkeyStage, passkeyOpenUrl };
 }
 
@@ -323,13 +346,8 @@ export async function connectEvolutionInstance({
 
     const body = asRecord(await response.json().catch(() => null));
     // Versões antigas devolvem o QR aqui; a Evolution Go não.
-    const qrCode = extractEvolutionQrCode(body, false);
-    const data = asRecord(body?.data);
-    const pairingCode =
-      readToken(data?.pairingCode) ??
-      readToken(body?.pairingCode) ??
-      readToken(body?.code) ??
-      undefined;
+    const qrCode = extractEvolutionQrCode(body);
+    const pairingCode = extractEvolutionPairingCode(body);
     const passkey = extractEvolutionPasskey(body);
 
     return {
@@ -433,10 +451,8 @@ export async function getEvolutionInstanceQr({
         // Erro de autenticação não melhora com nova tentativa.
         if (response.status === 401 || response.status === 403) return { ok: false, error: lastError };
       } else {
-        const qrCode = extractEvolutionQrCode(body, true);
-        const data = asRecord(body?.data);
-        const pairingCode =
-          readToken(data?.pairingCode) ?? readToken(body?.pairingCode) ?? undefined;
+        const qrCode = extractEvolutionQrCode(body);
+        const pairingCode = extractEvolutionPairingCode(body);
 
         if (qrCode || pairingCode) return { ok: true, qrCode, pairingCode };
 
@@ -515,18 +531,26 @@ export async function getEvolutionInstanceStatus({
 
     const body = await response.json().catch(() => null);
     const data = body?.data ?? body ?? {};
-    const state = String(data.state ?? data.ConnectionStatus ?? "unknown");
-    const connected =
-      data.Connected === true ||
-      state.toLowerCase() === "open" ||
-      state.toLowerCase() === "connected";
+    const state = String(data.state ?? data.State ?? data.ConnectionStatus ?? "unknown");
+    // `Connected` só diz que o cliente abriu o socket com o WhatsApp; o vínculo
+    // real é `LoggedIn`. Sem separar os dois, a tela anuncia "conectado" no
+    // meio do pareamento, antes de o celular concluir.
+    const hasLoggedInField = "LoggedIn" in data || "loggedIn" in data;
+    const loggedIn = data.LoggedIn === true || data.loggedIn === true;
+    const connected = hasLoggedInField
+      ? loggedIn
+      : data.Connected === true ||
+        data.connected === true ||
+        state.toLowerCase() === "open" ||
+        state.toLowerCase() === "connected";
 
     return {
       ok: true,
       connected,
       state,
-      phone: readToken(data.jid ?? data.phone) ?? undefined,
-      profileName: readToken(data.name ?? data.profileName) ?? undefined,
+      phone: readField(data, "jid", "Jid", "phone", "Phone") ?? undefined,
+      profileName:
+        readField(data, "name", "Name", "profileName", "ProfileName") ?? undefined,
     };
   } catch (error) {
     return {

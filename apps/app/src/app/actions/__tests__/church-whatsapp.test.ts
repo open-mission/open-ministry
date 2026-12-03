@@ -291,6 +291,33 @@ describe("WhatsApp gerenciado da igreja", () => {
     expect(view?.state).toBe("ready");
   });
 
+  it("volta para pairing quando o banco diz conectado mas o login não existe", async () => {
+    entitlementsEnabled = true;
+    lastUpdate = null;
+    statusBody = {
+      message: "success",
+      data: { Connected: true, LoggedIn: false, Name: "" },
+    };
+    channel = {
+      id: "ch-1",
+      organizationId: "org-1",
+      instanceName: "om-igreja-pcm-abc12345",
+      instanceToken: "enc:token",
+      webhookSecret: "secret-1",
+      connectionStatus: "connected",
+      connectedPhone: "5511999999999",
+      connectedProfileName: "Igreja PCM",
+      isActive: true,
+    };
+
+    const view = await getChurchWhatsAppViewAction();
+
+    expect(view?.state).toBe("pairing");
+    const update = lastUpdate as Record<string, unknown> | null;
+    expect(update?.connectionStatus).toBe("disconnected");
+    expect(JSON.stringify(view)).not.toContain("INSTANCE_TOKEN");
+  });
+
   it("cria instância usando credenciais apenas no servidor", async () => {
     entitlementsEnabled = true;
     channel = null;

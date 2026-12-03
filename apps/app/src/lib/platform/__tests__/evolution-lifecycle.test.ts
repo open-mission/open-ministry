@@ -202,6 +202,25 @@ describe("ciclo de vida Evolution Go", () => {
     expect(headers.apikey).toBe("instance-token");
   });
 
+  it("lê o QR com as chaves capitalizadas da instância real", async () => {
+    responder = async (url) =>
+      url.endsWith("/instance/qr")
+        ? json({
+            message: "success",
+            data: { Qrcode: "data:image/png;base64,QRBASE64", Code: "https://wa.me/setting/abc" },
+          })
+        : json({ message: "success", data: { connected: true } });
+
+    const qr = await getEvolutionInstanceQr({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+    });
+
+    expect(qr.ok).toBe(true);
+    expect(qr.qrCode).toBe("data:image/png;base64,QRBASE64");
+    expect(qr.pairingCode).toBe("https://wa.me/setting/abc");
+  });
+
   it("propaga passkeyStage e passkeyOpenUrl seguro sem retornar erro", async () => {
     responder = async () =>
       json({
@@ -324,6 +343,28 @@ describe("ciclo de vida Evolution Go", () => {
     });
     expect(result.connected).toBe(true);
     expect(result.phone).toBe("5511999999999@s.whatsapp.net");
+    expect(result.profileName).toBe("Igreja PCM");
+  });
+
+  it("não considera conectado enquanto o socket abriu mas o login não concluiu", async () => {
+    responder = async () =>
+      json({ message: "success", data: { Connected: true, LoggedIn: false, Name: "" } });
+    const result = await getEvolutionInstanceStatus({
+      ...BASE,
+      instanceToken: "instance-token",
+    });
+    expect(result.ok).toBe(true);
+    expect(result.connected).toBe(false);
+  });
+
+  it("considera conectado quando o login está confirmado", async () => {
+    responder = async () =>
+      json({ message: "success", data: { Connected: true, LoggedIn: true, Name: "Igreja PCM" } });
+    const result = await getEvolutionInstanceStatus({
+      ...BASE,
+      instanceToken: "instance-token",
+    });
+    expect(result.connected).toBe(true);
     expect(result.profileName).toBe("Igreja PCM");
   });
 
