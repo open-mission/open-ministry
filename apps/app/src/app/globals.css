@@ -39,6 +39,11 @@
     --color-santuario-sucesso-fundo: var(--santuario-sucesso-fundo);
     --color-santuario-linha: var(--santuario-linha);
     --color-santuario-esqueleto: var(--santuario-esqueleto);
+    --color-santuario-estudio-fundo: var(--santuario-estudio-fundo);
+    --color-santuario-estudio-card: var(--santuario-estudio-card);
+    --color-santuario-estudio-chip: var(--santuario-estudio-chip);
+    --color-santuario-estudio-tinta: var(--santuario-estudio-tinta);
+    --color-santuario-estudio-tinta-suave: var(--santuario-estudio-tinta-suave);
     --color-editorial-paper: var(--editorial-paper);
     --color-editorial-pine: var(--editorial-pine);
     --color-editorial-pine-soft: var(--editorial-pine-soft);

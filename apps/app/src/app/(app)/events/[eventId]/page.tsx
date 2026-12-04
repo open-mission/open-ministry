@@ -12,6 +12,7 @@ import { PlanEditor } from "@/components/events/plan-editor";
 import { Badge } from "@/components/ui/badge";
 import { PageSkeleton } from "@/components/ui/loading-state";
 import { RehearsalPanel } from "@/features/rehearsals/components/rehearsal-panel";
+import { listRehearsalRoster } from "@/features/rehearsals/services/rehearsal-roster";
 import {
   getOrSeedDepartmentAlertRules,
   getRehearsalById,
@@ -40,6 +41,7 @@ import {
 } from "@/lib/availability";
 import { listPeopleSummary } from "@/lib/people";
 import { apiV1Server } from "@/lib/api-v1-server";
+import type { V1AttendanceRecord } from "@/lib/api-v1/worship-types";
 import {
   buildEventUnavailability,
   type TeamAvailabilityEntry,
@@ -120,6 +122,8 @@ async function EventContent({
       canUpdateRehearsal,
       canDeleteRehearsal,
       canManageAlerts,
+      roster,
+      attendance,
     ] = await Promise.all([
       getRehearsalById(organization.id, event.id),
       listSongs(organization.id),
@@ -127,21 +131,39 @@ async function EventContent({
       can("rehearsals", "updateRehearsal", { departmentId }),
       can("rehearsals", "deleteRehearsal", { departmentId }),
       can("rehearsals", "manageAlerts", { departmentId }),
+      listRehearsalRoster(organization.id, departmentId),
+      // Presença lida pelo contrato v1: mesma permissão da API, mesmo escopo.
+      apiV1Server<V1AttendanceRecord[]>(
+        `/rehearsals/${event.id}/attendance`,
+      ).catch(() => [] as V1AttendanceRecord[]),
     ]);
 
     if (!rehearsal) {
       notFound();
     }
 
-    return (
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-        <EventHeader
-          event={event}
-          parts={parts}
-          backHref={`/departments/${departmentId}`}
-          backLabel={rehearsalDepartment.department.name}
-        />
+    const attendanceByPerson = new Map(
+      attendance.map((record) => [record.personId, record.status]),
+    );
+    const rosterEntries = roster.map((entry) => ({
+      personId: entry.personId,
+      name: entry.name,
+      avatarUrl: entry.avatarUrl,
+      functionLabel: entry.functionLabel,
+      isLeader: entry.isLeader,
+      status: attendanceByPerson.get(entry.personId) ?? "pending",
+    }));
+    const currentRosterEntry = roster.find(
+      (entry) => entry.userId === session.user.id,
+    );
+    // O palco lê o cronograma do evento; ensaio sem música no cronograma não
+    // tem o que abrir, então a ação do quadro D.6 fica fora.
+    const stageHref = (event.planItems ?? []).some((item) => item.song)
+      ? `/events/${event.id}/stage`
+      : null;
 
+    return (
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
         <RehearsalPanel
           departmentId={departmentId}
           departmentName={rehearsalDepartment.department.name}
@@ -158,6 +180,10 @@ async function EventContent({
           canUpdate={canUpdateRehearsal}
           canDelete={canDeleteRehearsal}
           canManageAlerts={canManageAlerts}
+          roster={rosterEntries}
+          currentPersonId={currentRosterEntry?.personId ?? null}
+          canMarkAttendance={canUpdateRehearsal}
+          stageHref={stageHref}
         />
       </div>
     );
