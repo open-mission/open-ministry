@@ -13,19 +13,24 @@ import {
 import { AvailabilityReminderWidget } from "@/components/availability/availability-reminder-widget";
 import { NoSchedulesArt } from "@/components/home/illustrations";
 import { NotificationsCard, type NotificationItem } from "@/components/home/notifications-card";
-import { WeekAttentionCard } from "@/components/home/week-attention-card";
+import {
+  LeaderScalesPanel,
+  type MyServiceItem,
+} from "@/components/home/leader-scales-panel";
 import type {
   HomeAssignmentSummary,
   HomeEventSummary,
 } from "@/components/home/home-types";
 import { Button } from "@/components/ui/button";
 import type { ModuleKey } from "@/lib/modules/types";
+import type {
+  LeaderCoverageData,
+} from "@/features/home/lib/leader-coverage-types";
 import {
   eventDateParts,
   formatEventFullDate,
   formatEventTimeRange,
   relativeDayLabel,
-  type DepartmentCoverage,
 } from "@/lib/events";
 import { cn } from "@/lib/utils";
 
@@ -40,7 +45,8 @@ export type MobileHomeViewProps = {
   canManageOwnAvailability: boolean;
   availability: { hasSaved: boolean } | null;
   canManageSchedules: boolean;
-  weekCoverage: DepartmentCoverage[];
+  leaderCoverage: LeaderCoverageData | null;
+  myServices: MyServiceItem[];
   accessibleModuleKeys: ModuleKey[];
   notifications: NotificationItem[];
   events: HomeEventSummary[];
@@ -363,7 +369,8 @@ export function MobileHomeView({
   canManageOwnAvailability,
   availability,
   canManageSchedules,
-  weekCoverage,
+  leaderCoverage,
+  myServices,
   accessibleModuleKeys,
   notifications,
   events,
@@ -444,8 +451,13 @@ export function MobileHomeView({
         />
       ) : null}
 
-      {canManageSchedules ? (
-        <WeekAttentionCard departments={weekCoverage} canManage />
+      {canManageSchedules && leaderCoverage ? (
+        <LeaderScalesPanel
+          services={leaderCoverage.services}
+          volunteers={leaderCoverage.volunteers}
+          myServices={myServices}
+          canLead
+        />
       ) : null}
 
       <NotificationsCard announcements={notifications} variant="mobile-strip" />

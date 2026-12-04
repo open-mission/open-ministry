@@ -29,10 +29,10 @@ import {
 } from "@/lib/birthdays";
 import { listDepartments } from "@/lib/departments";
 import {
-  buildDepartmentCoverage,
   listUpcomingEvents,
   splitEvents,
 } from "@/lib/events";
+import { getLeaderCoverage } from "@/features/home/services/leader-coverage";
 import { formatHomeDateLabel, getHomeGreeting } from "@/lib/home-greeting";
 import { apiV1Server } from "@/lib/api-v1-server";
 import { getUserAccessibleModuleKeys } from "@/lib/modules/service";
@@ -249,26 +249,22 @@ async function HomeContent() {
   const nextAssignment = upcomingAssignments[0] ?? null;
 
   const canManageSchedules = isAdmin || ledDepartmentIds.length > 0;
-  const attentionDepartments = canManageSchedules
-    ? isAdmin
-      ? adminDepartments.map((department) => ({
-          id: department.id,
-          name: department.name,
-        }))
-      : memberships
-          .filter((membership) => membership.isLeader)
-          .map((membership) => ({
-            id: membership.departmentId,
-            name: membership.department.name,
-          }))
-    : [];
-  const weekCoverage = canManageSchedules
-    ? buildDepartmentCoverage(
-        // Ensaios têm fluxo próprio e não entram na cobertura de escalas.
-        upcoming.filter((event) => event.kind !== "rehearsal"),
-        attentionDepartments,
-      )
-    : [];
+  const leaderCoverage = canManageSchedules
+    ? await getLeaderCoverage(organization.id, {
+        isAdmin,
+        ledDepartmentIds,
+      }).catch(() => null)
+    : null;
+
+  // "Meu serviço" da chave Meu/Líder: as escalas da própria pessoa.
+  const myServices = upcomingAssignments.map((assignment) => ({
+    eventId: assignment.schedule.event.id,
+    title: assignment.schedule.event.title,
+    startsAt: assignment.schedule.event.startsAt,
+    departmentName: assignment.department.name,
+    functionName: assignment.function.name,
+    placeLabel: assignment.schedule.event.location ?? "",
+  }));
 
   const displayName = person
     ? personDisplayName(person)
@@ -314,7 +310,8 @@ async function HomeContent() {
           canManageOwnAvailability={canManageOwnAvailability}
           availability={availability}
           canManageSchedules={canManageSchedules}
-          weekCoverage={weekCoverage}
+          leaderCoverage={leaderCoverage}
+          myServices={myServices}
           accessibleModuleKeys={accessibleModuleKeys}
           notifications={unreadAnnouncements}
           events={homeEvents}
@@ -339,7 +336,8 @@ async function HomeContent() {
           canManageOwnAvailability={canManageOwnAvailability}
           availability={availability}
           canManageSchedules={canManageSchedules}
-          weekCoverage={weekCoverage}
+          leaderCoverage={leaderCoverage}
+          myServices={myServices}
           notifications={unreadAnnouncements}
           events={homeEvents}
           birthdays={birthdayEntries}

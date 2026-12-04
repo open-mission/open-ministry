@@ -12,19 +12,24 @@ import {
   NoSchedulesArt,
 } from "@/components/home/illustrations";
 import { birthdaysForCurrentMonth } from "@/components/home/birthdays-card";
-import { buildWeekAttentionItems } from "@/components/home/week-attention-card";
+import {
+  LeaderScalesPanel,
+  type MyServiceItem,
+} from "@/components/home/leader-scales-panel";
 import type {
   HomeAssignmentSummary,
   HomeEventSummary,
 } from "@/components/home/home-types";
 import { NotificationsCard, type NotificationItem } from "@/components/home/notifications-card";
 import type { BirthdayEntry, CalendarDate } from "@/lib/birthdays";
+import type {
+  LeaderCoverageData,
+} from "@/features/home/lib/leader-coverage-types";
 import {
   eventDateParts,
   formatEventFullDate,
   formatEventTimeRange,
   relativeDayLabel,
-  type DepartmentCoverage,
 } from "@/lib/events";
 import { getInitials } from "@/lib/format";
 
@@ -53,7 +58,8 @@ export type DesktopHomeViewProps = {
   canManageOwnAvailability: boolean;
   availability: { hasSaved: boolean } | null;
   canManageSchedules: boolean;
-  weekCoverage: DepartmentCoverage[];
+  leaderCoverage: LeaderCoverageData | null;
+  myServices: MyServiceItem[];
   notifications: NotificationItem[];
   events: HomeEventSummary[];
   birthdays: BirthdayEntry[];
@@ -335,66 +341,6 @@ function SectionHeading({
   );
 }
 
-function WeekAttention({ departments }: { departments: DepartmentCoverage[] }) {
-  const items = buildWeekAttentionItems(departments).slice(0, 3);
-
-  if (items.length === 0) {
-    return null;
-  }
-
-  return (
-    <section
-      aria-labelledby="home-desktop-attention-title"
-      className="rounded-2xl border border-santuario-linha bg-santuario-cartao"
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-santuario-linha px-5 py-4">
-        <div className="flex items-center gap-2">
-          <h2
-            id="home-desktop-attention-title"
-            className="font-santuario-display text-lg leading-tight font-semibold tracking-tight text-santuario-tinta"
-          >
-            Atenção da semana
-          </h2>
-          <span className="text-[11px] font-semibold text-santuario-ambar tabular-nums">
-            {items.length} {items.length === 1 ? "pendência" : "pendências"}
-          </span>
-        </div>
-        <Link
-          href="/schedules"
-          className="inline-flex min-h-6 shrink-0 items-center gap-1 text-[11px] font-semibold text-santuario-pinho hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          Gerenciar escalas
-          <ArrowRightIcon className="size-3" aria-hidden="true" />
-        </Link>
-      </div>
-
-      <div className="divide-y divide-santuario-linha">
-        {items.map((item) => (
-          <div
-            key={`${item.departmentId}:${item.eventId}`}
-            className="flex items-center gap-3 px-5 py-3"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-santuario-tinta">
-                {item.departmentName} · {item.eventTitle}
-              </p>
-              <p className="truncate text-[11px] text-santuario-tinta-suave">
-                Falta: {item.missingFunctions.join(", ")}
-              </p>
-            </div>
-            <Link
-              href={`/events/${item.eventId}`}
-              className="inline-flex min-h-7 shrink-0 items-center rounded-full bg-santuario-ambar-fundo px-2.5 text-[11px] font-semibold text-santuario-ambar transition-colors hover:bg-santuario-ouro-suave focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              Preencher
-            </Link>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 function UpcomingEvents({ events }: { events: HomeEventSummary[] }) {
   return (
     <section
@@ -524,7 +470,8 @@ export function DesktopHomeView({
   canManageOwnAvailability,
   availability,
   canManageSchedules,
-  weekCoverage,
+  leaderCoverage,
+  myServices,
   notifications,
   events,
   birthdays,
@@ -604,8 +551,13 @@ export function DesktopHomeView({
             <FirstStepsCard canManageAvailability={canManageOwnAvailability} />
           )}
 
-          {canManageSchedules ? (
-            <WeekAttention departments={weekCoverage} />
+          {canManageSchedules && leaderCoverage ? (
+            <LeaderScalesPanel
+              services={leaderCoverage.services}
+              volunteers={leaderCoverage.volunteers}
+              myServices={myServices}
+              canLead
+            />
           ) : null}
 
           <UpcomingEvents events={events} />
