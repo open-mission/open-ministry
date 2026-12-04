@@ -731,6 +731,58 @@ const coverageWithGap: DepartmentCoverage[] = [
   },
 ];
 
+const leaderCoverageFixture = {
+  services: [
+    {
+      eventId: "event-1",
+      title: "Culto de Celebração",
+      startsAt: new Date("2026-11-22T12:00:00.000Z"),
+      endsAt: new Date("2026-11-22T14:00:00.000Z"),
+      total: 8,
+      filled: 6,
+      open: 2,
+      openSlots: [
+        {
+          departmentId: "dep-1",
+          departmentName: "Louvor",
+          functionId: "fn-projecao",
+          functionName: "Projeção",
+        },
+        {
+          departmentId: "dep-1",
+          departmentName: "Louvor",
+          functionId: "fn-bateria",
+          functionName: "Bateria",
+        },
+      ],
+      assignedPersonIds: ["person-1"],
+      unavailablePersonIds: ["person-3"],
+    },
+  ],
+  volunteers: [
+    {
+      personId: "person-2",
+      name: "Gabriel Costa",
+      avatarUrl: null,
+      departmentId: "dep-1",
+      departmentName: "Louvor",
+      functionIds: ["fn-projecao"],
+      experienceLevel: "advanced",
+      monthAssignments: 0,
+    },
+    {
+      personId: "person-3",
+      name: "Mariana Silva",
+      avatarUrl: null,
+      departmentId: "dep-1",
+      departmentName: "Louvor",
+      functionIds: ["fn-projecao"],
+      experienceLevel: "beginner",
+      monthAssignments: 1,
+    },
+  ],
+};
+
 describe("VerseOfTheDayWidget", () => {
   it("mantém a citação em 2 linhas e área de toque de 44px nas variantes card/compact", () => {
     for (const variant of ["card", "compact", "full"] as const) {
@@ -1097,7 +1149,8 @@ const baseMobileProps = {
   canManageOwnAvailability: false,
   availability: null,
   canManageSchedules: false,
-  weekCoverage: [] as DepartmentCoverage[],
+  leaderCoverage: null,
+  myServices: [],
   accessibleModuleKeys: ["agenda", "schedules"] as ModuleKey[],
   notifications: announcements,
   events: [event],
@@ -1205,11 +1258,11 @@ describe("MobileHomeView (Santuário Editorial)", () => {
       canManageOwnAvailability: true,
       availability: { hasSaved: false },
       canManageSchedules: true,
-      weekCoverage: coverageWithGap,
+      leaderCoverage: leaderCoverageFixture,
     });
 
     expect(markup).toContain("Disponibilidade do dia a dia pendente");
-    expect(markup).toContain("Atenção da semana");
+    expect(markup).toContain("Escalas");
     expect(markup).toContain("Aviso não lido ·");
     expect(markup).toContain("Reunião de líderes");
     expect(markup).toContain("TASKS_SLOT");
@@ -1253,7 +1306,8 @@ const baseDesktopProps = {
   canManageOwnAvailability: false,
   availability: null,
   canManageSchedules: false,
-  weekCoverage: [] as DepartmentCoverage[],
+  leaderCoverage: null,
+  myServices: [],
   notifications: announcements,
   events: [event],
   birthdays: [] as BirthdayEntry[],
@@ -1310,16 +1364,16 @@ describe("DesktopHomeView (Santuário Editorial)", () => {
     expect(markup).toContain("to-santuario-hero-fim");
   });
 
-  it("mostra atenção da semana para liderança com até 3 pendências", () => {
+  it("dá à liderança o painel de escalas com link para gerenciar", () => {
     const markup = renderDesktop({
       canManageSchedules: true,
-      weekCoverage: coverageWithGap,
+      leaderCoverage: leaderCoverageFixture,
     });
 
-    expect(markup).toContain("Atenção da semana");
+    expect(markup).toContain("Escalas");
     expect(markup).toContain("Gerenciar escalas");
-    expect(markup).toContain("Falta: Teclado, Bateria");
-    expect(markup).toContain("Preencher");
+    expect(markup).toContain("Liderar");
+    expect(markup).not.toContain("Atenção da semana");
   });
 
   it("lista os próximos encontros com link para a agenda completa", () => {
@@ -1408,7 +1462,7 @@ describe("Início · Santuário Editorial (tokens e estados)", () => {
   it("desktop usa a paleta Santuário em superfícies, texto e bordas", () => {
     const markup = renderDesktop({
       canManageSchedules: true,
-      weekCoverage: coverageWithGap,
+      leaderCoverage: leaderCoverageFixture,
       birthdays: [birthday],
     });
 
@@ -1421,24 +1475,42 @@ describe("Início · Santuário Editorial (tokens e estados)", () => {
     expect(markup).not.toMatch(/#[0-9a-fA-F]{6}/);
   });
 
-  it("atenção da semana vira cartão com contagem e no máximo 3 pendências", () => {
-    const manyCoverage: DepartmentCoverage[] = [
-      ...coverageWithGap,
-      ...coverageWithGap.map((item) => ({
-        ...item,
-        departmentId: `${item.departmentId}-2`,
-        departmentName: `${item.departmentName} 2`,
-      })),
-    ];
-
+  it("visão do líder alterna entre meu serviço e a cobertura do culto", () => {
     const markup = renderDesktop({
       canManageSchedules: true,
-      weekCoverage: manyCoverage,
+      leaderCoverage: leaderCoverageFixture,
+      myServices: [
+        {
+          eventId: "event-9",
+          title: "Culto da manhã",
+          startsAt: "2026-11-29T12:00:00.000Z",
+          departmentName: "Louvor",
+          functionName: "Guitarra",
+          placeLabel: "Templo",
+        },
+      ],
     });
 
-    expect(markup).toContain("Atenção da semana");
-    expect(markup).toMatch(/\d+ pendências/);
-    expect(markup.match(/Preencher/g)?.length).toBeLessThanOrEqual(3);
+    expect(markup).toContain("Meu serviço");
+    expect(markup).toContain("Liderar");
+    expect(markup).toContain("Culto da manhã");
+    expect(markup).toContain("Guitarra");
+  });
+
+  it("cobertura do culto lista funções em aberto e o cartão de vagas", () => {
+    const markup = renderDesktop({
+      canManageSchedules: true,
+      leaderCoverage: {
+        ...leaderCoverageFixture,
+        services: leaderCoverageFixture.services,
+      },
+      myServices: [],
+    });
+
+    expect(markup).toContain("Escalas");
+    expect(markup).toContain("Faltam:");
+    expect(markup).toContain("Bateria");
+    expect(markup).toContain("2 vagas");
   });
 
   it("mobile agrupa os encontros em Sua semana e cobre o vazio", () => {
