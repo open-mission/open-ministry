@@ -230,6 +230,8 @@ export const eventPlanItem = pgTable(
     type: text("type").notNull().default("item"),
     title: text("title").notNull(),
     description: text("description"),
+    passage: text("passage"),
+    passageNote: text("passage_note"),
     durationSeconds: integer("duration_seconds").default(0).notNull(),
     order: integer("order").default(0).notNull(),
     personId: text("person_id")

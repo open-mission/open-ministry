@@ -394,6 +394,8 @@ export function SongsListView({
           existingCollections={collections}
           hasActiveFilters={hasActiveFilters}
           onClearFilters={clearFilters}
+          searchTerm={search}
+          toneLabel={toneFilter || null}
         />
       )}
       </div>

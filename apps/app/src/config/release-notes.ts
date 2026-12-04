@@ -31,16 +31,77 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.17.2";
+export const CURRENT_APP_VERSION = "1.18.0";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.18.0",
+    title: "Presença no Ensaio, Visão do Líder e Primeiros Passos",
+    subtitle:
+      "A liderança passou a ver a cobertura de cada culto e escalar direto da Home, o ensaio ganhou presença da banda e a igreja nova tem um guia de primeiros passos.",
+    releaseDate: "4 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Escalas",
+        badge: "Novo",
+        features: [
+          {
+            title: "Visão do Líder na Home",
+            description:
+              "Quem lidera troca entre \"Meu serviço\" e \"Liderar\": vê a cobertura de cada culto, quantas vagas faltam e abre a gaveta para escalar um voluntário já com a carga do mês e a disponibilidade.",
+            iconName: "UsersIcon",
+            badge: "Cobertura",
+          },
+        ],
+      },
+      {
+        moduleName: "Ensaios",
+        badge: "Novo",
+        features: [
+          {
+            title: "Presença da Banda",
+            description:
+              "O estúdio do ensaio mostra quem já chegou, quem está a caminho e quem faltou, com o quórum no topo. A liderança toca para marcar e o estado salva na hora.",
+            iconName: "MusicIcon",
+            badge: "Presença",
+          },
+        ],
+      },
+      {
+        moduleName: "Bíblia",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Passagem do domingo com dado real",
+            description:
+              "O cronograma do culto agora tem um campo de passagem. O cartão da Bíblia lê a referência direto do plano, em vez de adivinhar pelo título.",
+            iconName: "SparklesIcon",
+            badge: "Leitura",
+          },
+        ],
+      },
+      {
+        moduleName: "Primeiros passos",
+        badge: "Melhoria",
+        features: [
+          {
+            title: "Guia para a igreja nova",
+            description:
+              "Um checklist de três passos acompanha a igreja até o primeiro culto, com atalhos para criar departamentos, convidar voluntários e agendar. Repertório vazio e buscas sem resultado também têm estado próprio, com ilustração.",
+            iconName: "SparklesIcon",
+            badge: "Onboarding",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.17.2",
     title: "Conexão do WhatsApp Confiável",
     subtitle:
       "O QR Code voltou a aparecer de verdade e a tela só anuncia WhatsApp conectado depois que o celular conclui a vinculação.",
     releaseDate: "3 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Comunicação",

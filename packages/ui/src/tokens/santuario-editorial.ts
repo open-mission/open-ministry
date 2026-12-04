@@ -34,6 +34,11 @@ export const SANTUARIO_PALETTE = {
     sucessoFundo: "#DCFCE7",
     linha: "#E7E5E0",
     esqueleto: "#EAE3D7",
+    estudioFundo: "#141A18",
+    estudioCard: "#1D2623",
+    estudioChip: "#243530",
+    estudioTinta: "#F5F2EB",
+    estudioTintaSuave: "#9BA8A2",
   },
   dark: {
     pergaminho: "#0F1413",
@@ -60,6 +65,11 @@ export const SANTUARIO_PALETTE = {
     sucessoFundo: "#052E16",
     linha: "rgb(255 255 255 / 0.12)",
     esqueleto: "#24302C",
+    estudioFundo: "#0F1413",
+    estudioCard: "#1A2421",
+    estudioChip: "#222E2A",
+    estudioTinta: "#F5F2EB",
+    estudioTintaSuave: "#9BA8A2",
   },
 } as const;
 
@@ -89,6 +99,11 @@ export const SANTUARIO_CSS_VARIABLES = {
   sucessoFundo: "--santuario-sucesso-fundo",
   linha: "--santuario-linha",
   esqueleto: "--santuario-esqueleto",
+  estudioFundo: "--santuario-estudio-fundo",
+  estudioCard: "--santuario-estudio-card",
+  estudioChip: "--santuario-estudio-chip",
+  estudioTinta: "--santuario-estudio-tinta",
+  estudioTintaSuave: "--santuario-estudio-tinta-suave",
 } as const;
 
 /**
@@ -127,6 +142,8 @@ export const SANTUARIO_CONTRAST: readonly SantuarioContrastPair[] = [
   { foreground: "#A3B1AC", background: "#0F1413", minRatio: 4.5, usage: "dark · text · pergaminho" },
   { foreground: "#E5A952", background: "#0F1413", minRatio: 4.5, usage: "dark · text · pergaminho" },
   { foreground: "#0F1413", background: "#5EEAD4", minRatio: 4.5, usage: "dark · text · pinho" },
+  { foreground: "#F5F2EB", background: "#1D2623", minRatio: 4.5, usage: "text · estudio card" },
+  { foreground: "#9BA8A2", background: "#1D2623", minRatio: 4.5, usage: "text · estudio card suave" },
 ] as const;
 
 /**

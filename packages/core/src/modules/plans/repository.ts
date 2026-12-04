@@ -31,6 +31,8 @@ export function createInMemoryPlanRepository(
     type: input.type,
     title: input.title,
     description: input.description ?? null,
+    passage: input.passage ?? null,
+    passageNote: input.passageNote ?? null,
     durationSeconds: input.durationSeconds ?? 0,
     order: input.order ?? 0,
     personId: input.personId ?? null,

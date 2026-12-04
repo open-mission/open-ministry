@@ -10,6 +10,7 @@ import {
   getPublicPlanPdf,
   importPlan,
   listTemplates,
+  planItemSchema,
   reorderPlanItems,
   requestPlanPdf,
   saveAsTemplate,
@@ -31,6 +32,38 @@ const safeDispositionFilename = (value: string) =>
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
 const idParam = z.object({ id: z.string().min(1) });
 
+const planItemResponseSchema = z.object({
+  id: z.string(),
+  organizationId: z.string(),
+  eventId: z.string(),
+  sectionId: z.string().nullable(),
+  type: z.enum(["header", "item"]),
+  title: z.string(),
+  description: z.string().nullable(),
+  passage: z.string().nullable(),
+  passageNote: z.string().nullable(),
+  durationSeconds: z.number(),
+  order: z.number(),
+  personId: z.string().nullable(),
+  customResponsible: z.string().nullable(),
+  songId: z.string().nullable(),
+});
+
+const planItemUpdateSchema = planItemSchema.partial();
+
+const planSchema = z.object({
+  eventId: z.string(),
+  startsAt: z.coerce.date(),
+  items: z.array(
+    planItemResponseSchema.extend({
+      calculatedStartTime: z.coerce.date(),
+      calculatedEndTime: z.coerce.date(),
+      timeLabel: z.string(),
+      durationLabel: z.string(),
+    }),
+  ),
+});
+
 export function registerPlanRoutes(
   app: OpenAPIHono<ApiEnv>,
   deps: AppDeps,
@@ -45,7 +78,7 @@ export function registerPlanRoutes(
       security: dualSecurity,
       middleware: auth(options),
       request: { params: z.object({ eventId: z.string() }) },
-      responses: { 200: { description: "Plan", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+      responses: { 200: { description: "Plan", content: jsonContent(data(planSchema)) }, ...errorResponses },
     }),
     async (c) => c.json({ data: await getPlan(deps, c.get("identity").actor, c.req.param("eventId")) }),
   );
@@ -58,8 +91,8 @@ export function registerPlanRoutes(
       summary: "Add a section or item",
       security: dualSecurity,
       middleware: auth(options),
-      request: { params: z.object({ eventId: z.string() }), body: { content: jsonContent(z.unknown()), required: true } },
-      responses: { 201: { description: "Created", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+      request: { params: z.object({ eventId: z.string() }), body: { content: jsonContent(planItemSchema), required: true } },
+      responses: { 201: { description: "Created", content: jsonContent(data(planItemResponseSchema)) }, ...errorResponses },
     }),
     async (c) =>
       c.json({
@@ -75,8 +108,8 @@ export function registerPlanRoutes(
       summary: "Update an item",
       security: dualSecurity,
       middleware: auth(options),
-      request: { params: idParam, body: { content: jsonContent(z.unknown()), required: true } },
-      responses: { 200: { description: "Updated", content: jsonContent(data(z.unknown())) }, ...errorResponses },
+      request: { params: idParam, body: { content: jsonContent(planItemUpdateSchema), required: true } },
+      responses: { 200: { description: "Updated", content: jsonContent(data(planItemResponseSchema)) }, ...errorResponses },
     }),
     async (c) =>
       c.json({

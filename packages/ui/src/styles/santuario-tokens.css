@@ -56,6 +56,16 @@
   --santuario-linha: #e7e5e0; /* bordas e divisores */
   --santuario-esqueleto: #eae3d7; /* placeholders de carregamento */
 
+  /*
+   * Estúdio do ensaio (quadros D.6 e 1.14): a tela é uma superfície escura
+   * dentro do app claro, então estes valores são quase iguais nos dois temas.
+   */
+  --santuario-estudio-fundo: #141a18;
+  --santuario-estudio-card: #1d2623;
+  --santuario-estudio-chip: #243530;
+  --santuario-estudio-tinta: #f5f2eb;
+  --santuario-estudio-tinta-suave: #9ba8a2;
+
   /* Tipografia */
   --santuario-fonte-display: var(--font-display); /* Fraunces */
   --santuario-fonte-corpo: var(--font-inter, var(--font-sans)); /* Inter */
@@ -92,4 +102,11 @@
 
   --santuario-linha: rgb(255 255 255 / 0.12);
   --santuario-esqueleto: #24302c;
+
+  /* Estúdio do ensaio — mesma leitura escura do tema claro. */
+  --santuario-estudio-fundo: #0f1413;
+  --santuario-estudio-card: #1a2421;
+  --santuario-estudio-chip: #222e2a;
+  --santuario-estudio-tinta: #f5f2eb;
+  --santuario-estudio-tinta-suave: #9ba8a2;
 }

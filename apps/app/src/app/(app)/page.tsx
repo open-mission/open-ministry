@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { PlusIcon } from "lucide-react";
 
 import {
   DesktopHomeView,
@@ -29,10 +31,10 @@ import {
 } from "@/lib/birthdays";
 import { listDepartments } from "@/lib/departments";
 import {
-  buildDepartmentCoverage,
   listUpcomingEvents,
   splitEvents,
 } from "@/lib/events";
+import { getLeaderCoverage } from "@/features/home/services/leader-coverage";
 import { formatHomeDateLabel, getHomeGreeting } from "@/lib/home-greeting";
 import { apiV1Server } from "@/lib/api-v1-server";
 import { getUserAccessibleModuleKeys } from "@/lib/modules/service";
@@ -192,44 +194,57 @@ async function HomeContent() {
   const featuredEvent = upcoming[0] ?? null;
 
   // Igreja recém-criada: nenhum encontro, nenhuma escala e nenhum departamento.
-  const isBrandNewChurch =
-    isAdmin &&
-    upcoming.length === 0 &&
-    upcomingAssignments.length === 0 &&
-    adminDepartments.length === 0;
+  // O bloco de primeiro acesso acompanha a igreja até o primeiro culto ser
+  // agendado — é o último dos três passos do quadro ST.4.
+  const isBrandNewChurch = isAdmin && upcoming.length === 0;
 
   const onboardingSteps = [
     {
       id: "create-department",
-      label: "Crie o primeiro departamento",
+      label: `1. Departamentos iniciais criados (${adminDepartments.length})`,
       done: adminDepartments.length > 0,
       action: (
-        <Button asChild size="sm" variant="outline" className="min-h-9">
-          <Link href="/departments">Criar departamento</Link>
-        </Button>
+        <Link
+          href="/departments"
+          className="inline-flex min-h-11 items-center text-[11px] font-semibold text-santuario-pinho hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          Criar departamento →
+        </Link>
       ),
     },
     {
       id: "add-people",
-      label: "Adicione as pessoas da igreja",
+      label: "2. Convidar primeiros voluntários",
       done: people.length > 0,
       action: (
-        <Button asChild size="sm" variant="outline" className="min-h-9">
-          <Link href="/members">Adicionar pessoas</Link>
-        </Button>
+        <Link
+          href="/members"
+          className="inline-flex min-h-11 items-center text-[11px] font-semibold text-santuario-pinho hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          Convidar →
+        </Link>
       ),
     },
     {
       id: "schedule-event",
-      label: "Agende o primeiro encontro",
+      label: "3. Agendar o primeiro culto e escala",
       done: upcoming.length > 0,
       action: (
-        <Button asChild size="sm" variant="outline" className="min-h-9">
-          <Link href="/events">Agendar encontro</Link>
-        </Button>
+        <Link
+          href="/events"
+          className="inline-flex min-h-11 items-center text-[11px] font-semibold text-santuario-pinho hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        >
+          Criar culto →
+        </Link>
       ),
     },
   ];
+
+  const onboardingDepartments = adminDepartments.map((department) => ({
+    id: department.id,
+    name: department.name,
+  }));
+  const onboardingDate = [today.year, String(today.month).padStart(2, "0"), String(today.day).padStart(2, "0")].join("-");
 
   const departmentEvents = departmentAgenda.map((item) => item.event);
   // Administradores acompanham a agenda geral; membros veem primeiro os
@@ -249,26 +264,22 @@ async function HomeContent() {
   const nextAssignment = upcomingAssignments[0] ?? null;
 
   const canManageSchedules = isAdmin || ledDepartmentIds.length > 0;
-  const attentionDepartments = canManageSchedules
-    ? isAdmin
-      ? adminDepartments.map((department) => ({
-          id: department.id,
-          name: department.name,
-        }))
-      : memberships
-          .filter((membership) => membership.isLeader)
-          .map((membership) => ({
-            id: membership.departmentId,
-            name: membership.department.name,
-          }))
-    : [];
-  const weekCoverage = canManageSchedules
-    ? buildDepartmentCoverage(
-        // Ensaios têm fluxo próprio e não entram na cobertura de escalas.
-        upcoming.filter((event) => event.kind !== "rehearsal"),
-        attentionDepartments,
-      )
-    : [];
+  const leaderCoverage = canManageSchedules
+    ? await getLeaderCoverage(organization.id, {
+        isAdmin,
+        ledDepartmentIds,
+      }).catch(() => null)
+    : null;
+
+  // "Meu serviço" da chave Meu/Líder: as escalas da própria pessoa.
+  const myServices = upcomingAssignments.map((assignment) => ({
+    eventId: assignment.schedule.event.id,
+    title: assignment.schedule.event.title,
+    startsAt: assignment.schedule.event.startsAt,
+    departmentName: assignment.department.name,
+    functionName: assignment.function.name,
+    placeLabel: assignment.schedule.event.location ?? "",
+  }));
 
   const displayName = person
     ? personDisplayName(person)
@@ -295,9 +306,31 @@ async function HomeContent() {
       {isBrandNewChurch ? (
         <div className="mb-6">
           <OnboardingChecklistCard
-            title="Vamos preparar sua igreja"
-            description="Comece pelos passos essenciais para organizar a comunidade e acompanhar os primeiros encontros."
+            badge="Primeiro acesso · Igreja nova"
+            title={`Bem-vindo à casa da ${organization.name}`}
+            description="Sua igreja está pronta. Em 3 passos rápidos você já consegue montar a primeira escala de domingo:"
             steps={onboardingSteps}
+            illustration={
+              <Image
+                src="/onboarding/hero.jpg"
+                alt=""
+                width={200}
+                height={120}
+                className="rounded-xl object-cover"
+              />
+            }
+            footerAction={
+              <CreateEventDialog
+                departments={onboardingDepartments}
+                defaultDate={onboardingDate}
+                trigger={
+                  <Button className="min-h-11 gap-1.5 font-semibold">
+                    <PlusIcon className="size-4" aria-hidden="true" />
+                    Agendar primeiro culto
+                  </Button>
+                }
+              />
+            }
           />
         </div>
       ) : null}
@@ -314,7 +347,8 @@ async function HomeContent() {
           canManageOwnAvailability={canManageOwnAvailability}
           availability={availability}
           canManageSchedules={canManageSchedules}
-          weekCoverage={weekCoverage}
+          leaderCoverage={leaderCoverage}
+          myServices={myServices}
           accessibleModuleKeys={accessibleModuleKeys}
           notifications={unreadAnnouncements}
           events={homeEvents}
@@ -339,7 +373,8 @@ async function HomeContent() {
           canManageOwnAvailability={canManageOwnAvailability}
           availability={availability}
           canManageSchedules={canManageSchedules}
-          weekCoverage={weekCoverage}
+          leaderCoverage={leaderCoverage}
+          myServices={myServices}
           notifications={unreadAnnouncements}
           events={homeEvents}
           birthdays={birthdayEntries}
