@@ -146,6 +146,8 @@ export type V1PlanItem = {
   type: V1PlanItemType;
   title: string;
   description: string | null;
+  passage: string | null;
+  passageNote: string | null;
   durationSeconds: number;
   order: number;
   personId: string | null;
@@ -172,6 +174,8 @@ export type V1PlanItemInput = {
   sectionId?: string | null;
   title: string;
   description?: string;
+  passage?: string | null;
+  passageNote?: string | null;
   durationSeconds?: number;
   order?: number;
   personId?: string | null;

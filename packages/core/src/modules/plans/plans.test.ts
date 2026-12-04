@@ -40,8 +40,8 @@ async function seed(deps: ReturnType<typeof setup>) {
 describe("plans", () => {
   it("calculates times: sections do not advance the clock", () => {
     const items = [
-      { id: "s", organizationId: "org", eventId: "e", sectionId: null, type: "header" as const, title: "Abertura", description: null, durationSeconds: 0, order: 0, personId: null, customResponsible: null, songId: null },
-      { id: "i", organizationId: "org", eventId: "e", sectionId: "s", type: "item" as const, title: "Musica", description: null, durationSeconds: 300, order: 1, personId: null, customResponsible: null, songId: null },
+      { id: "s", organizationId: "org", eventId: "e", sectionId: null, type: "header" as const, title: "Abertura", description: null, passage: null, passageNote: null, durationSeconds: 0, order: 0, personId: null, customResponsible: null, songId: null },
+      { id: "i", organizationId: "org", eventId: "e", sectionId: "s", type: "item" as const, title: "Musica", description: null, passage: null, passageNote: null, durationSeconds: 300, order: 1, personId: null, customResponsible: null, songId: null },
     ];
     const timed = computePlanTimes(new Date("2026-12-13T09:00:00.000Z"), items);
     expect(timed[0].calculatedStartTime.getTime()).toBe(timed[1].calculatedStartTime.getTime());
