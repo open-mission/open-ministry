@@ -8,6 +8,8 @@ export interface PlanItemRecord {
   readonly type: "header" | "item";
   readonly title: string;
   readonly description: string | null;
+  readonly passage: string | null;
+  readonly passageNote: string | null;
   readonly durationSeconds: number;
   readonly order: number;
   readonly personId: string | null;

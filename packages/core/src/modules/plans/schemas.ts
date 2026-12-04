@@ -6,6 +6,8 @@ export const planItemSchema = z.object({
   sectionId: z.string().nullable().optional(),
   title: z.string().trim().min(1).max(120),
   description: z.string().trim().max(500).optional(),
+  passage: z.string().trim().max(120).nullable().optional(),
+  passageNote: z.string().trim().max(500).nullable().optional(),
   durationSeconds: z.number().int().min(0).default(0),
   order: z.number().int().min(0).optional(),
   personId: z.string().nullable().optional(),
