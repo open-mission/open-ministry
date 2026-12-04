@@ -20,6 +20,11 @@ export interface StandardEmptyStateProps extends React.ComponentProps<"div"> {
   description: string;
   primaryAction?: React.ReactNode;
   secondaryAction?: React.ReactNode;
+  /**
+   * Arte decorativa (ST.4). Recebe o nó pronto para o pacote não depender de
+   * `next/image`; a tela passa a imagem com tamanho fixo e `alt=""`.
+   */
+  illustration?: React.ReactNode;
 }
 
 /**
@@ -33,6 +38,7 @@ function StandardEmptyState({
   description,
   primaryAction,
   secondaryAction,
+  illustration,
   className,
   ...props
 }: StandardEmptyStateProps) {
@@ -47,16 +53,22 @@ function StandardEmptyState({
       {...props}
     >
       <EmptyHeader>
-        <EmptyMedia
-          className={cn(
-            "size-14 rounded-2xl",
-            variant === "filtered"
-              ? "bg-editorial-paper text-muted-foreground"
-              : "bg-editorial-pine-soft text-editorial-pine",
-          )}
-        >
-          {icon ?? <SearchXIcon className="size-6" aria-hidden="true" />}
-        </EmptyMedia>
+        {illustration ? (
+          <div data-slot="standard-empty-illustration" className="mb-1">
+            {illustration}
+          </div>
+        ) : (
+          <EmptyMedia
+            className={cn(
+              "size-14 rounded-2xl",
+              variant === "filtered"
+                ? "bg-editorial-paper text-muted-foreground"
+                : "bg-editorial-pine-soft text-editorial-pine",
+            )}
+          >
+            {icon ?? <SearchXIcon className="size-6" aria-hidden="true" />}
+          </EmptyMedia>
+        )}
         <EmptyTitle className="font-heading text-lg font-semibold text-foreground">
           {title}
         </EmptyTitle>
@@ -89,6 +101,8 @@ export interface OnboardingChecklistCardProps
   description?: string;
   steps: readonly OnboardingChecklistStep[];
   footerAction?: React.ReactNode;
+  /** Arte do primeiro acesso (ST.4), servida pela tela com tamanho fixo. */
+  illustration?: React.ReactNode;
 }
 
 /**
@@ -100,6 +114,7 @@ function OnboardingChecklistCard({
   description,
   steps,
   footerAction,
+  illustration,
   className,
   ...props
 }: OnboardingChecklistCardProps) {
@@ -112,17 +127,29 @@ function OnboardingChecklistCard({
       )}
       {...props}
     >
-      <div className="space-y-1.5">
-        <span className="inline-flex rounded-full bg-editorial-pine-soft px-3 py-1 text-[11px] font-semibold tracking-wider text-editorial-pine uppercase">
-          {badge}
-        </span>
-        <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
-          {title}
-        </h2>
-        {description ? (
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {description}
-          </p>
+      <div
+        className={cn(
+          "flex flex-col gap-4",
+          illustration && "sm:flex-row sm:items-start sm:justify-between",
+        )}
+      >
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <span className="inline-flex rounded-full bg-editorial-pine-soft px-3 py-1 text-[11px] font-semibold tracking-wider text-editorial-pine uppercase">
+            {badge}
+          </span>
+          <h2 className="font-heading text-xl font-semibold tracking-tight text-foreground">
+            {title}
+          </h2>
+          {description ? (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              {description}
+            </p>
+          ) : null}
+        </div>
+        {illustration ? (
+          <div data-slot="onboarding-illustration" className="shrink-0">
+            {illustration}
+          </div>
         ) : null}
       </div>
 
@@ -137,21 +164,23 @@ function OnboardingChecklistCard({
                 : "border-border bg-background text-foreground",
             )}
           >
-            <span className="flex min-w-0 items-center gap-2 font-medium">
+            <span className="flex min-w-0 items-start gap-2 font-medium">
               {step.done ? (
                 <CheckCircle2Icon
-                  className="size-4 shrink-0 text-editorial-pine"
+                  className="mt-0.5 size-4 shrink-0 text-editorial-pine"
                   aria-hidden="true"
                 />
               ) : null}
-              <span className="truncate">{step.label}</span>
+              <span className="break-words">{step.label}</span>
             </span>
             {step.done ? (
               <span className="shrink-0 text-xs font-semibold text-editorial-pine">
                 Feito
               </span>
             ) : (
-              step.action ?? null
+              <span className="shrink-0 whitespace-nowrap">
+                {step.action ?? null}
+              </span>
             )}
           </li>
         ))}
