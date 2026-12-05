@@ -31,16 +31,79 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.18.2";
+export const CURRENT_APP_VERSION = "1.18.3";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.18.3",
+    title: "Avisos de Escala no WhatsApp",
+    subtitle:
+      "Quem é escalado recebe a mensagem de novo: a posse da instância deixou de ser recusada por engano, o aviso sai pela fila com intervalo e a tela mostra \"digitando\" antes de enviar.",
+    releaseDate: "5 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Escalas e WhatsApp",
+        badge: "Correção",
+        features: [
+          {
+            title: "Instância da igreja volta a ser aceita",
+            description:
+              "A checagem de posse comparava o nome do perfil do WhatsApp com o nome da instância e derrubava o canal sozinho, mesmo conectado. Agora a posse é confirmada pela lista de instâncias da plataforma, uma falha de rede não desconecta mais e o canal desligado por engano se recupera sozinho.",
+            iconName: "ShieldCheckIcon",
+            badge: "Conexão",
+          },
+          {
+            title: "Salvar escala envia os avisos",
+            description:
+              "Cada departamento na aba Escalas e equipes tem o botão Salvar, que coloca na fila o aviso de quem está escalado — uma mensagem por pessoa, sem repetir quem já recebeu, com intervalo entre elas para não sobrecarregar o WhatsApp.",
+            iconName: "BellIcon",
+            badge: "Fila",
+          },
+          {
+            title: "Digitando antes de enviar",
+            description:
+              "Antes de cada mensagem o contato mostra \"digitando\", como numa conversa real. Se esse aviso falhar, a mensagem é enviada mesmo assim.",
+            iconName: "SmartphoneIcon",
+            badge: "Presença",
+          },
+        ],
+      },
+      {
+        moduleName: "Integrações",
+        badge: "Correção",
+        features: [
+          {
+            title: "Teste do Brevo sem falso 403",
+            description:
+              "O teste da integração usava um endpoint que a chave de envio não pode ler e acusava 403. Agora ele valida pelo próprio envio, então o status mostra saudável quando a chave realmente pode enviar.",
+            iconName: "CheckSquare2Icon",
+            badge: "E-mail",
+          },
+        ],
+      },
+      {
+        moduleName: "Desempenho",
+        badge: "Interno",
+        features: [
+          {
+            title: "Monitoramento só em produção",
+            description:
+              "O Sentry deixou de inicializar no desenvolvimento, o que reduzia memória e ruído ao rodar o projeto localmente. Em produção o monitoramento continua igual.",
+            iconName: "SparklesIcon",
+            badge: "Ferramentas",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.18.2",
     title: "Escalação Atualiza na Hora",
     subtitle:
       "Adicionar ou remover alguém de uma escala agora aparece imediatamente na tela, sem esperar cache e sem o erro ao escalar de novo.",
     releaseDate: "5 de dezembro de 2026",
-    isLatest: true,
+    isLatest: false,
     moduleGroups: [
       {
         moduleName: "Escalas",
