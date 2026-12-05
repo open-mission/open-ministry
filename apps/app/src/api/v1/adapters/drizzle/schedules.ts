@@ -12,6 +12,8 @@ import {
   type SubstitutionRequest,
 } from "@openministry/core";
 
+import { cacheInvalidateTags } from "@/lib/cache";
+
 async function assertOrganizationRefs(
   organizationId: string,
   departmentId: string,
@@ -53,7 +55,7 @@ async function assertOrganizationRefs(
 
 async function scopedAssignment(organizationId: string, assignmentId: string, assignmentTable = schema.scheduleAssignment) {
   const rows = await db
-    .select({ id: assignmentTable.id })
+    .select({ id: assignmentTable.id, eventId: schema.schedule.eventId })
     .from(assignmentTable)
     .innerJoin(schema.schedule, eq(schema.schedule.id, assignmentTable.scheduleId))
     .innerJoin(schema.event, eq(schema.event.id, schema.schedule.eventId))
@@ -150,13 +152,22 @@ export function createDrizzleScheduleRepository(): ScheduleRepositoryPort {
         functionId: input.functionId,
         personId: input.personId,
       });
+      await cacheInvalidateTags(
+        `events:${organizationId}`,
+        `event:${input.eventId}`,
+      );
       return { id, organizationId, ...input, createdAt: new Date() };
     },
     async remove(organizationId, assignmentId) {
-      if (!(await scopedAssignment(organizationId, assignmentId))) return;
+      const scoped = await scopedAssignment(organizationId, assignmentId);
+      if (!scoped) return;
       await db
         .delete(schema.scheduleAssignment)
         .where(eq(schema.scheduleAssignment.id, assignmentId));
+      await cacheInvalidateTags(
+        `events:${organizationId}`,
+        `event:${scoped.eventId}`,
+      );
     },
     async listResponses(organizationId, assignmentIds) {
       if (!assignmentIds.length) return [];
