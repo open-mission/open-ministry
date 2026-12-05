@@ -5,9 +5,8 @@ import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { removeScheduleAssignmentAction } from "@/app/actions/events";
 import { toastActionError } from "@/components/ui/feedback-toast";
-import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
-import { removeScheduleAssignmentV1 } from "@/lib/api-v1/worship-endpoints";
 
 export function RemoveAssignmentButton({
   assignmentId,
@@ -28,18 +27,23 @@ export function RemoveAssignmentButton({
   function handleRemove() {
     onRemove?.();
     startTransition(async () => {
-      try {
-        await removeScheduleAssignmentV1(assignmentId);
+      // Mesma server action que adiciona: apaga, invalida o cache da tela e
+      // avisa a pessoa. Pela API v1 a remoção não invalidava nada, então o
+      // `router.refresh()` reidratava a lista antiga por até dois minutos.
+      const result = await removeScheduleAssignmentAction(assignmentId);
+
+      if (result.ok) {
         toast.success("Pessoa removida da escala.");
         router.refresh();
-      } catch (error) {
-        onRollback?.();
-        toastActionError({
-          message: "Não foi possível remover da escala.",
-          description: getApiV1ErrorMessage(error),
-          onRetry: () => handleRemove(),
-        });
+        return;
       }
+
+      onRollback?.();
+      toastActionError({
+        message: "Não foi possível remover da escala.",
+        description: result.error,
+        onRetry: () => handleRemove(),
+      });
     });
   }
 
