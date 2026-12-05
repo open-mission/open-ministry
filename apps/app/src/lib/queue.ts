@@ -146,6 +146,7 @@ export type NotificationJob = {
 export async function enqueueNotificationJob(
   job: NotificationJob,
   fallbackExecutor: (job: NotificationJob) => Promise<void>,
+  options: { delaySeconds?: number } = {},
 ): Promise<{ enqueued: boolean }> {
   const qstash = getQStashClient();
   const appBaseUrl =
@@ -160,6 +161,11 @@ export async function enqueueNotificationJob(
         url: destination,
         body: job,
         retries: 3,
+        // Espaçamento de segurança entre mensagens: o QStash entrega cada job
+        // depois do atraso, então quem envia em lote não dispara tudo junto.
+        ...(options.delaySeconds && options.delaySeconds > 0
+          ? { delay: options.delaySeconds }
+          : {}),
       });
       return { enqueued: true };
     } catch (error) {

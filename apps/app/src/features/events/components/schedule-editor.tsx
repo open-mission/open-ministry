@@ -2,10 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CopyIcon, CrownIcon, Loader2Icon } from "lucide-react";
+import { CopyIcon, CrownIcon, Loader2Icon, SendIcon } from "lucide-react";
 import { toast } from "sonner";
 
-import { copyLastScaleAction } from "@/app/actions/events";
+import {
+  copyLastScaleAction,
+  notifyDepartmentAssignmentsAction,
+} from "@/app/actions/events";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +66,9 @@ export function ScheduleEditor({
   const [copyingDepartmentId, setCopyingDepartmentId] = useState<string | null>(
     null,
   );
+  const [notifyingDepartmentId, setNotifyingDepartmentId] = useState<
+    string | null
+  >(null);
 
   const handleCopyLastScale = async (departmentId: string) => {
     setCopyingDepartmentId(departmentId);
@@ -92,6 +98,52 @@ export function ScheduleEditor({
       );
     } finally {
       setCopyingDepartmentId(null);
+    }
+  };
+
+  const handleNotifyDepartment = async (departmentId: string) => {
+    setNotifyingDepartmentId(departmentId);
+
+    try {
+      const result = await notifyDepartmentAssignmentsAction(
+        eventId,
+        departmentId,
+      );
+
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+
+      const total = result.queued + result.inline;
+      const missing =
+        result.skipped > 0
+          ? `${result.skipped} ${result.skipped === 1 ? "pessoa está" : "pessoas estão"} sem telefone e não recebe${result.skipped === 1 ? "" : "m"}.`
+          : undefined;
+
+      if (total === 0) {
+        toast.info("Ninguém com telefone nesta equipe.", {
+          description: missing,
+        });
+        return;
+      }
+
+      toast.success(
+        result.queued > 0
+          ? `${result.queued} ${result.queued === 1 ? "mensagem enfileirada" : "mensagens enfileiradas"}.`
+          : `${result.inline} ${result.inline === 1 ? "mensagem enviada" : "mensagens enviadas"} agora.`,
+        {
+          description: missing ?? "As mensagens saem com um intervalo entre elas.",
+        },
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Não foi possível avisar a equipe.",
+      );
+    } finally {
+      setNotifyingDepartmentId(null);
     }
   };
 
@@ -333,6 +385,34 @@ export function ScheduleEditor({
                   );
                 })
               )}
+
+              {canManage && departmentAssignments.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
+                  <p className="text-[0.8125rem] text-muted-foreground">
+                    {new Set(departmentAssignments.map((item) => item.personId))
+                      .size}{" "}
+                    {new Set(departmentAssignments.map((item) => item.personId))
+                      .size === 1
+                      ? "pessoa escalada"
+                      : "pessoas escaladas"}
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="h-11 gap-1.5 px-3 sm:h-9"
+                    disabled={notifyingDepartmentId === department.id}
+                    onClick={() => handleNotifyDepartment(department.id)}
+                    title="Enfileirar o aviso de escala para o WhatsApp de quem está escalado"
+                  >
+                    {notifyingDepartmentId === department.id ? (
+                      <Loader2Icon className="size-3.5 animate-spin" />
+                    ) : (
+                      <SendIcon className="size-3.5" />
+                    )}
+                    Salvar escala
+                  </Button>
+                </div>
+              ) : null}
             </CardContent>
           </Card>
         );

@@ -10,6 +10,7 @@ import {
   formatEventTime,
   getEvent,
 } from "@/lib/events";
+import { enqueueNotificationJob } from "@/lib/queue";
 import { createNotifications } from "@/lib/notifications";
 import { dispatchNotification } from "@/lib/notification-service";
 import { getOrganizationContext } from "@/lib/organizations";
@@ -302,6 +303,151 @@ export async function removeScheduleAssignmentAction(
     assignment.schedule.event.organizationId,
   );
   return { ok: true };
+}
+
+export type NotifyAssignmentsResult =
+  | {
+      ok: true;
+      /** Jobs entregues ao QStash para envio futuro. */
+      queued: number;
+      /** Enviados na hora, quando não há fila configurada (dev). */
+      inline: number;
+      /** Pessoas escaladas sem telefone. */
+      skipped: number;
+    }
+  | { ok: false; error: string };
+
+/** Espaçamento entre mensagens da mesma leva (segundos). */
+const WHATSAPP_MESSAGE_GAP_SECONDS = 25;
+
+/**
+ * Enfileira o aviso de escala para cada pessoa escalada no departamento.
+ *
+ * A tela do evento tem o botão "Salvar escala" por departamento: ele não grava
+ * nada novo (a escalação já é salva a cada inclusão) — ele dispara as mensagens
+ * de quem está na escala, uma a uma, com atraso entre elas para não derrubar a
+ * instância do WhatsApp. Quem não tem telefone entra em `skipped`.
+ */
+export async function notifyDepartmentAssignmentsAction(
+  eventId: string,
+  departmentId: string,
+): Promise<NotifyAssignmentsResult> {
+  if (!eventId || !departmentId) {
+    return { ok: false, error: "Evento ou departamento inválido." };
+  }
+
+  const access = await getScheduleAccess(eventId, departmentId);
+
+  if ("error" in access) {
+    return {
+      ok: false,
+      error: access.error ?? "Você não pode avisar esta equipe.",
+    };
+  }
+
+  const departmentName =
+    access.department?.name ??
+    access.event.departments.find((item) => item.departmentId === departmentId)
+      ?.department.name ??
+    "Departamento";
+
+  const assignments = (access.event.schedule?.assignments ?? []).filter(
+    (assignment) => assignment.departmentId === departmentId,
+  );
+
+  const people = new Map<
+    string,
+    {
+      personId: string;
+      name: string;
+      phone: string | null;
+      userId: string | null;
+      functions: string[];
+    }
+  >();
+
+  for (const assignment of assignments) {
+    const person = assignment.person;
+    if (!person) continue;
+
+    const current = people.get(person.id) ?? {
+      personId: person.id,
+      name: person.name,
+      phone: person.phone ?? person.user?.phone ?? null,
+      userId: person.userId ?? person.user?.id ?? null,
+      functions: [],
+    };
+
+    if (!current.functions.includes(assignment.function.name)) {
+      current.functions.push(assignment.function.name);
+    }
+    people.set(person.id, current);
+  }
+
+  const recipients = [...people.values()].filter((person) => person.phone);
+  const skipped = people.size - recipients.length;
+
+  if (recipients.length === 0) {
+    return { ok: true, queued: 0, inline: 0, skipped };
+  }
+
+  const eventDate = formatEventFullDate(access.event.startsAt);
+  const eventTime = formatEventTime(access.event.startsAt);
+
+  let queued = 0;
+  let inline = 0;
+
+  for (const [index, recipient] of recipients.entries()) {
+    try {
+      const { enqueued } = await enqueueNotificationJob(
+        {
+          organizationId: access.context.organization.id,
+          type: "assignment",
+          recipientPhone: recipient.phone,
+          recipientName: recipient.name,
+          userId: recipient.userId,
+          personId: recipient.personId,
+          title: `Você foi escalado em ${access.event.title}`,
+          body: `${departmentName} · ${recipient.functions.join(", ")} · ${eventDate} às ${eventTime}`,
+          href: `/events/${access.event.id}`,
+          metadata: {
+            churchName: access.context.organization.name,
+            eventTitle: access.event.title,
+            functionName: `${departmentName} - ${recipient.functions.join(", ")}`,
+            eventDate,
+            link: `/events/${access.event.id}`,
+          },
+        },
+        async (job) => {
+          await dispatchNotification({
+            organizationId: job.organizationId,
+            type: job.type,
+            title: job.title,
+            body: job.body,
+            href: job.href,
+            actorId: access.context.session.user.id,
+            userId: job.userId ?? null,
+            personId: job.personId ?? null,
+            phone: job.recipientPhone ?? null,
+            name: job.recipientName,
+            channels: ["whatsapp"],
+            metadata: job.metadata,
+          });
+        },
+        { delaySeconds: index * WHATSAPP_MESSAGE_GAP_SECONDS },
+      );
+
+      if (enqueued) {
+        queued += 1;
+      } else {
+        inline += 1;
+      }
+    } catch (error) {
+      console.error("Erro ao enfileirar aviso de escala", error);
+    }
+  }
+
+  return { ok: true, queued, inline, skipped };
 }
 
 export async function copyLastScaleAction(
