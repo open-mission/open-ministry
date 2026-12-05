@@ -118,15 +118,29 @@ export function createDrizzleScheduleRepository(): ScheduleRepositoryPort {
       };
     },
     async assign(organizationId, input) {
-      const schedule = await db
-        .select({ id: schema.schedule.id })
-        .from(schema.schedule)
-        .innerJoin(schema.event, eq(schema.event.id, schema.schedule.eventId))
+      const event = await db
+        .select({ id: schema.event.id })
+        .from(schema.event)
         .where(
           and(eq(schema.event.organizationId, organizationId), eq(schema.event.id, input.eventId)),
         )
         .limit(1);
+      if (!event[0]) throw new Error("Event not found in organization.");
+
+      // Eventos recorrentes nascem sem linha em `schedule`; a atribuição deve
+      // abrir a escala sob demanda, como a server action faz. Sem isso, o
+      // endpoint v1 falhava com "Event not found" mesmo com o evento existindo.
+      await db
+        .insert(schema.schedule)
+        .values({ id: crypto.randomUUID(), eventId: input.eventId })
+        .onConflictDoNothing();
+      const schedule = await db
+        .select({ id: schema.schedule.id })
+        .from(schema.schedule)
+        .where(eq(schema.schedule.eventId, input.eventId))
+        .limit(1);
       if (!schedule[0]) throw new Error("Event not found in organization.");
+
       await assertOrganizationRefs(organizationId, input.departmentId, input.functionId, [input.personId]);
       const id = crypto.randomUUID();
       await db.insert(schema.scheduleAssignment).values({
