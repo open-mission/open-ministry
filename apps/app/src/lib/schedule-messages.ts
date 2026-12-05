@@ -18,7 +18,7 @@ import { enqueueNotificationJob, type NotificationJob } from "@/lib/queue";
  * Espaçamento entre mensagens de uma mesma escala. O WhatsApp penaliza rajadas
  * (risco de banimento), então cada envio fica em um horário próprio na fila.
  */
-export const SCHEDULE_MESSAGE_SPACING_SECONDS = 8;
+export const SCHEDULE_MESSAGE_SPACING_SECONDS = 25;
 
 /** Tempo de "digitando" antes de cada envio. */
 export const SCHEDULE_MESSAGE_TYPING_MS = 1800;
