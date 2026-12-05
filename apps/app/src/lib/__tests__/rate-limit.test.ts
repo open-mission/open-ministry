@@ -106,6 +106,7 @@ describe("checkRateLimit", () => {
       announcement: { window: 300, max: 5 },
       emailDispatch: { window: 60, max: 15 },
       churchWhatsApp: { window: 60, max: 10 },
+      scheduleMessages: { window: 60, max: 6 },
     });
   });
 });

@@ -1,6 +1,6 @@
 {
   "name": "open-ministry-monorepo",
-  "version": "1.18.2",
+  "version": "1.18.3",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
   "workspaces": [

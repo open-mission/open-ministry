@@ -37,15 +37,26 @@ mock.module("@/db", () => ({
 }));
 
 const calls: string[] = [];
-let statusResponse: () => Promise<Response> = async () =>
-  new Response(JSON.stringify({ data: { Connected: true, Name: "om-igreja-1-abc" } }), {
-    status: 200,
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
     headers: { "content-type": "application/json" },
   });
+
+let allResponse: () => Promise<Response> = async () =>
+  json({ data: [{ id: "inst-1", name: "om-igreja-1-abc", token: "instance-token" }] });
+let statusResponse: () => Promise<Response> = async () =>
+  json({
+    message: "success",
+    data: { Connected: true, LoggedIn: true, Name: "Igreja PCM" },
+  });
+
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: string | URL | Request) => {
-  const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+  const url =
+    typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   calls.push(url);
+  if (url.endsWith("/instance/all")) return allResponse();
   return statusResponse();
 }) as typeof fetch;
 
@@ -69,17 +80,48 @@ describe("assertChannelOwnsInstance", () => {
     updates.length = 0;
     cacheDeletes.length = 0;
     decryptImpl = (value) => (value ? "instance-token" : null);
+    allResponse = async () =>
+      json({ data: [{ id: "inst-1", name: "om-igreja-1-abc", token: "instance-token" }] });
     statusResponse = async () =>
-      new Response(JSON.stringify({ data: { Connected: true, Name: "om-igreja-1-abc" } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
+      json({
+        message: "success",
+        data: { Connected: true, LoggedIn: true, Name: "Igreja PCM" },
       });
   });
 
-  it("aceita a instância quando o status responde com o nome gravado", async () => {
+  it("aceita a instância listada em /instance/all mesmo com Name de perfil diferente", async () => {
+    // Regressão: data.Name é o PushName do WhatsApp, não o nome da instância.
     const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
     expect(result).toEqual({ ok: true });
-    expect(calls[0]).toBe("https://evo.example.com/instance/status");
+    expect(calls[0]).toBe("https://evo.example.com/instance/all");
+  });
+
+  it("recusa quando o token pertence a uma instância com outro nome", async () => {
+    allResponse = async () =>
+      json({ data: [{ name: "om-outra-igreja-999", token: "instance-token" }] });
+    const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
+    expect(result).toEqual({ ok: false, reason: "ownership_mismatch" });
+  });
+
+  it("recusa quando o token não aparece em /instance/all", async () => {
+    allResponse = async () =>
+      json({ data: [{ name: "om-igreja-1-abc", token: "outro-token" }] });
+    const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
+    expect(result).toEqual({ ok: false, reason: "ownership_mismatch" });
+  });
+
+  it("trata indisponibilidade do provedor como unreachable, não como troca de dono", async () => {
+    allResponse = async () => json({ error: "boom" }, 500);
+    statusResponse = async () => json({ error: "boom" }, 503);
+    const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
+    expect(result).toEqual({ ok: false, reason: "instance_unreachable" });
+  });
+
+  it("token rejeitado pelo status vira mismatch quando /instance/all falha", async () => {
+    allResponse = async () => json({ error: "boom" }, 500);
+    statusResponse = async () => json({ error: "unauthorized" }, 401);
+    const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
+    expect(result).toEqual({ ok: false, reason: "ownership_mismatch" });
   });
 
   it("recusa quando o token é a chave global, sem chamada de rede", async () => {
@@ -87,22 +129,6 @@ describe("assertChannelOwnsInstance", () => {
     const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
     expect(result).toEqual({ ok: false, reason: "global_key" });
     expect(calls).toHaveLength(0);
-  });
-
-  it("recusa quando o nome exposto diverge do gravado", async () => {
-    statusResponse = async () =>
-      new Response(JSON.stringify({ data: { Connected: true, Name: "om-outra-igreja-999" } }), {
-        status: 200,
-        headers: { "content-type": "application/json" },
-      });
-    const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
-    expect(result).toEqual({ ok: false, reason: "ownership_mismatch" });
-  });
-
-  it("recusa quando o token não responde", async () => {
-    statusResponse = async () => new Response("{}", { status: 401 });
-    const result = await assertChannelOwnsInstance({ channel: platformChannel, ...BASE });
-    expect(result).toEqual({ ok: false, reason: "ownership_mismatch" });
   });
 
   it("recusa canal sem nome ou com token ilegível", async () => {

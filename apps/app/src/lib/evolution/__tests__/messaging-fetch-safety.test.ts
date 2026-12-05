@@ -126,6 +126,51 @@ describe("caminho feliz continua funcionando via evolutionFetch", () => {
     expect(send?.init?.redirect).toBe("error");
   });
 
+  it("mostra 'digitando' antes do texto quando pedido", async () => {
+    responder = async (url) =>
+      url.endsWith("/send/text") ? json({ data: { id: "msg-1" } }) : json({ message: "success" });
+
+    const result = await sendEvolutionTextMessage({
+      config: {
+        apiUrl: "https://evo.example.com",
+        apiKey: "instance-token",
+        instanceName: "igreja",
+      },
+      to: "5511999998888",
+      text: "oi",
+      typingDelayMs: 1500,
+    });
+
+    expect(result.ok).toBe(true);
+    const presenceIndex = calls.findIndex((call) => call.url.endsWith("/message/presence"));
+    const sendIndex = calls.findIndex((call) => call.url.endsWith("/send/text"));
+    expect(presenceIndex).toBeGreaterThanOrEqual(0);
+    expect(presenceIndex).toBeLessThan(sendIndex);
+    const body = JSON.parse(String(calls[presenceIndex].init?.body));
+    expect(body).toMatchObject({ number: "5511999998888", state: "composing", delay: 1500 });
+  });
+
+  it("presença com erro não impede o envio da mensagem", async () => {
+    responder = async (url) =>
+      url.endsWith("/message/presence")
+        ? json({ error: "offline" }, 500)
+        : json({ data: { id: "msg-2" } });
+
+    const result = await sendEvolutionTextMessage({
+      config: {
+        apiUrl: "https://evo.example.com",
+        apiKey: "instance-token",
+        instanceName: "igreja",
+      },
+      to: "5511999998888",
+      text: "oi",
+      typingDelayMs: 1200,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(calls.some((call) => call.url.endsWith("/send/text"))).toBe(true);
+  });
+
   it("registra o webhook pela rota Go", async () => {
     responder = async () => json({ ok: true });
     const result = await configureEvolutionWebhook({

@@ -14,6 +14,8 @@ import { createNotifications } from "@/lib/notifications";
 import { dispatchNotification } from "@/lib/notification-service";
 import { getOrganizationContext } from "@/lib/organizations";
 import { can } from "@/lib/permissions/service";
+import { checkRateLimit, RATE_LIMIT_RULES } from "@/lib/rate-limit";
+import { queueScheduleMessagesForDepartment } from "@/lib/schedule-messages";
 import {
   isUniqueViolation,
   type CopyScaleResult,
@@ -204,6 +206,7 @@ export async function saveScheduleAssignmentAction(
       actorId: result.context.session.user.id,
       userId: assignedPerson.userId ?? null,
       personId: parsed.data.personId,
+      batchId: `assignment:${result.event.id}`,
       phone: assignedPerson.phone ?? assignedPerson.user?.phone ?? null,
       email: assignedPerson.email ?? assignedPerson.user?.email ?? null,
       name: assignedPerson.name,
@@ -214,6 +217,7 @@ export async function saveScheduleAssignmentAction(
         eventDate: formatEventFullDate(result.event.startsAt),
         eventTime: formatEventTime(result.event.startsAt),
         link: `/events/${result.event.id}`,
+        typingDelayMs: 1500,
       },
     }).catch((error) => {
       console.error("Erro ao notificar escala", error);
@@ -302,6 +306,74 @@ export async function removeScheduleAssignmentAction(
     assignment.schedule.event.organizationId,
   );
   return { ok: true };
+}
+
+/**
+ * Envia (enfileira) as mensagens de WhatsApp da escala de um departamento.
+ *
+ * É o "Salvar" da aba Escala & Equipes: cada pessoa do departamento recebe uma
+ * mensagem por evento, com espaçamento entre envios e "digitando" antes de cada
+ * uma. Quem já recebeu ou está na fila é pulado, então clicar de novo não
+ * duplica.
+ */
+export async function sendDepartmentScheduleMessagesAction(
+  eventId: string,
+  departmentId: string,
+): Promise<{
+  ok: boolean;
+  queued?: number;
+  skipped?: number;
+  error?: string;
+}> {
+  if (!eventId || !departmentId) {
+    return { ok: false, error: "Evento ou departamento inválido." };
+  }
+
+  const access = await getScheduleAccess(eventId, departmentId);
+
+  if ("error" in access) {
+    return { ok: false, error: access.error };
+  }
+
+  const decision = await checkRateLimit(
+    `schedule-messages:${access.context.organization.id}:${eventId}:${departmentId}:${access.context.session.user.id}`,
+    RATE_LIMIT_RULES.scheduleMessages,
+  );
+
+  if (!decision.allowed) {
+    return {
+      ok: false,
+      error: `Aguarde ${decision.retryAfter ?? 60} segundos antes de enviar novamente.`,
+    };
+  }
+
+  const departmentName =
+    access.department?.name ||
+    access.event.departments.find(
+      (item) => item.departmentId === departmentId,
+    )?.department?.name ||
+    "Departamento";
+
+  const result = await queueScheduleMessagesForDepartment({
+    organizationId: access.context.organization.id,
+    churchName: access.context.organization.name,
+    event: {
+      id: access.event.id,
+      title: access.event.title,
+      startsAt: access.event.startsAt,
+    },
+    departmentId,
+    departmentName,
+    actorId: access.context.session.user.id,
+  });
+
+  if (!result.ok) {
+    return result;
+  }
+
+  await revalidateEvents(eventId, access.context.organization.id);
+
+  return { ok: true, queued: result.queued, skipped: result.skipped };
 }
 
 export async function copyLastScaleAction(
