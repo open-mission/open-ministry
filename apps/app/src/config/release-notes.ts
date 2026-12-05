@@ -31,16 +31,46 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.18.0";
+export const CURRENT_APP_VERSION = "1.18.1";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.18.1",
+    title: "Escalação de Voluntários Corrigida",
+    subtitle:
+      "Cultos recorrentes voltaram a aceitar escalação pela API: a escala é criada na hora e o voluntário é gravado, inclusive em substituições.",
+    releaseDate: "4 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Correções",
+        badge: "Escalas",
+        features: [
+          {
+            title: "Escalar deixou de falhar em cultos recorrentes",
+            description:
+              "Eventos recorrentes são criados sem uma linha de escala. O endpoint v1 fazia um inner join e respondia \"Event not found in organization\" mesmo com o evento existindo. Agora a escala é criada sob demanda antes de gravar a escalação.",
+            iconName: "ShieldCheckIcon",
+            badge: "API v1",
+          },
+          {
+            title: "Substituições cobertas",
+            description:
+              "O mesmo fluxo é usado ao aceitar uma substituição, então o voluntário substituto também é escalado sem depender de a escala já existir.",
+            iconName: "CheckSquare2Icon",
+            badge: "Substituições",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.18.0",
     title: "Presença no Ensaio, Visão do Líder e Primeiros Passos",
     subtitle:
       "A liderança passou a ver a cobertura de cada culto e escalar direto da Home, o ensaio ganhou presença da banda e a igreja nova tem um guia de primeiros passos.",
     releaseDate: "4 de dezembro de 2026",
-    isLatest: true,
+    isLatest: false,
     moduleGroups: [
       {
         moduleName: "Escalas",
