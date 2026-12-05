@@ -10,6 +10,7 @@ import * as schema from "@/db/schema";
 import { requireSuperAdmin } from "@/lib/platform/auth";
 import { invalidateOrganizationEntitlements } from "@/lib/platform/entitlements";
 import { encryptSecret } from "@/lib/secret-crypto";
+import { checkBrevoSendAccess } from "@/lib/email/brevo-health";
 import {
   checkEvolutionPlatformHealth,
   assertEvolutionUrlResolvedSafe,
@@ -405,57 +406,44 @@ export async function testBrevoPlatformIntegrationAction(): Promise<{
     return { ok: false, latencyMs: null, error: "Integração não configurada." };
   }
 
-  const startedAt = Date.now();
-  try {
-    const response = await fetch("https://api.brevo.com/v3/account", {
-      method: "GET",
-      headers: { "api-key": config.apiKey, Accept: "application/json" },
-      redirect: "error",
-      signal: AbortSignal.timeout(8000),
-    });
-    const latencyMs = Date.now() - startedAt;
-    if (!response.ok) {
-      console.error("[Brevo] Falha ao testar conexão", { status: response.status });
-      await saveHealthMetadata("brevo_email", {
-        status: `http_${response.status}`,
-        latencyMs,
-        error: `HTTP ${response.status}`,
-      });
-      return {
-        ok: false,
-        latencyMs,
-        error: `Falha na API Brevo (HTTP ${response.status}).`,
-      };
-    }
+  // O teste precisa provar o que o app usa: enviar e-mail. `GET /v3/account`
+  // exige permissão de leitura da conta e devolvia 403 para chaves restritas
+  // (só transacional), mesmo com o envio funcionando.
+  const result = await checkBrevoSendAccess(config.apiKey);
 
-    await saveHealthMetadata("brevo_email", {
-      status: "healthy",
-      latencyMs,
-      error: null,
+  if (!result.ok) {
+    console.error("[Brevo] Falha ao testar conexão", {
+      status: result.status,
+      error: result.error,
     });
-    await recordPlatformAudit({
-      actorUserId: session.user.id,
-      actorEmail: session.user.email ?? null,
-      action: "integration.brevo_tested",
-      targetType: "platform_integration_config",
-      targetId: "brevo_email",
-      summary: "Teste de conexão do Brevo concluído.",
-    });
-    return { ok: true, latencyMs };
-  } catch (error) {
-    console.error("[Brevo] Exceção ao testar conexão:", error);
-    const latencyMs = Date.now() - startedAt;
     await saveHealthMetadata("brevo_email", {
-      status: "unreachable",
-      latencyMs,
-      error: "connection_error",
+      status: result.status ? `http_${result.status}` : "unreachable",
+      latencyMs: result.latencyMs,
+      error: result.error.slice(0, 200),
     });
     return {
       ok: false,
-      latencyMs,
-      error: "Não foi possível conectar ao Brevo. Tente novamente.",
+      latencyMs: result.latencyMs,
+      error: result.status
+        ? `Brevo recusou a chave (HTTP ${result.status}): ${result.error}`
+        : result.error,
     };
   }
+
+  await saveHealthMetadata("brevo_email", {
+    status: "healthy",
+    latencyMs: result.latencyMs,
+    error: null,
+  });
+  await recordPlatformAudit({
+    actorUserId: session.user.id,
+    actorEmail: session.user.email ?? null,
+    action: "integration.brevo_tested",
+    targetType: "platform_integration_config",
+    targetId: "brevo_email",
+    summary: "Teste de conexão do Brevo concluído.",
+  });
+  return { ok: true, latencyMs: result.latencyMs };
 }
 
 const webPushSaveSchema = z
