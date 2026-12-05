@@ -124,7 +124,11 @@ export async function getOrganizationEvolutionConfig(
             organizationId,
             reason: ownership.reason,
           });
-          await markChannelNeedsRepair(organizationId, channel.id);
+          // Indisponibilidade do provedor não é prova de troca de instância:
+          // marcar como reparo aqui derrubava um canal saudável a cada soluço.
+          if (ownership.reason !== "instance_unreachable") {
+            await markChannelNeedsRepair(organizationId, channel.id);
+          }
           return empty;
         }
         return {

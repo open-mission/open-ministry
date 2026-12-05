@@ -18,6 +18,7 @@ export const RATE_LIMIT_RULES = {
   announcement: { window: 300, max: 5 },
   emailDispatch: { window: 60, max: 15 },
   churchWhatsApp: { window: 60, max: 10 },
+  scheduleMessages: { window: 60, max: 6 },
 } as const satisfies Record<string, RateLimitRule>;
 
 type RateLimitDeps = {

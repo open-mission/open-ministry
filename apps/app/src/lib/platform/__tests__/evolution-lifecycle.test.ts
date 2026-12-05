@@ -442,24 +442,30 @@ describe("ciclo de vida Evolution Go", () => {
     expect(await validate()).toBe(false);
   });
 
-  it("recusa token cujo status expõe nome de instância diferente", async () => {
+  it("não usa data.Name (nome do perfil do WhatsApp) como identidade", async () => {
+    // Regressão: Name é o PushName do aparelho, não o nome da instância.
     responder = async () =>
-      json({ data: { Connected: true, Name: "om-outra-igreja-123" } });
+      json({ data: { Connected: true, LoggedIn: true, Name: "Igreja PCM" } });
+    const valid = await validateEvolutionInstanceToken({
+      apiUrl: BASE.apiUrl,
+      instanceToken: "instance-token",
+      instanceName: "om-igreja-1-abc",
+    });
+    expect(valid).toBe(true);
+  });
+
+  it("recusa quando o token pertence a outra instância em /instance/all", async () => {
+    responder = async (url) =>
+      url.endsWith("/instance/all")
+        ? json({ data: [{ name: "om-outra-igreja-123", token: "instance-token" }] })
+        : json({ data: { Connected: true, LoggedIn: true, Name: "Igreja PCM" } });
     const mismatch = await validateEvolutionInstanceToken({
       apiUrl: BASE.apiUrl,
       instanceToken: "instance-token",
       instanceName: "om-igreja-1-abc",
+      globalApiKey: "global-secret",
     });
     expect(mismatch).toBe(false);
-
-    responder = async () =>
-      json({ data: { Connected: true, Name: "om-igreja-1-abc" } });
-    const match = await validateEvolutionInstanceToken({
-      apiUrl: BASE.apiUrl,
-      instanceToken: "instance-token",
-      instanceName: "om-igreja-1-abc",
-    });
-    expect(match).toBe(true);
   });
 
   it("revalida a resolução DNS no runtime antes de qualquer fetch", async () => {

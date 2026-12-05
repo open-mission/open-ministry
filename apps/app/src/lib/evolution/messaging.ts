@@ -281,14 +281,73 @@ export async function checkEvolutionConnection({
   }
 }
 
+/**
+ * Marca "digitando" no WhatsApp via Evolution Go (`POST /message/presence`).
+ *
+ * Com `delayMs > 0` o provedor mantém o indicador vivo por esse tempo e o
+ * próprio request bloqueia até o fim, enviando "paused" antes de retornar.
+ * É best-effort: falhar aqui nunca impede o envio da mensagem.
+ */
+export async function sendEvolutionChatPresence({
+  apiUrl,
+  instanceToken,
+  to,
+  state = "composing",
+  delayMs = 0,
+}: {
+  apiUrl: string;
+  instanceToken: string;
+  to: string;
+  state?: "composing" | "paused" | "recording";
+  delayMs?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  const number = formatPhoneNumberForEvolution(to);
+  if (!number) {
+    return { ok: false, error: "Número de telefone inválido." };
+  }
+
+  const outcome = await evolutionFetch({
+    apiUrl,
+    path: "/message/presence",
+    init: {
+      method: "POST",
+      headers: {
+        apikey: instanceToken.trim(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        number,
+        state,
+        delay: Math.max(0, Math.min(delayMs, 5000)),
+      }),
+    },
+    // O request segura o indicador pelo tempo do delay.
+    timeoutMs: 12000,
+  });
+
+  if (!outcome.ok) {
+    return { ok: false, error: outcome.error };
+  }
+  if (!outcome.response.ok) {
+    return {
+      ok: false,
+      error: `Falha ao atualizar presença (HTTP ${outcome.response.status}).`,
+    };
+  }
+  return { ok: true };
+}
+
 export async function sendEvolutionTextMessage({
   config,
   to,
   text,
+  typingDelayMs = 0,
 }: {
   config: EvolutionConfig;
   to: string;
   text: string;
+  /** Antes do envio, mostra "digitando" por esse tempo (0 = desligado). */
+  typingDelayMs?: number;
 }): Promise<{
   ok: boolean;
   messageId?: string;
@@ -312,6 +371,17 @@ export async function sendEvolutionTextMessage({
     const resolved = await resolveEvolutionInstanceToken(config);
     if (resolved.instance?.effectiveToken) {
       effectiveToken = resolved.instance.effectiveToken;
+    }
+
+    if (typingDelayMs > 0) {
+      // Best-effort: o indicador é cosmético e não pode bloquear o envio.
+      await sendEvolutionChatPresence({
+        apiUrl: config.apiUrl,
+        instanceToken: effectiveToken,
+        to,
+        state: "composing",
+        delayMs: typingDelayMs,
+      }).catch(() => undefined);
     }
 
     const goOutcome = await evolutionFetch({

@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { cacheDelete } from "@/lib/cache";
-import { validateEvolutionInstanceToken } from "@/lib/evolution/instance-lifecycle";
+import { checkEvolutionInstanceOwnership } from "@/lib/evolution/instance-lifecycle";
 import { decryptSecret } from "@/lib/secret-crypto";
 
 export type ChannelOwnershipFailure =
@@ -14,6 +14,7 @@ export type ChannelOwnershipFailure =
   | "unreadable_token"
   | "global_key"
   | "ownership_mismatch"
+  | "instance_unreachable"
   | "legacy_channel";
 
 export type ChannelOwnershipResult =
@@ -59,13 +60,14 @@ export async function assertChannelOwnsInstance({
   // Rejeita a chave global sem nenhuma chamada de rede.
   if (token.trim() === globalApiKey.trim()) return { ok: false, reason: "global_key" };
 
-  const valid = await validateEvolutionInstanceToken({
+  const status = await checkEvolutionInstanceOwnership({
     apiUrl,
     instanceToken: token,
     instanceName: channel.instanceName,
     globalApiKey,
   });
-  if (!valid) return { ok: false, reason: "ownership_mismatch" };
+  if (status === "unreachable") return { ok: false, reason: "instance_unreachable" };
+  if (status === "mismatch") return { ok: false, reason: "ownership_mismatch" };
   return { ok: true };
 }
 
