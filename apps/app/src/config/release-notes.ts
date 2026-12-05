@@ -39,7 +39,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     title: "Escalação de Voluntários Corrigida",
     subtitle:
       "Cultos recorrentes voltaram a aceitar escalação pela API: a escala é criada na hora e o voluntário é gravado, inclusive em substituições.",
-    releaseDate: "4 de dezembro de 2026",
+    releaseDate: "5 de dezembro de 2026",
     isLatest: true,
     moduleGroups: [
       {
