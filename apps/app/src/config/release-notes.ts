@@ -31,16 +31,45 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.18.1";
+export const CURRENT_APP_VERSION = "1.18.2";
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: "1.18.2",
+    title: "Escalação Atualiza na Hora",
+    subtitle:
+      "Adicionar ou remover alguém de uma escala agora aparece imediatamente na tela, sem esperar cache e sem o erro ao escalar de novo.",
+    releaseDate: "5 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Escalas",
+        badge: "Correção",
+        features: [
+          {
+            title: "Escalar mostra na hora",
+            description:
+              "A tela do evento deixou de ler a escalação de um cache de dois minutos: cada abertura e cada atualização mostra o estado real, inclusive em outra instância do app.",
+            iconName: "UsersIcon",
+            badge: "Atualização",
+          },
+          {
+            title: "Remover some e não volta",
+            description:
+              "Remover passou a usar o mesmo caminho de gravar, que limpa o cache da tela e avisa a pessoa. Não há mais a pessoa \"voltando\" para a lista nem erro ao escalá-la de novo.",
+            iconName: "CheckSquare2Icon",
+            badge: "Consistência",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.18.1",
     title: "Escalação de Voluntários Corrigida",
     subtitle:
       "Cultos recorrentes voltaram a aceitar escalação pela API: a escala é criada na hora e o voluntário é gravado, inclusive em substituições.",
     releaseDate: "5 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Correções",
