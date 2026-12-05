@@ -217,7 +217,7 @@ describe("posse da instância no envio e na desconexão", () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;
     lastUpdate = null;
-    statusBody = { data: { Connected: true, Name: "om-outra-igreja-999" } };
+    evolutionInstances = [{ name: "om-outra-igreja-999", token: "INSTANCE_TOKEN" }];
     channel = ownedChannel({ instanceName: "om-igreja-pcm-antigo" });
 
     const result = await sendChurchWhatsAppTestMessageAction("11999998888");
@@ -248,7 +248,7 @@ describe("posse da instância no envio e na desconexão", () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;
     lastUpdate = null;
-    statusBody = { data: { Connected: true, Name: "om-outra-igreja-999" } };
+    evolutionInstances = [{ name: "om-outra-igreja-999", token: "INSTANCE_TOKEN" }];
     channel = ownedChannel({ instanceName: "om-igreja-pcm-antigo" });
 
     const result = await disconnectChurchWhatsAppInstanceAction();
@@ -264,6 +264,9 @@ describe("posse da instância no envio e na desconexão", () => {
   it("desconecta quando a posse é confirmada", async () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;
+    evolutionInstances = [
+      { name: "om-igreja-pcm-abc12345", token: "INSTANCE_TOKEN" },
+    ];
     channel = ownedChannel();
 
     const result = await disconnectChurchWhatsAppInstanceAction();
@@ -634,9 +637,11 @@ describe("WhatsApp gerenciado da igreja", () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;
     lastUpdate = null;
-    // O status responde com o token gravado, mas o nome exposto não bate com o
-    // nome que o canal diz possuir: posse não confirmada.
-    statusBody = { data: { Connected: true, Name: "om-outra-igreja-999" } };
+    // O token gravado pertence a uma instância com outro nome: posse não
+    // confirmada.
+    evolutionInstances = [
+      { name: "om-outra-igreja-999", token: "INSTANCE_TOKEN" },
+    ];
     channel = {
       id: "ch-sequestrado",
       organizationId: "org-1",
@@ -665,6 +670,9 @@ describe("WhatsApp gerenciado da igreja", () => {
     entitlementsEnabled = true;
     fetchCalls.length = 0;
     lastUpdate = null;
+    evolutionInstances = [
+      { name: "om-igreja-pcm-abc12345", token: "INSTANCE_TOKEN" },
+    ];
     statusBody = { data: { Connected: true, state: "open" } };
     qrStatus = 400;
     qrBodyOverride = { error: "session already logged in" };

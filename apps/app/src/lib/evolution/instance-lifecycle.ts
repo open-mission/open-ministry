@@ -573,27 +573,6 @@ export async function getEvolutionInstanceStatus({
   }
 }
 
-/** Nome da instância quando o provedor o expõe no corpo (não confundir com o nome do perfil). */
-function readProviderInstanceName(body: unknown): string | null {
-  const root = asRecord(body);
-  if (!root) return null;
-  const data = asRecord(root.data);
-  const instance = asRecord(root.instance) ?? asRecord(data?.instance);
-  const candidates = [
-    root.instanceName,
-    root.Name,
-    data?.instanceName,
-    data?.Name,
-    instance?.name,
-    instance?.Name,
-  ];
-  for (const candidate of candidates) {
-    const value = readToken(candidate);
-    if (value) return value;
-  }
-  return null;
-}
-
 /** JSON de status tem de parecer status de instância; HTML/vazio não passam. */
 function hasExpectedStatusShape(body: unknown): boolean {
   const root = asRecord(body);
@@ -610,14 +589,76 @@ function hasExpectedStatusShape(body: unknown): boolean {
   );
 }
 
+export type EvolutionOwnershipStatus = "valid" | "mismatch" | "unreachable";
+
 /**
- * Confirma que o token pertence de fato à instância esperada:
- * - nunca aceita a chave global da plataforma como token de instância;
- * - exige `GET /instance/status` 2xx com JSON em formato de status;
- * - quando o provedor expõe `Name`/`instance`/`instanceName`, exige que case
- *   com o nome gravado no canal.
- * Tokens copiados de `/instance/all` não são confiáveis por si só.
+ * Confirma que o token pertence de fato à instância esperada.
+ *
+ * A fonte da verdade é `GET /instance/all` com a chave global: nela o par
+ * `name`/`token` é o cadastro real do provedor. O token informado precisa
+ * existir nessa lista e o nome precisa casar com o gravado no canal — é isso
+ * que impede adotar a instância de outra igreja.
+ *
+ * `GET /instance/status` NÃO serve para comparar nome: a Evolution Go devolve
+ * em `data.Name` o `PushName` do WhatsApp (nome do perfil), não o nome da
+ * instância. Usar esse campo como identidade acusava posse inválida numa
+ * instância legítima e derrubava o canal para "desconectado".
+ *
+ * Sem chave global (canal legado) ou se `/instance/all` estiver indisponível,
+ * o status autenticado ainda prova que o token existe; nesse caso o nome não é
+ * verificado. Falha de rede/5xx é "unreachable", não "mismatch": o chamador
+ * não deve desconectar o canal por indisponibilidade temporária.
  */
+export async function checkEvolutionInstanceOwnership({
+  apiUrl,
+  instanceToken,
+  instanceName,
+  globalApiKey,
+}: {
+  apiUrl: string;
+  instanceToken: string;
+  instanceName: string;
+  globalApiKey?: string;
+}): Promise<EvolutionOwnershipStatus> {
+  const token = instanceToken.trim();
+  const name = instanceName.trim();
+  if (!token || !name) return "mismatch";
+  if (globalApiKey && token === globalApiKey.trim()) return "mismatch";
+
+  if (globalApiKey?.trim()) {
+    const listed = await listEvolutionInstances({ apiUrl, globalApiKey });
+    if (listed.ok) {
+      const match = listed.instances.find((item) => item.token === token);
+      if (!match?.name) return "mismatch";
+      if (match.name.toLowerCase() !== name.toLowerCase()) {
+        console.error("[evolution] token de instância com nome divergente; recusado");
+        return "mismatch";
+      }
+    }
+  }
+
+  // O cadastro em `/instance/all` diz de quem é o token; o status autenticado
+  // ainda prova que o token responde pela instância (token copiado da lista
+  // não é suficiente sozinho).
+  const outcome = await evolutionFetch({
+    apiUrl,
+    path: "/instance/status",
+    init: { method: "GET", headers: { apikey: token, instanceId: name } },
+    timeoutMs: 8000,
+  });
+  if (!outcome.ok) return "unreachable";
+
+  if (outcome.response.status === 401 || outcome.response.status === 403) {
+    return "mismatch";
+  }
+  if (!outcome.response.ok) return "unreachable";
+
+  const body: unknown = await outcome.response.json().catch(() => null);
+  if (!hasExpectedStatusShape(body)) return "unreachable";
+  return "valid";
+}
+
+/** Atalho booleano para os fluxos que só precisam saber se pode seguir. */
 export async function validateEvolutionInstanceToken({
   apiUrl,
   instanceToken,
@@ -629,28 +670,14 @@ export async function validateEvolutionInstanceToken({
   instanceName: string;
   globalApiKey?: string;
 }): Promise<boolean> {
-  const token = instanceToken.trim();
-  const name = instanceName.trim();
-  if (!token || !name) return false;
-  if (globalApiKey && token === globalApiKey.trim()) return false;
-
-  const outcome = await evolutionFetch({
-    apiUrl,
-    path: "/instance/status",
-    init: { method: "GET", headers: { apikey: token, instanceId: name } },
-    timeoutMs: 8000,
-  });
-  if (!outcome.ok || !outcome.response.ok) return false;
-
-  const body: unknown = await outcome.response.json().catch(() => null);
-  if (!hasExpectedStatusShape(body)) return false;
-
-  const providerName = readProviderInstanceName(body);
-  if (providerName && providerName.toLowerCase() !== name.toLowerCase()) {
-    console.error("[evolution] token de instância com nome divergente; recusado");
-    return false;
-  }
-  return true;
+  return (
+    (await checkEvolutionInstanceOwnership({
+      apiUrl,
+      instanceToken,
+      instanceName,
+      globalApiKey,
+    })) === "valid"
+  );
 }
 
 export async function disconnectEvolutionInstance({

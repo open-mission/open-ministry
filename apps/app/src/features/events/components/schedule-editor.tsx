@@ -2,10 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { CopyIcon, CrownIcon, Loader2Icon } from "lucide-react";
+import {
+  CopyIcon,
+  CrownIcon,
+  Loader2Icon,
+  SendIcon,
+} from "lucide-react";
 import { toast } from "sonner";
 
-import { copyLastScaleAction } from "@/app/actions/events";
+import {
+  copyLastScaleAction,
+  sendDepartmentScheduleMessagesAction,
+} from "@/app/actions/events";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,6 +71,9 @@ export function ScheduleEditor({
   const [copyingDepartmentId, setCopyingDepartmentId] = useState<string | null>(
     null,
   );
+  const [sendingDepartmentId, setSendingDepartmentId] = useState<
+    string | null
+  >(null);
 
   const handleCopyLastScale = async (departmentId: string) => {
     setCopyingDepartmentId(departmentId);
@@ -95,6 +106,39 @@ export function ScheduleEditor({
     }
   };
 
+  const handleSendMessages = async (departmentId: string) => {
+    setSendingDepartmentId(departmentId);
+
+    try {
+      const result = await sendDepartmentScheduleMessagesAction(
+        eventId,
+        departmentId,
+      );
+
+      if (!result.ok) {
+        toast.error(result.error ?? "Não foi possível enfileirar as mensagens.");
+        return;
+      }
+
+      if (result.queued === 0) {
+        toast.info(
+          result.skipped
+            ? "Todo mundo desta equipe já recebeu a mensagem deste culto."
+            : "Ninguém desta equipe tem WhatsApp cadastrado.",
+        );
+        return;
+      }
+
+      toast.success(
+        result.queued === 1
+          ? "1 mensagem na fila. O envio começa em instantes."
+          : `${result.queued} mensagens na fila, uma de cada vez.`,
+      );
+    } finally {
+      setSendingDepartmentId(null);
+    }
+  };
+
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {departments.map((department) => {
@@ -120,6 +164,7 @@ export function ScheduleEditor({
           }))
           .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
         const isCopying = copyingDepartmentId === department.id;
+        const isSending = sendingDepartmentId === department.id;
 
         return (
           <Card key={department.id}>
@@ -159,6 +204,29 @@ export function ScheduleEditor({
 
               {canManage && department.functions.length > 0 ? (
                 <div className="flex items-center gap-1">
+                  {departmentAssignments.length > 0 ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="h-11 gap-1 px-2 text-[0.8125rem] sm:h-8"
+                      title="Salvar a escala e enviar o WhatsApp para as pessoas escaladas, uma mensagem de cada vez"
+                      disabled={isSending}
+                      onClick={() => handleSendMessages(department.id)}
+                    >
+                      {isSending ? (
+                        <Loader2Icon className="size-3.5 animate-spin" />
+                      ) : (
+                        <SendIcon className="size-3.5" />
+                      )}
+                      <span className="hidden sm:inline">
+                        {isSending ? "Enviando" : "Salvar"}
+                      </span>
+                      <span className="sr-only sm:hidden">
+                        Salvar e enviar mensagens da escala
+                      </span>
+                    </Button>
+                  ) : null}
+
                   <Button
                     type="button"
                     variant="ghost"

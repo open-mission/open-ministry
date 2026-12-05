@@ -146,6 +146,10 @@ export type NotificationJob = {
 export async function enqueueNotificationJob(
   job: NotificationJob,
   fallbackExecutor: (job: NotificationJob) => Promise<void>,
+  options: {
+    /** Segura a entrega por N segundos (espaçamento saudável entre envios). */
+    delaySeconds?: number;
+  } = {},
 ): Promise<{ enqueued: boolean }> {
   const qstash = getQStashClient();
   const appBaseUrl =
@@ -156,10 +160,14 @@ export async function enqueueNotificationJob(
   if (qstash && appBaseUrl) {
     try {
       const destination = `${appBaseUrl.replace(/\/+$/, "")}/api/webhooks/qstash/notification`;
+      const delay = Math.max(0, Math.floor(options.delaySeconds ?? 0));
       await qstash.publishJSON({
         url: destination,
         body: job,
         retries: 3,
+        ...(delay > 0
+          ? { notBefore: Math.floor(Date.now() / 1000) + delay }
+          : {}),
       });
       return { enqueued: true };
     } catch (error) {

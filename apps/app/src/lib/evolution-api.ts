@@ -10,6 +10,7 @@ export {
   formatPhoneNumberForEvolution,
   resolveEvolutionInstanceToken,
   checkEvolutionConnection,
+  sendEvolutionChatPresence,
   sendEvolutionTextMessage,
 } from "./evolution/messaging";
 export {
@@ -24,6 +25,7 @@ export type {
   EvolutionConnectResult,
   EvolutionQrResult,
   EvolutionStatusResult,
+  EvolutionOwnershipStatus,
 } from "./evolution/instance-lifecycle";
 export {
   checkEvolutionPlatformHealth,
@@ -32,6 +34,7 @@ export {
   connectEvolutionInstance,
   getEvolutionInstanceQr,
   getEvolutionInstanceStatus,
+  checkEvolutionInstanceOwnership,
   validateEvolutionInstanceToken,
   disconnectEvolutionInstance,
   deleteEvolutionInstance,

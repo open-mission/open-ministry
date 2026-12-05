@@ -96,6 +96,41 @@ export async function getChurchWhatsAppViewAction(): Promise<ChurchWhatsAppView 
     }
   }
 
+  // Auto-recuperação ao abrir a tela: o gate de posse antigo podia derrubar
+  // uma instância saudável. Se o provedor confirma a conexão, o canal volta a
+  // ficar ativo sem exigir novo pareamento.
+  if (
+    connectionStatus !== "connected" &&
+    channel.lastError === CHANNEL_OWNERSHIP_ERROR
+  ) {
+    const platform = await getPlatformEvolutionConfig();
+    const token = decryptSecret(channel.instanceToken);
+    if (platform && token) {
+      const live = await getEvolutionInstanceStatus({
+        apiUrl: platform.apiUrl,
+        globalApiKey: platform.globalApiKey,
+        instanceToken: token,
+        instanceName: channel.instanceName,
+      });
+      if (live.ok && live.connected) {
+        await db
+          .update(schema.organizationNotificationChannel)
+          .set({
+            connectionStatus: "connected",
+            connectedPhone: live.phone ?? null,
+            connectedProfileName: live.profileName ?? null,
+            lastConnectedAt: new Date(),
+            lastError: null,
+            isActive: true,
+            updatedAt: new Date(),
+          })
+          .where(eq(schema.organizationNotificationChannel.id, channel.id));
+        await invalidateOrganizationEntitlements(context.organization.id);
+        connectionStatus = "connected";
+      }
+    }
+  }
+
   return {
     state: connectionStatus === "connected" ? "connected" : "pairing",
     organizationId: context.organization.id,
@@ -136,6 +171,13 @@ export async function checkChurchWhatsAppStatusAction(): Promise<{
   });
 
   if (result.ok && channel) {
+    // Auto-recuperação: o gate de posse antigo marcava como desconectado e
+    // desligava o canal por engano (comparava o PushName com o nome da
+    // instância). Se o provedor agora confirma a conexão, o canal volta ativo
+    // sozinho — sem exigir um novo pareamento.
+    const recoverFromOwnership =
+      result.connected && channel.lastError === CHANNEL_OWNERSHIP_ERROR;
+
     await db
       .update(schema.organizationNotificationChannel)
       .set({
@@ -144,9 +186,12 @@ export async function checkChurchWhatsAppStatusAction(): Promise<{
         connectedProfileName: result.connected ? (result.profileName ?? null) : null,
         lastConnectedAt: result.connected ? new Date() : null,
         lastError: result.connected ? null : (result.error ?? null),
+        ...(recoverFromOwnership ? { isActive: true } : {}),
         updatedAt: new Date(),
       })
       .where(eq(schema.organizationNotificationChannel.id, channel.id));
+
+    await invalidateOrganizationEntitlements(context.organization.id);
   }
 
   return {
@@ -202,6 +247,13 @@ export async function disconnectChurchWhatsAppInstanceAction(): Promise<{
     });
     if (!ownership.ok) {
       if (ownership.reason !== "legacy_channel") {
+        if (ownership.reason === "instance_unreachable") {
+          return {
+            ok: false,
+            error:
+              "Não foi possível consultar a instância agora. Tente novamente em instantes.",
+          };
+        }
         await markChannelNeedsRepair(context.organization.id, channel.id);
         await invalidateOrganizationEntitlements(context.organization.id);
         return { ok: false, error: CHANNEL_OWNERSHIP_ERROR };
@@ -267,6 +319,13 @@ export async function sendChurchWhatsAppTestMessageAction(
       globalApiKey: platform.globalApiKey,
     });
     if (!ownership.ok && ownership.reason !== "legacy_channel") {
+      if (ownership.reason === "instance_unreachable") {
+        return {
+          ok: false,
+          error:
+            "Não foi possível consultar a instância agora. Tente novamente em instantes.",
+        };
+      }
       await markChannelNeedsRepair(context.organization.id, channel.id);
       return { ok: false, error: CHANNEL_OWNERSHIP_ERROR };
     }

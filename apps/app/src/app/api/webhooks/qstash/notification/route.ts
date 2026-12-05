@@ -51,10 +51,16 @@ export async function POST(req: Request) {
         metadata: job.metadata,
       });
 
+    const typingDelayMs =
+      typeof job.metadata?.typingDelayMs === "number"
+        ? job.metadata.typingDelayMs
+        : 0;
+
     const result = await sendEvolutionTextMessage({
       config,
       to: job.recipientPhone,
       text,
+      typingDelayMs,
     });
 
     if (job.whatsappLogId) {
