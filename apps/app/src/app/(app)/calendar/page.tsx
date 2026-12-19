@@ -1,3 +1,4 @@
+import { trackModuleLoad } from "@/lib/telemetry/module-load";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
@@ -78,6 +79,7 @@ async function CalendarContent({ searchParams }: CalendarPageProps) {
     );
   }
 
+  await trackModuleLoad("calendar");
   const departmentIds = departments.map((department) => department.id);
   const preferences: CalendarPreferences = {
     weekStartsOn: userRow?.weekStartsOn === 1 ? 1 : 0,

@@ -1,3 +1,4 @@
+import { trackModuleLoad } from "@/lib/telemetry/module-load";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
@@ -60,6 +61,7 @@ async function SchedulesContent() {
     );
   }
 
+  await trackModuleLoad("schedules");
   if (!isAdmin) {
     const person = await findPersonByUserId(
       organization.id,
