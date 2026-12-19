@@ -38,11 +38,31 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: CURRENT_APP_VERSION,
+    title: "Mais informações para identificar falhas",
+    subtitle:
+      "Agora a equipe consegue identificar em quais áreas do aplicativo os erros acontecem com mais frequência.",
+    releaseDate: "19 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Estabilidade e privacidade",
+        features: [
+          {
+            title: "Acompanhamento de falhas por área",
+            description:
+              "Contamos carregamentos e registramos tipos de erro para priorizar correções. Esses registros não incluem nomes, mensagens ou o conteúdo da sua igreja.",
+            iconName: "ShieldCheckIcon",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: "1.19.0",
     title: "Navegação muito mais rápida em todo o app",
     subtitle:
       "Eliminamos os principais engasgos ao abrir a tela inicial, navegar pela Agenda, filtrar Escalas e alternar entre o Cronograma e as Equipes dos cultos.",
     releaseDate: "19 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Início e Eventos",
