@@ -109,6 +109,10 @@ function record(name: string) {
   state.calls.push(name);
 }
 
+mock.module("@/lib/cache", () => ({
+  remember: async <T,>(_key: string, _ttl: number, fn: () => Promise<T>) => fn(),
+}));
+
 mock.module("@/lib/api-v1-server", () => ({
   apiV1Server: async () => {
     record("overview");

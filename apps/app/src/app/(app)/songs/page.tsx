@@ -14,7 +14,7 @@ import { can } from "@/lib/permissions/service";
 import {
   getNextServiceSetlist,
   listSongCollections,
-  listSongs,
+  listSongsSummary,
 } from "@/lib/songs";
 
 export const metadata: Metadata = {
@@ -58,7 +58,7 @@ async function SongsContent() {
   }
 
   const [songs, collections, nextSetlist] = await Promise.all([
-    listSongs(organization.id),
+    listSongsSummary(organization.id),
     listSongCollections(organization.id),
     getNextServiceSetlist(organization.id).catch(() => null),
   ]);

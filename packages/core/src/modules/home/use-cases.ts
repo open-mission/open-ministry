@@ -31,13 +31,14 @@ export async function getHomeOverview(
 ): Promise<HomeOverview> {
   requireScope(actor, "events:read");
   const organizationId = requireOrganizationId(actor);
-  const joinedAt = await deps.auth.getMembershipJoinedAt(organizationId, actor.userId);
-
-  const upcoming = await deps.events.list(organizationId, {
-    from: deps.clock.now(),
-    page: 1,
-    limit: 20,
-  });
+  const [joinedAt, upcoming] = await Promise.all([
+    deps.auth.getMembershipJoinedAt(organizationId, actor.userId),
+    deps.events.list(organizationId, {
+      from: deps.clock.now(),
+      page: 1,
+      limit: 20,
+    }),
+  ]);
   const nextService =
     upcoming.items.find((event) => event.kind === "service") ?? upcoming.items[0] ?? null;
 
@@ -45,24 +46,51 @@ export async function getHomeOverview(
     return { nextService: null, team: [], songs: [], membership: { joinedAt: joinedAt?.toISOString() ?? null } };
   }
 
-  const [assignments, planItems] = await Promise.all([
+  const [assignments, planItems, required] = await Promise.all([
     deps.schedules.listAssignments(organizationId, nextService.id),
     deps.plans.listItems(organizationId, nextService.id),
+    deps.events.listFunctionRequirements(organizationId, nextService.id),
+  ]);
+
+  const departmentsToFetch = [
+    ...new Set([
+      ...assignments.map((item) => item.departmentId),
+      ...(required.length === 0 ? nextService.departmentIds : []),
+    ]),
+  ];
+  const personIds = [...new Set(assignments.map((item) => item.personId))];
+  const uniqueSongIds = [
+    ...new Set(
+      planItems
+        .filter((item) => item.type === "item" && item.songId)
+        .map((item) => item.songId!),
+    ),
+  ];
+
+  const [departmentFunctionLists, people, songs] = await Promise.all([
+    Promise.all(
+      departmentsToFetch.map(async (departmentId) => ({
+        departmentId,
+        functions: await deps.departments.listFunctions(organizationId, departmentId),
+      })),
+    ),
+    Promise.all(
+      personIds.map((personId) => deps.people.findById(organizationId, personId)),
+    ),
+    Promise.all(
+      uniqueSongIds.map((songId) => deps.songs.findById(organizationId, songId)),
+    ),
   ]);
 
   const functionNames = new Map<string, string>();
-  const departmentsWithAssignments = [...new Set(assignments.map((item) => item.departmentId))];
-  await Promise.all(
-    departmentsWithAssignments.map(async (departmentId) => {
-      const functions = await deps.departments.listFunctions(organizationId, departmentId);
-      for (const fn of functions) functionNames.set(`${departmentId}:${fn.id}`, fn.name);
-    }),
-  );
+  const functionsByDepartment = new Map<string, typeof departmentFunctionLists[number]["functions"]>();
+  for (const entry of departmentFunctionLists) {
+    functionsByDepartment.set(entry.departmentId, entry.functions);
+    for (const fn of entry.functions) {
+      functionNames.set(`${entry.departmentId}:${fn.id}`, fn.name);
+    }
+  }
 
-  const personIds = [...new Set(assignments.map((item) => item.personId))];
-  const people = await Promise.all(
-    personIds.map((personId) => deps.people.findById(organizationId, personId)),
-  );
   const nameById = new Map(
     people.filter((person) => person !== null).map((person) => [person!.id, person!.name]),
   );
@@ -70,7 +98,6 @@ export async function getHomeOverview(
   const assignedPairs = new Set(
     assignments.map((item) => `${item.departmentId}:${item.functionId}`),
   );
-  const required = await deps.events.listFunctionRequirements(organizationId, nextService.id);
   let functionsTotal = 0;
   let functionsFilled = 0;
   if (required.length > 0) {
@@ -80,15 +107,12 @@ export async function getHomeOverview(
     ).length;
   } else {
     // Sem funções explícitas do culto, vale o que o departamento define.
-    const perDepartment = await Promise.all(
-      nextService.departmentIds.map((departmentId) =>
-        deps.departments.listFunctions(organizationId, departmentId),
-      ),
-    );
     const expected = new Set<string>();
-    nextService.departmentIds.forEach((departmentId, index) => {
-      for (const fn of perDepartment[index]) expected.add(`${departmentId}:${fn.id}`);
-    });
+    for (const departmentId of nextService.departmentIds) {
+      for (const fn of functionsByDepartment.get(departmentId) ?? []) {
+        expected.add(`${departmentId}:${fn.id}`);
+      }
+    }
     functionsTotal = expected.size;
     functionsFilled = [...assignedPairs].filter((pair) => expected.has(pair)).length;
   }
@@ -106,13 +130,6 @@ export async function getHomeOverview(
         list.findIndex((item) => item.personId === member.personId) === index,
     );
 
-  const songIds = planItems
-    .filter((item) => item.type === "item" && item.songId)
-    .map((item) => item.songId!) ;
-  const uniqueSongIds = [...new Set(songIds)];
-  const songs = await Promise.all(
-    uniqueSongIds.map((songId) => deps.songs.findById(organizationId, songId)),
-  );
   const planSongs = songs
     .filter((song) => song !== null)
     .map((song) => ({ songId: song!.id, title: song!.title, key: song!.tone }));
