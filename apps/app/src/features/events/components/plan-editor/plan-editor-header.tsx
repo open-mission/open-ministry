@@ -63,11 +63,13 @@ export function PlanEditorHeader({
             eventId={eventId}
             catalog={catalog}
             mode="create-header"
+            onItemSaved={controller.handleItemSaved}
           />
           <PlanItemDialog
             eventId={eventId}
             catalog={catalog}
             mode="create-item"
+            onItemSaved={controller.handleItemSaved}
           />
 
           <SharePlanDialog eventId={eventId} eventTitle={eventTitle} />

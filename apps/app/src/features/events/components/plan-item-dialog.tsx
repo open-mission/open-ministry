@@ -179,6 +179,17 @@ export function PlanItemDialog({
   const [selectedSongId, setSelectedSongId] = useState<string>(
     initialItem?.songId ?? "none",
   );
+  const [formInstance, setFormInstance] = useState(0);
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (nextOpen && mode === "create-item") {
+      setResponsibleType("custom");
+      setSelectedPersonId("");
+      setSelectedSongId("none");
+      setDurationInput("5:00");
+      setFormInstance((current) => current + 1);
+    }
+    setOpen(nextOpen);
+  };
   const [durationInput, setDurationInput] = useState<string>(
     initialItem?.durationSeconds
       ? formatDurationSeconds(initialItem.durationSeconds)
@@ -303,7 +314,7 @@ export function PlanItemDialog({
 
   if (isMobile) {
     return (
-      <Drawer open={isOpen} onOpenChange={setOpen}>
+      <Drawer open={isOpen} onOpenChange={handleOpenChange}>
         {trigger ? (
           <DrawerTrigger asChild>{trigger}</DrawerTrigger>
         ) : triggerButton ? (
@@ -316,7 +327,7 @@ export function PlanItemDialog({
             <DrawerDescription>{descriptionText}</DrawerDescription>
           </DrawerHeader>
 
-          <form action={formAction} className="flex flex-1 flex-col min-h-0">
+          <form key={formInstance} action={formAction} className="flex flex-1 flex-col min-h-0">
             <div className="flex-1 overflow-y-auto px-4 py-2 space-y-4">
               <PlanItemFields
                 eventId={eventId}
@@ -366,7 +377,7 @@ export function PlanItemDialog({
   }
 
   return (
-    <Dialog open={isOpen} onOpenChange={setOpen}>
+    <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       {trigger ? (
         <DialogTrigger asChild>{trigger}</DialogTrigger>
       ) : triggerButton ? (
@@ -379,7 +390,7 @@ export function PlanItemDialog({
           <DialogDescription>{descriptionText}</DialogDescription>
         </DialogHeader>
 
-        <form action={formAction} className="space-y-4 py-2">
+        <form key={formInstance} action={formAction} className="space-y-4 py-2">
           <PlanItemFields
             eventId={eventId}
             initialItem={initialItem}

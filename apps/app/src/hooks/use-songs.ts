@@ -227,6 +227,11 @@ export function useCreateSongMutation() {
         planItems: [],
         usage: EMPTY_SONG_USAGE,
       };
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new Event("openministry:song-catalog-invalidated"),
+        );
+      }
       queryClient.setQueryData(songKeys.detail(scope, result.song.id), {
         song: createdSong,
       });

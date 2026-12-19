@@ -34,6 +34,7 @@ export function PlanEditorDrawer({
     computedItems,
     sensors,
     handleDragEnd,
+    handleItemSaved,
     handleMove,
     openEditDialog,
     handleDelete,
@@ -94,6 +95,7 @@ export function PlanEditorDrawer({
             eventId={eventId}
             catalog={catalog}
             mode="create-item"
+            onItemSaved={handleItemSaved}
             trigger={
               <Button size="sm" className="gap-1.5 h-8 text-xs shrink-0 rounded-lg">
                 <PlusIcon className="size-3.5" />
@@ -105,6 +107,7 @@ export function PlanEditorDrawer({
             eventId={eventId}
             catalog={catalog}
             mode="create-header"
+            onItemSaved={handleItemSaved}
             trigger={
               <Button
                 variant="outline"

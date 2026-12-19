@@ -2,23 +2,31 @@ import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 
 mock.module("server-only", () => ({}));
 
-const enqueued: { job: any; options?: { delaySeconds?: number } }[] = [];
+const enqueued: {
+  job: any;
+  options?: { delaySeconds?: number };
+  execute: (job: any) => Promise<void>;
+}[] = [];
 // Espalha o módulo real: substituir só uma função com um mock parcial faz as
 // suítes seguintes (mesmo processo) falharem em exports que sumiram.
 const realQueue = await import("@/lib/queue");
 mock.module("@/lib/queue", () => ({
   ...realQueue,
-  enqueueNotificationJob: async (job: any, _exec: unknown, options?: { delaySeconds?: number }) => {
-    enqueued.push({ job, options });
+  enqueueNotificationJob: async (job: any, execute: (job: any) => Promise<void>, options?: { delaySeconds?: number }) => {
+    enqueued.push({ job, execute, options });
     return { enqueued: true };
   },
 }));
 
 const realNotificationService = await import("@/lib/notification-service");
+let evolutionConfigAvailable = true;
 mock.module("@/lib/notification-service", () => ({
   ...realNotificationService,
-  getOrganizationEvolutionConfig: async () =>
-    ({ config: { apiUrl: "https://evo.example.com", apiKey: "t", instanceName: "igreja" } }),
+  getOrganizationEvolutionConfig: async () => ({
+    config: evolutionConfigAvailable
+      ? { apiUrl: "https://evo.example.com", apiKey: "t", instanceName: "igreja" }
+      : null,
+  }),
   buildWhatsAppMessageText: () => "texto de escala",
 }));
 
@@ -28,8 +36,13 @@ mock.module("@/lib/message-templates-server", () => ({
   renderOrganizationMessageText: async ({ variables }: any) => `Olá ${variables.name}`,
 }));
 
+const afterCallbacks: (() => Promise<void>)[] = [];
+mock.module("next/server", () => ({
+  after: (callback: () => Promise<void>) => afterCallbacks.push(callback),
+}));
+
 let insertedLogs: any[] = [];
-let existingLogs: { personId: string | null }[] = [];
+let existingLogs: { personId: string | null; status: string }[] = [];
 let assignments: any[] = [];
 
 mock.module("@/db", () => ({
@@ -92,9 +105,11 @@ function assignment(id: string, person: Record<string, unknown>, functionName = 
 describe("queueScheduleMessagesForDepartment", () => {
   beforeEach(() => {
     enqueued.length = 0;
+    afterCallbacks.length = 0;
     insertedLogs = [];
     existingLogs = [];
     assignments = [];
+    evolutionConfigAvailable = true;
   });
 
   it("enfileira uma mensagem por pessoa, espaçadas no tempo", async () => {
@@ -133,7 +148,7 @@ describe("queueScheduleMessagesForDepartment", () => {
       assignment("a1", { id: "p1", name: "Ana", phone: "11999990001" }),
       assignment("a2", { id: "p2", name: "Bia", phone: "11999990002" }),
     ];
-    existingLogs = [{ personId: "p1" }];
+    existingLogs = [{ personId: "p1", status: "sent" }];
 
     const result = await queueScheduleMessagesForDepartment(department);
 
@@ -142,7 +157,7 @@ describe("queueScheduleMessagesForDepartment", () => {
     expect(insertedLogs[0].personId).toBe("p2");
   });
 
-  it("ignora pessoas sem telefone", async () => {
+  it("records missing phones as failed history", async () => {
     assignments = [
       assignment("a1", { id: "p1", name: "Ana", phone: null }),
       assignment("a2", { id: "p2", name: "Bia", phone: "11999990002" }),
@@ -150,16 +165,62 @@ describe("queueScheduleMessagesForDepartment", () => {
 
     const result = await queueScheduleMessagesForDepartment(department);
 
-    expect(result).toMatchObject({ ok: true, queued: 1, skipped: 1 });
+    expect(result).toMatchObject({ ok: true, queued: 1, skipped: 0, failed: 1, missingPhone: 1 });
+    expect(insertedLogs[0]).toMatchObject({ recipientPhone: "", status: "failed" });
   });
 
   it("não enfileira nada quando todas já receberam", async () => {
     assignments = [assignment("a1", { id: "p1", name: "Ana", phone: "11999990001" })];
-    existingLogs = [{ personId: "p1" }];
+    existingLogs = [{ personId: "p1", status: "sent" }];
 
     const result = await queueScheduleMessagesForDepartment(department);
 
     expect(result).toMatchObject({ ok: true, queued: 0, skipped: 1 });
     expect(enqueued).toHaveLength(0);
+  });
+
+  it("deduplicates delivered and read messages", async () => {
+    assignments = [
+      assignment("a1", { id: "p1", name: "Ana", phone: "11999990001" }),
+      assignment("a2", { id: "p2", name: "Bia", phone: "11999990002" }),
+    ];
+    existingLogs = [
+      { personId: "p1", status: "delivered" },
+      { personId: "p2", status: "read" },
+    ];
+
+    const result = await queueScheduleMessagesForDepartment(department);
+
+    expect(result).toMatchObject({ ok: true, queued: 0, skipped: 2, failed: 0 });
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it("allows mode all to create a new log after sent", async () => {
+    assignments = [assignment("a1", { id: "p1", name: "Ana", phone: "11999990001" })];
+    existingLogs = [{ personId: "p1", status: "sent" }];
+
+    const result = await queueScheduleMessagesForDepartment({ ...department, mode: "all" });
+
+    expect(result).toMatchObject({ ok: true, queued: 1, skipped: 0, failed: 0 });
+    expect(insertedLogs).toHaveLength(1);
+  });
+
+  it("defers the inline fallback until after the response", async () => {
+    assignments = [assignment("a1", { id: "p1", name: "Ana", phone: "11999990001" })];
+    await queueScheduleMessagesForDepartment(department);
+
+    await enqueued[0].execute(enqueued[0].job);
+
+    expect(afterCallbacks).toHaveLength(1);
+  });
+
+  it("records an unavailable WhatsApp channel as failed history", async () => {
+    assignments = [assignment("a1", { id: "p1", name: "Ana", phone: "11999990001" })];
+    evolutionConfigAvailable = false;
+
+    const result = await queueScheduleMessagesForDepartment(department);
+
+    expect(result).toMatchObject({ ok: true, queued: 0, skipped: 0, failed: 1, missingPhone: 0 });
+    expect(insertedLogs[0]).toMatchObject({ status: "failed" });
   });
 });

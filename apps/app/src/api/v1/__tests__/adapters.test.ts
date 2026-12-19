@@ -96,6 +96,19 @@ describe("Next adapter security helpers", () => {
     expect(source).toContain("toLocalJwksKeys(");
   });
 
+  it("computes plan item order in the insert and validates independent references in parallel", async () => {
+    const source = await Bun.file(new URL("../adapters/drizzle/plans.ts", import.meta.url)).text();
+    const createItem = source.slice(source.indexOf("async createItem"), source.indexOf("async updateItem"));
+
+    expect(createItem).toContain("await assertPlanRefs(organizationId, input.personId, input.songId)");
+    expect(createItem).toContain("coalesce((select max(");
+    expect(createItem).toContain(".returning()");
+    expect(createItem).not.toContain(".select({ order: schema.eventPlanItem.order })");
+    expect(source).toContain("const [personRows, songRows] = await Promise.all([");
+    expect(source).toContain("eq(schema.person.organizationId, organizationId)");
+    expect(source).toContain("eq(schema.song.organizationId, organizationId)");
+  });
+
   it("hydrates JWKS rows with row.id as kid and verifies Better Auth JWTs", async () => {
     const { publicKey, privateKey } = await generateKeyPair("EdDSA");
     const jwkWithoutKid = await exportJWK(publicKey);

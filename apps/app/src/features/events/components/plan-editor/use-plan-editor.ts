@@ -125,6 +125,28 @@ export function usePlanEditor({
 
   function handleItemSaved(savedItem: SavedPlanItem) {
     if (savedItem.id) {
+      const existingItem = items.find((item) => item.id === savedItem.id);
+      if (!existingItem) {
+        setItems((prev) => [
+          ...prev,
+          {
+            id: savedItem.id!,
+            eventId,
+            sectionId: null,
+            type: savedItem.type,
+            title: savedItem.title,
+            description: savedItem.description,
+            durationSeconds: savedItem.durationSeconds,
+            order: prev.length,
+            personId: savedItem.personId,
+            customResponsible: savedItem.customResponsible,
+            songId: savedItem.songId ?? null,
+            person: savedItem.person ?? null,
+            song: (savedItem.song as QuickDrawerSong | null | undefined) ?? null,
+          },
+        ]);
+        return;
+      }
       setItems((prev) =>
         prev.map((item) =>
           item.id === savedItem.id
@@ -232,7 +254,9 @@ export function usePlanEditor({
 
   function handleDiscardChanges() {
     if (drawerSnapshot.length > 0) {
-      setItems(drawerSnapshot);
+      const snapshotIds = new Set(drawerSnapshot.map((item) => item.id));
+      const addedSinceOpen = items.filter((item) => !snapshotIds.has(item.id));
+      setItems([...drawerSnapshot, ...addedSinceOpen]);
     }
     setHasUnsavedReorder(false);
     setShowDiscardAlert(false);

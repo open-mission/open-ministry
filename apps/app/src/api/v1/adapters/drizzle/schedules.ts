@@ -13,6 +13,7 @@ import {
 } from "@openministry/core";
 
 import { cacheInvalidateTags } from "@/lib/cache";
+import { queueScheduleMessagesForDepartment } from "@/lib/schedule-messages";
 
 async function assertOrganizationRefs(
   organizationId: string,
@@ -152,6 +153,41 @@ export function createDrizzleScheduleRepository(): ScheduleRepositoryPort {
         functionId: input.functionId,
         personId: input.personId,
       });
+      const details = await db
+        .select({
+          organizationName: schema.organization.name,
+          eventTitle: schema.event.title,
+          startsAt: schema.event.startsAt,
+          departmentName: schema.department.name,
+        })
+        .from(schema.event)
+        .innerJoin(schema.organization, eq(schema.organization.id, schema.event.organizationId))
+        .innerJoin(schema.department, eq(schema.department.id, input.departmentId))
+        .where(
+          and(
+            eq(schema.event.id, input.eventId),
+            eq(schema.event.organizationId, organizationId),
+          ),
+        )
+        .limit(1);
+      if (details[0]) {
+        try {
+          const notificationResult = await queueScheduleMessagesForDepartment({
+            organizationId,
+            churchName: details[0].organizationName,
+            event: { id: input.eventId, title: details[0].eventTitle, startsAt: details[0].startsAt },
+            departmentId: input.departmentId,
+            departmentName: details[0].departmentName,
+            actorId: null,
+            personIds: [input.personId],
+          });
+          if (!notificationResult.ok) {
+            console.error("Schedule assignment WhatsApp queue failed:", notificationResult.error);
+          }
+        } catch (error) {
+          console.error("Schedule assignment was saved but WhatsApp queueing failed:", error);
+        }
+      }
       await cacheInvalidateTags(
         `events:${organizationId}`,
         `event:${input.eventId}`,

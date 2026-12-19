@@ -264,6 +264,42 @@ describe("progressive event detail loading", () => {
     expect(dialogSource).toContain("Carregando músicas do repertório...");
     expect(dialogSource).toContain("Tentar novamente");
   });
+
+  it("resets create fields and refreshes the song catalog without racing active requests", () => {
+    const catalogSource = readFileSync(
+      join(SRC, "features/events/components/plan-editor/use-plan-catalog.ts"),
+      "utf8",
+    );
+    const dialogSource = readFileSync(
+      join(SRC, "features/events/components/plan-item-dialog.tsx"),
+      "utf8",
+    );
+    const songsHookSource = readFileSync(join(SRC, "hooks/use-songs.ts"), "utf8");
+    expect(dialogSource).toContain('mode === "create-item"');
+    expect(dialogSource).toContain('setSelectedSongId("none")');
+    expect(dialogSource).toContain('setDurationInput("5:00")');
+    expect(dialogSource).toContain('key={formInstance}');
+    expect(catalogSource).toContain('openministry:song-catalog-invalidated');
+    expect(catalogSource).toContain('if (catalogUsedRef.current) loadSongs(true)');
+    expect(catalogSource).toContain("Date.now() - songsLoadedAtRef.current >= SONGS_REVALIDATE_AFTER_MS");
+    expect(catalogSource).toContain("loadSongs(songsInvalidatedRef.current || stale)");
+    expect(catalogSource).toContain("if (songsInvalidatedRef.current) refreshSongs(true)");
+    expect(catalogSource).toContain("hasFetchedSongs ? fetchedSongs");
+    expect(catalogSource).not.toContain("createdSongs");
+    expect(catalogSource).toContain("songsInFlightRef.current ||");
+    expect(songsHookSource).toContain('new Event("openministry:song-catalog-invalidated")');
+    expect(songsHookSource).not.toContain('new CustomEvent("openministry:song-created"');
+  });
+
+  it("inserts a newly persisted plan item into the editor before route refresh", () => {
+    const editorSource = readFileSync(
+      join(SRC, "features/events/components/plan-editor/use-plan-editor.ts"),
+      "utf8",
+    );
+    expect(editorSource).toContain("const existingItem = items.find");
+    expect(editorSource).toContain("id: savedItem.id!");
+    expect(editorSource).toContain("setItems((prev) => [");
+  });
 });
 
 it("renders a direct team link from server data and isolates other sessions", () => {
