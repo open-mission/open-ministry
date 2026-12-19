@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -95,6 +96,7 @@ export function ScheduleEditor({
         onAddAssignment(assignment);
       }
 
+      invalidateEventPreview(eventId);
       const copiedCount = result.copiedCount ?? result.assignments.length;
       toast.success(
         copiedCount === 1
@@ -380,6 +382,7 @@ export function ScheduleEditor({
                               </span>
                               {canManage ? (
                                 <RemoveAssignmentButton
+                                  eventId={eventId}
                                   assignmentId={assignment.id}
                                   userName={personDisplayName(
                                     assignment.person,

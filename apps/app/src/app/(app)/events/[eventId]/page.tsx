@@ -7,48 +7,56 @@ import { Suspense, type ReactNode } from "react";
 import { ArrowLeftIcon, MapPinIcon, RepeatIcon } from "lucide-react";
 
 import { EventActionsMenu } from "@/components/events/event-actions-menu";
-import { EventTabs } from "@/components/events/event-tabs";
-import { PlanEditor } from "@/components/events/plan-editor";
 import { Badge } from "@/components/ui/badge";
-import { PageSkeleton } from "@/components/ui/loading-state";
+import {
+  EventTabs,
+  EventTeamsPanel,
+  PlanTabSkeleton,
+  TeamsTabSkeleton,
+} from "@/features/events/components/event-tabs";
+import { PlanEditor } from "@/features/events/components/plan-editor";
 import { RehearsalPanel } from "@/features/rehearsals/components/rehearsal-panel";
 import { listRehearsalRoster } from "@/features/rehearsals/services/rehearsal-roster";
 import {
   getOrSeedDepartmentAlertRules,
   getRehearsalById,
 } from "@/features/rehearsals/services/rehearsals-service";
+import { apiV1Server } from "@/lib/api-v1-server";
+import type { V1AttendanceRecord } from "@/lib/api-v1/worship-types";
+import {
+  formatDateToYYYYMMDD,
+  getPeriodFromDate,
+} from "@/lib/availability";
 import {
   listDepartmentOptions,
   listDepartmentsByIds,
 } from "@/lib/departments";
 import {
+  buildEventUnavailability,
+  type TeamAvailabilityEntry,
+} from "@/lib/event-unavailability";
+import { eventKindLabels, type EventKind } from "@/lib/event-options";
+import {
   eventDateParts,
   formatEventFullDate,
   formatEventTimeRange,
-  getEvent,
   getSeriesOccurrenceCount,
   recurrenceLabel,
   summarizeFunctionCoverage,
   toInputDate,
   toInputTime,
 } from "@/lib/events";
-import type { EventRecord } from "@/lib/events";
-import { eventKindLabels, type EventKind } from "@/lib/event-options";
+import {
+  filterEventActingDepartments,
+  getEventDetailHeader,
+  getEventPlanItems,
+  getEventScheduleAssignments,
+  type EventDetailHeaderRecord,
+} from "@/lib/events/detail-queries";
 import { requireOrganizationContext } from "@/lib/organizations";
-import {
-  formatDateToYYYYMMDD,
-  getPeriodFromDate,
-} from "@/lib/availability";
-import { listPeopleSummary } from "@/lib/people";
-import { apiV1Server } from "@/lib/api-v1-server";
-import type { V1AttendanceRecord } from "@/lib/api-v1/worship-types";
-import {
-  buildEventUnavailability,
-  type TeamAvailabilityEntry,
-} from "@/lib/event-unavailability";
-import { personDisplayImage } from "@/lib/person-format";
 import { can, canAnyDepartment } from "@/lib/permissions/service";
 import { listSongs } from "@/lib/songs";
+import EventSkeleton from "./loading";
 
 export const metadata: Metadata = {
   title: "Culto ou evento",
@@ -72,6 +80,20 @@ export default function EventPage({
   );
 }
 
+async function fetchEventUnavailabilityMap(startsAt: Date) {
+  const dateKey = formatDateToYYYYMMDD(startsAt);
+  return apiV1Server<TeamAvailabilityEntry[]>(
+    `/availability/team?from=${dateKey}&to=${dateKey}`,
+  )
+    .then((entries) =>
+      buildEventUnavailability(entries, {
+        date: dateKey,
+        period: getPeriodFromDate(startsAt),
+      }),
+    )
+    .catch(() => ({}));
+}
+
 async function EventContent({
   params,
   searchParams,
@@ -85,7 +107,7 @@ async function EventContent({
   const { organization, session, isAdmin } =
     await requireOrganizationContext();
 
-  const event = await getEvent(organization.id, eventId);
+  const event = await getEventDetailHeader(organization.id, eventId);
 
   if (!event) {
     notFound();
@@ -104,8 +126,6 @@ async function EventContent({
   if (!hasAccess) {
     notFound();
   }
-
-  const parts = eventDateParts(event.startsAt);
 
   if (isRehearsal) {
     const rehearsalDepartment = event.departments[0];
@@ -158,7 +178,7 @@ async function EventContent({
     );
     // O palco lê o cronograma do evento; ensaio sem música no cronograma não
     // tem o que abrir, então a ação do quadro D.6 fica fora.
-    const stageHref = (event.planItems ?? []).some((item) => item.song)
+    const stageHref = event.hasStageSongs
       ? `/events/${event.id}/stage`
       : null;
 
@@ -189,103 +209,10 @@ async function EventContent({
     );
   }
 
-  const [
-    canEditEvent,
-    canDeleteEvent,
-    canManagePlan,
-    departmentOptions,
-    actingDepartments,
-    people,
-    unavailablePeopleMap,
-    songs,
-    seriesOccurrences,
-  ] = await Promise.all([
-    can("agenda", "updateEvent", { eventId: event.id }),
-    can("agenda", "deleteEvent", { eventId: event.id }),
-    can("schedules", "editPlan", { eventId: event.id }),
-    listDepartmentOptions(organization.id),
-    listDepartmentsByIds(organization.id, actingDepartmentIds),
-    listPeopleSummary(organization.id),
-    apiV1Server<TeamAvailabilityEntry[]>(
-      `/availability/team?from=${formatDateToYYYYMMDD(event.startsAt)}&to=${formatDateToYYYYMMDD(event.startsAt)}`,
-    )
-      .then((entries) =>
-        buildEventUnavailability(entries, {
-          date: formatDateToYYYYMMDD(event.startsAt),
-          period: getPeriodFromDate(event.startsAt),
-        }),
-      )
-      .catch(() => ({})),
-    listSongs(organization.id),
-    event.seriesId
-      ? getSeriesOccurrenceCount(organization.id, event.seriesId)
-      : Promise.resolve(0),
-  ]);
-  const assignments = event.schedule?.assignments ?? [];
-  const departmentAssignmentCounts = assignments.reduce<Record<string, number>>(
-    (counts, assignment) => {
-      counts[assignment.departmentId] =
-        (counts[assignment.departmentId] ?? 0) + 1;
-      return counts;
-    },
-    {},
-  );
-
-  const eventFunctionIdsByDept = (event.functions ?? []).reduce<
-    Record<string, Set<string>>
-  >((acc, item) => {
-    if (!acc[item.departmentId]) {
-      acc[item.departmentId] = new Set();
-    }
-    acc[item.departmentId].add(item.functionId);
-    return acc;
-  }, {});
-
-  const eventActingDepartments = actingDepartments.map((dept) => {
-    const configuredFunctionIds = eventFunctionIdsByDept[dept.id];
-    if (configuredFunctionIds && configuredFunctionIds.size > 0) {
-      return {
-        ...dept,
-        functions: dept.functions.filter((fn) =>
-          configuredFunctionIds.has(fn.id),
-        ),
-      };
-    }
-    return dept;
-  });
-  const defaultDuration = Math.round(
-    (event.endsAt.getTime() - event.startsAt.getTime()) / 60_000,
-  );
+  const parts = eventDateParts(event.startsAt);
   const defaultTab = query.tab === "teams" ? "teams" : "order";
-
-  const actions =
-    canEditEvent || canDeleteEvent ? (
-      <EventActionsMenu
-        event={{
-          id: event.id,
-          title: event.title,
-          description: event.description,
-          kind: event.kind,
-          location: event.location,
-          seriesId: event.seriesId,
-        }}
-        departments={departmentOptions}
-        selectedDepartmentIds={actingDepartmentIds}
-        selectedFunctionIds={(event.functions ?? []).map(
-          (fn) => fn.functionId,
-        )}
-        departmentAssignmentCounts={departmentAssignmentCounts}
-        seriesOccurrences={seriesOccurrences}
-        defaultDate={toInputDate(event.startsAt)}
-        defaultTime={toInputTime(event.startsAt)}
-        defaultDuration={defaultDuration}
-        canEdit={canEditEvent}
-        canDelete={canDeleteEvent}
-      />
-    ) : null;
-
   const functionCoverage = summarizeFunctionCoverage(
-    assignments,
+    event.schedule?.assignments ?? [],
     event.functions ?? [],
   );
 
@@ -296,53 +223,201 @@ async function EventContent({
         parts={parts}
         backHref="/events"
         backLabel="Cultos e eventos"
-        actions={actions}
+        actions={
+          <Suspense fallback={null}>
+            <EventHeaderActions
+              organizationId={organization.id}
+              event={event}
+              actingDepartmentIds={actingDepartmentIds}
+            />
+          </Suspense>
+        }
         functionCoverage={functionCoverage}
       />
 
       <EventTabs
         defaultTab={defaultTab}
-        planItemsCount={event.planItems?.length ?? 0}
         eventId={event.id}
-        departments={eventActingDepartments}
-        assignments={assignments}
-        currentUserId={session.user.id}
-        isAdmin={isAdmin}
-        unavailablePeopleMap={unavailablePeopleMap}
+        planItemsCount={event.planItemsCount}
+        totalFunctions={functionCoverage.total}
+        coveredFunctions={functionCoverage.covered}
         plan={
-          <PlanEditor
-            eventId={event.id}
-            eventTitle={event.title}
-            startsAt={event.startsAt}
-            endsAt={event.endsAt}
-            planItems={event.planItems ?? []}
-            people={people.map((p) => ({
-              id: p.id,
-              name: p.name,
-              avatarUrl: personDisplayImage(p),
-            }))}
-            songs={songs.map((s) => ({
-              id: s.id,
-              title: s.title,
-              artist: s.artist,
-              tone: s.tone,
-              capo: s.capo,
-              collection: s.collection,
-              tags: s.tags,
-              lastEvent: s.usage?.lastEvent
-                ? {
-                    id: s.usage.lastEvent.eventId,
-                    title: s.usage.lastEvent.eventTitle,
-                    startsAt: s.usage.lastEvent.startsAt,
-                  }
-                : null,
-              eventCount: s.usage?.eventCount,
-            }))}
-            canManage={canManagePlan}
-          />
+          defaultTab === "order" ? (
+            <Suspense fallback={<PlanTabSkeleton />}>
+              <EventPlanSection
+                organizationId={organization.id}
+                eventId={event.id}
+                eventTitle={event.title}
+                startsAt={event.startsAt}
+                endsAt={event.endsAt}
+              />
+            </Suspense>
+          ) : null
+        }
+        teams={
+          defaultTab === "teams" ? (
+            <Suspense fallback={<TeamsTabSkeleton />}>
+              <EventTeamsSection
+                organizationId={organization.id}
+                eventId={event.id}
+                startsAt={event.startsAt}
+                actingDepartmentIds={actingDepartmentIds}
+                eventFunctions={event.functions ?? []}
+                currentUserId={session.user.id}
+                isAdmin={isAdmin}
+              />
+            </Suspense>
+          ) : null
         }
       />
     </div>
+  );
+}
+
+async function EventHeaderActions({
+  organizationId,
+  event,
+  actingDepartmentIds,
+}: {
+  organizationId: string;
+  event: EventDetailHeaderRecord;
+  actingDepartmentIds: string[];
+}) {
+  const [canEditEvent, canDeleteEvent] = await Promise.all([
+    can("agenda", "updateEvent", { eventId: event.id }),
+    can("agenda", "deleteEvent", { eventId: event.id }),
+  ]);
+
+  if (!canEditEvent && !canDeleteEvent) {
+    return null;
+  }
+
+  const [departmentOptions, seriesOccurrences] = await Promise.all([
+    canEditEvent ? listDepartmentOptions(organizationId) : Promise.resolve([]),
+    canDeleteEvent && event.seriesId
+      ? getSeriesOccurrenceCount(organizationId, event.seriesId)
+      : Promise.resolve(0),
+  ]);
+
+  const assignments = event.schedule?.assignments ?? [];
+  const departmentAssignmentCounts = assignments.reduce<Record<string, number>>(
+    (counts, assignment) => {
+      counts[assignment.departmentId] =
+        (counts[assignment.departmentId] ?? 0) + 1;
+      return counts;
+    },
+    {},
+  );
+  const defaultDuration = Math.round(
+    (event.endsAt.getTime() - event.startsAt.getTime()) / 60_000,
+  );
+
+  return (
+    <EventActionsMenu
+      event={{
+        id: event.id,
+        title: event.title,
+        description: event.description,
+        kind: event.kind,
+        location: event.location,
+        seriesId: event.seriesId,
+      }}
+      departments={departmentOptions}
+      selectedDepartmentIds={actingDepartmentIds}
+      selectedFunctionIds={(event.functions ?? []).map((fn) => fn.functionId)}
+      departmentAssignmentCounts={departmentAssignmentCounts}
+      seriesOccurrences={seriesOccurrences}
+      defaultDate={toInputDate(event.startsAt)}
+      defaultTime={toInputTime(event.startsAt)}
+      defaultDuration={defaultDuration}
+      canEdit={canEditEvent}
+      canDelete={canDeleteEvent}
+    />
+  );
+}
+
+async function EventPlanSection({
+  organizationId,
+  eventId,
+  eventTitle,
+  startsAt,
+  endsAt,
+}: {
+  organizationId: string;
+  eventId: string;
+  eventTitle: string;
+  startsAt: Date;
+  endsAt: Date;
+}) {
+  const [planItems, canManagePlan] = await Promise.all([
+    getEventPlanItems(organizationId, eventId),
+    can("schedules", "editPlan", { eventId }),
+  ]);
+
+  return (
+    <PlanEditor
+      eventId={eventId}
+      eventTitle={eventTitle}
+      startsAt={startsAt}
+      endsAt={endsAt}
+      planItems={planItems}
+      canManage={canManagePlan}
+    />
+  );
+}
+
+async function EventTeamsSection({
+  organizationId,
+  eventId,
+  startsAt,
+  actingDepartmentIds,
+  eventFunctions,
+  currentUserId,
+  isAdmin,
+}: {
+  organizationId: string;
+  eventId: string;
+  startsAt: Date;
+  actingDepartmentIds: string[];
+  eventFunctions: readonly { departmentId: string; functionId: string }[];
+  currentUserId: string;
+  isAdmin: boolean;
+}) {
+  const availabilityPromise = isAdmin
+    ? fetchEventUnavailabilityMap(startsAt)
+    : null;
+
+  const [actingDepartments, assignments] = await Promise.all([
+    listDepartmentsByIds(organizationId, actingDepartmentIds),
+    getEventScheduleAssignments(organizationId, eventId),
+  ]);
+
+  const eventActingDepartments = filterEventActingDepartments(
+    actingDepartments,
+    eventFunctions,
+  );
+
+  const canManageAnyDepartment =
+    isAdmin ||
+    eventActingDepartments.some((dept) =>
+      dept.members.some(
+        (member) => member.person?.userId === currentUserId && member.isLeader,
+      ),
+    );
+
+  const unavailablePeopleMap = canManageAnyDepartment
+    ? await (availabilityPromise ?? fetchEventUnavailabilityMap(startsAt))
+    : {};
+
+  return (
+    <EventTeamsPanel
+      eventId={eventId}
+      departments={eventActingDepartments}
+      assignments={assignments}
+      currentUserId={currentUserId}
+      isAdmin={isAdmin}
+      unavailablePeopleMap={unavailablePeopleMap}
+    />
   );
 }
 
@@ -354,7 +429,7 @@ function EventHeader({
   actions,
   functionCoverage,
 }: {
-  event: EventRecord;
+  event: EventDetailHeaderRecord;
   parts: ReturnType<typeof eventDateParts>;
   backHref: string;
   backLabel: string;
@@ -496,8 +571,4 @@ function EventHeader({
       </header>
     </div>
   );
-}
-
-function EventSkeleton() {
-  return <PageSkeleton variant="detail" label="Carregando detalhes do evento" />;
 }

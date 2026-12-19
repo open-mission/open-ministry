@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -110,6 +111,7 @@ export function ManagePlanTemplatesDialog({
         setConfirmReplaceOpen(false);
         setPendingTemplateToApply(null);
         onOpenChange(false);
+        invalidateEventPreview(eventId);
         router.refresh();
       } catch (error) {
         toastActionError({

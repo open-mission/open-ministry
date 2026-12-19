@@ -1,4 +1,4 @@
-import { and, eq, gte, ne } from "drizzle-orm";
+import { and, eq, gte, lte, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -88,19 +88,70 @@ export async function listEvents(organizationId: string, requestedLimit = 500) {
   );
 }
 
+export type CalendarEventDateRange = {
+  from?: Date;
+  to?: Date;
+};
+
+function startOfUtcDay(date: Date): Date {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate(), 0, 0, 0, 0),
+  );
+}
+
+function endOfUtcDay(date: Date): Date {
+  return new Date(
+    Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate(),
+      23,
+      59,
+      59,
+      999,
+    ),
+  );
+}
+
 /**
  * Lean event projection for the calendar: only the fields rendered in the
  * month/week views plus the acting departments, configured function IDs and
  * assignments needed to summarize schedule coverage. Avoids loading full
  * people/users for up to 500 events.
+ *
+ * When `range` is provided, the overlap filter (`endsAt >= from` and
+ * `startsAt <= to`) is pushed down to SQL and bucketed by UTC day so users
+ * viewing the same period share cache entries.
  */
-export async function listCalendarEvents(organizationId: string) {
+export async function listCalendarEvents(
+  organizationId: string,
+  range?: CalendarEventDateRange,
+) {
+  const hasFrom = Boolean(range?.from && !Number.isNaN(range.from.getTime()));
+  const hasTo = Boolean(range?.to && !Number.isNaN(range.to.getTime()));
+  const hasRange = hasFrom || hasTo;
+
+  const sqlFrom = hasFrom ? startOfUtcDay(range!.from!) : undefined;
+  const sqlTo = hasTo ? endOfUtcDay(range!.to!) : undefined;
+
+  const cacheKey = hasRange
+    ? `org:${organizationId}:events:calendar:${sqlFrom ? sqlFrom.toISOString().slice(0, 10) : "min"}:${sqlTo ? sqlTo.toISOString().slice(0, 10) : "max"}`
+    : `org:${organizationId}:events:calendar`;
+
   return remember(
-    `org:${organizationId}:events:calendar`,
+    cacheKey,
     60,
     async () => {
+      const conditions = [eq(schema.event.organizationId, organizationId)];
+      if (sqlFrom) {
+        conditions.push(gte(schema.event.endsAt, sqlFrom));
+      }
+      if (sqlTo) {
+        conditions.push(lte(schema.event.startsAt, sqlTo));
+      }
+
       return db.query.event.findMany({
-        where: eq(schema.event.organizationId, organizationId),
+        where: conditions.length === 1 ? conditions[0] : and(...conditions),
         columns: {
           id: true,
           title: true,
@@ -149,7 +200,7 @@ export async function listCalendarEvents(organizationId: string) {
           },
         },
         orderBy: (events, { asc }) => [asc(events.startsAt)],
-        limit: 500,
+        limit: hasRange ? 2000 : 500,
       });
     },
     [`events:${organizationId}`, `departments:${organizationId}`],

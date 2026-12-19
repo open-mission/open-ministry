@@ -301,4 +301,67 @@ describe("getLeaderCoverage", () => {
     expect(result.services).toHaveLength(1);
     expect(result.volunteers).toHaveLength(1);
   });
+
+  it("inicia a carga mensal antes da agenda em promessa resolver", async () => {
+    const eventsDeferred = createDeferred<LeaderEvent[]>();
+    state.members = makeMembers();
+    state.availabilityEntries = [];
+
+    const pending = getLeaderCoverage(
+      "org-1",
+      { isAdmin: true, ledDepartmentIds: [] },
+      { upcomingEvents: eventsDeferred.promise as never },
+    );
+
+    expect(state.loadRowsCalls).toBe(1);
+    expect(state.membersCalls).toBe(0);
+    expect(state.availabilityCalls).toHaveLength(0);
+
+    eventsDeferred.resolve([makeEvent()]);
+
+    const result = await pending;
+
+    expect(state.membersCalls).toBe(1);
+    expect(state.availabilityCalls).toHaveLength(1);
+    expect(result.services).toHaveLength(1);
+    expect(result.volunteers).toHaveLength(1);
+  });
+
+  it("não consulta membros nem carga mensal quando a agenda não tem departamentos", async () => {
+    const eventWithoutDepartments: LeaderEvent = {
+      ...makeEvent(),
+      departments: [],
+      functions: [],
+      schedule: { assignments: [] },
+    };
+
+    const result = await getLeaderCoverage(
+      "org-1",
+      { isAdmin: true, ledDepartmentIds: [] },
+      { upcomingEvents: [eventWithoutDepartments] as never },
+    );
+
+    expect(state.loadRowsCalls).toBe(0);
+    expect(state.membersCalls).toBe(0);
+    expect(result.volunteers).toEqual([]);
+    expect(result.services[0]).toMatchObject({
+      total: 0,
+      filled: 0,
+      open: 0,
+      openSlots: [],
+    });
+  });
+
+  it("ignora eventos fora dos departamentos liderados sem buscar cobertura", async () => {
+    const result = await getLeaderCoverage(
+      "org-1",
+      { isAdmin: false, ledDepartmentIds: [] },
+      { upcomingEvents: [makeEvent()] as never },
+    );
+
+    expect(state.loadRowsCalls).toBe(0);
+    expect(state.membersCalls).toBe(0);
+    expect(state.availabilityCalls).toHaveLength(0);
+    expect(result).toEqual({ services: [], volunteers: [] });
+  });
 });

@@ -1,7 +1,48 @@
 import type { QuickDrawerSong } from "@/components/songs/song-quick-drawer";
-import type { PersonOption, SongOption } from "../plan-item-dialog";
 
-export type { PersonOption };
+export type PersonOption = {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+};
+
+export type SongOption = {
+  id: string;
+  title: string;
+  artist?: string | null;
+  tone?: string | null;
+  capo?: number | null;
+  bpm?: number | null;
+  timeSignature?: string | null;
+  chords?: string | null;
+  lyrics?: string | null;
+  youtubeUrl?: string | null;
+  youtubeMusicUrl?: string | null;
+  spotifyUrl?: string | null;
+  collection?: string | null;
+  tags?: string[] | null;
+  lastEvent?: {
+    id: string;
+    title: string;
+    startsAt: Date | string;
+  } | null;
+  eventCount?: number;
+};
+
+export type PlanCatalogState = {
+  people: PersonOption[];
+  songs: SongOption[];
+  isLoadingPeople: boolean;
+  isLoadingSongs: boolean;
+  hasLoadedPeople: boolean;
+  hasLoadedSongs: boolean;
+  peopleError: string | null;
+  songsError: string | null;
+  songsForbidden: boolean;
+  ensureLoaded: () => void;
+  retryPeople: () => void;
+  retrySongs: () => void;
+};
 
 export type RawPlanItem = {
   id: string;
@@ -30,7 +71,7 @@ export type PlanEditorProps = {
   startsAt: Date;
   endsAt: Date;
   planItems: RawPlanItem[];
-  people: PersonOption[];
+  people?: PersonOption[];
   songs?: SongOption[];
   canManage: boolean;
 };

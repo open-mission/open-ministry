@@ -12,6 +12,24 @@ export function createInMemoryEventRepository(): EventRepositoryPort {
     events.find((item) => item.organizationId === organizationId && item.id === eventId);
 
   return {
+    async findPreview(organizationId, eventId) {
+      const event = scoped(organizationId, eventId);
+      if (!event) return null;
+      return {
+        id: event.id,
+        organizationId,
+        title: event.title,
+        description: event.description,
+        kind: event.kind,
+        location: event.location,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        departments: [],
+        functionRequirements: [],
+        assignments: [],
+        planItems: [],
+      };
+    },
     async list(organizationId, filter) {
       let rows = events.filter((item) => item.organizationId === organizationId);
       if (filter.from) rows = rows.filter((item) => item.endsAt >= (filter.from as Date));

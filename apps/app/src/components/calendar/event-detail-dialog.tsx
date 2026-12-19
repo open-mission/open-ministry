@@ -17,10 +17,9 @@ import {
   UsersIcon,
 } from "lucide-react";
 
-import { getCalendarEventPreviewAction } from "@/app/actions/calendar";
+import { ApiV1Error } from "@/lib/api-v1/client";
 import {
-  CALENDAR_EVENT_PREVIEW_STALE_TIME,
-  getCalendarEventPreviewQueryKey,
+  previewOptions,
   getCalendarPreviewEventId,
 } from "@/components/calendar/calendar-event-preview-query";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +64,7 @@ import {
 import { cn } from "@/lib/utils";
 
 type EventPreviewSheetProps = {
+  previewScope: string;
   item: CalendarItem | null;
   open: boolean;
   timeZone?: string | null;
@@ -243,6 +243,7 @@ export function DepartmentScheduleCollapsible({
 }
 
 export function EventPreviewSheet({
+  previewScope,
   item,
   open,
   timeZone,
@@ -251,18 +252,17 @@ export function EventPreviewSheet({
   const isMobile = useIsMobile();
   const eventId = getCalendarPreviewEventId(item);
 
-  const { data: preview, isPending } = useQuery({
-    queryKey: getCalendarEventPreviewQueryKey(eventId ?? "__none__"),
-    queryFn: () => getCalendarEventPreviewAction(eventId!),
-    enabled: Boolean(open && eventId),
-    staleTime: CALENDAR_EVENT_PREVIEW_STALE_TIME,
+  const { data: preview, isPending, error, refetch, isFetching, isPaused } = useQuery({
+    ...previewOptions(previewScope, eventId ?? ""),
+    enabled: Boolean(open && eventId && previewScope),
   });
 
   if (!item) return null;
 
-  const isLoadingPreview = Boolean(open && eventId && isPending);
+  const isLoadingPreview = Boolean(open && eventId && isPending && !isPaused);
+  const denied = error instanceof ApiV1Error && [401, 403, 404].includes(error.status);
   const effectivePreview =
-    preview && eventId && preview.eventId === eventId ? preview : null;
+    !denied && preview && eventId && preview.eventId === eventId ? preview : null;
 
   const formattedDate = capitalizeFirst(
     formatCalendarDate(item.startsAt, "EEEE, dd 'de' MMMM 'de' yyyy", {
@@ -357,6 +357,20 @@ export function EventPreviewSheet({
           </div>
         ) : null}
       </div>
+
+      {eventId && (error || isPaused) ? (
+        <div role="status" className="space-y-2">
+          <p>{denied ? "Detalhes indisponíveis." : isPaused
+            ? "Sem conexão. Os detalhes serão atualizados quando a rede voltar."
+            : "Não foi possível atualizar os detalhes."}</p>
+          {!denied && !isPaused ? (
+            <Button type="button" variant="outline" className="min-h-[44px]"
+              disabled={isFetching} onClick={() => void refetch()}>
+              Tentar novamente
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Loading skeleton para detalhes completos */}
       {isLoadingPreview ? (

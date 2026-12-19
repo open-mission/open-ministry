@@ -28,7 +28,7 @@ type CalendarAgendaViewProps = {
   items: CalendarItem[];
   timeZone?: string | null;
   onSelectItem: (item: CalendarItem) => void;
-  onPrefetchItem?: (item: CalendarItem) => void;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
   onToday: () => void;
 };
 
@@ -158,6 +158,8 @@ export function CalendarAgendaView({
                       type="button"
                       onClick={() => onSelectItem(item)}
                       onMouseEnter={() => onPrefetchItem?.(item)}
+                      onMouseLeave={() => onPrefetchItem?.(null)}
+                      onBlur={() => onPrefetchItem?.(null)}
                       onFocus={() => onPrefetchItem?.(item)}
                       aria-label={`Abrir detalhes de ${item.title}`}
                       className="min-w-0 flex-1 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"

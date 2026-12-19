@@ -6,13 +6,14 @@ import { CheckCircle2Icon, WifiOffIcon } from "lucide-react";
 import { OfflineViewerDialog } from "@/components/offline/offline-viewer-dialog";
 import { useOfflineSync } from "@/components/offline/use-offline-sync";
 import { Button } from "@/components/ui/button";
+import type { OfflineIdentity } from "@/lib/offline-cache";
 
-export function OfflineBanner() {
+export function OfflineBanner({ identity }: { identity: OfflineIdentity }) {
   // The banner is mounted on every dashboard page. Syncing the full offline
   // bundle here would add a heavy request to every navigation, so the initial
   // sync is reserved for the settings card and the user's explicit actions.
   const { isOnline, offlineData, isSyncing, syncNow, hasCachedData } =
-    useOfflineSync({ autoSync: false });
+    useOfflineSync(identity, { autoSync: false });
   const [showRestoredNotice, setShowRestoredNotice] = useState(false);
 
   useEffect(() => {

@@ -11,7 +11,7 @@ import {
   UserRoundIcon,
 } from "lucide-react";
 
-import { signOutAction } from "@/app/actions/auth";
+import { SignOutWithOfflineClear } from "@/components/auth/sign-out-with-offline-clear";
 import { AcceptInvitationForm } from "@/components/auth/accept-invitation-form";
 import { OpenMinistrySymbol } from "@/components/brand/openministry-logo";
 import { Button } from "@/components/ui/button";
@@ -112,16 +112,9 @@ async function InvitationContent({ params }: InvitationPageProps) {
         )}, mas você está conectado como ${session.user.email}.`}
       >
         <div className="space-y-3">
-          <form action={signOutAction}>
-            <input
-              type="hidden"
-              name="redirectTo"
-              value={withRedirect("/login", invitePath)}
-            />
-            <Button type="submit" className="h-10 w-full" size="lg">
-              Sair e usar outra conta
-            </Button>
-          </form>
+          <SignOutWithOfflineClear
+            redirectTo={withRedirect("/login", invitePath)}
+          />
           <Button asChild variant="outline" className="h-10 w-full" size="lg">
             <Link href="/">Ir para meu painel</Link>
           </Button>

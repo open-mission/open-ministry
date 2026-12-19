@@ -18,8 +18,7 @@ export function PlanEditorHeader({
   const {
     eventId,
     eventTitle,
-    people,
-    songs,
+    catalog,
     canManage,
     computedItems,
     totalPlanSeconds,
@@ -62,14 +61,12 @@ export function PlanEditorHeader({
         <div className="hidden sm:flex flex-wrap items-center gap-2">
           <PlanItemDialog
             eventId={eventId}
-            people={people}
-            songs={songs}
+            catalog={catalog}
             mode="create-header"
           />
           <PlanItemDialog
             eventId={eventId}
-            people={people}
-            songs={songs}
+            catalog={catalog}
             mode="create-item"
           />
 

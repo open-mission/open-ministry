@@ -145,6 +145,63 @@ describe("#58 calendar, grants and job retry contracts", () => {
     expect((await app.request("/calendar")).status).toBe(403);
   });
 
+  it("forwards range and agenda view to the repository adapter and handles date-only bounds", async () => {
+    const receivedRanges: Array<unknown> = [];
+    const clock = new FixedClock(now);
+    const deps = createAppDeps({
+      clock,
+      calendar: {
+        async getBundle(_actor, range) {
+          receivedRanges.push(range);
+          return {
+            items: [
+              {
+                id: "event-end-of-day",
+                type: "event" as const,
+                title: "Vigília",
+                startsAt: "2026-06-30T22:00:00.000Z",
+                endsAt: "2026-06-30T23:30:00.000Z",
+                allDay: false,
+                color: "primary" as const,
+              },
+              {
+                id: "event-july",
+                type: "event" as const,
+                title: "Culto de julho",
+                startsAt: "2026-07-01T18:00:00.000Z",
+                endsAt: "2026-07-01T20:00:00.000Z",
+                allDay: false,
+                color: "primary" as const,
+              },
+            ],
+            preferences: { weekStartsOn: 0, timezone: "America/Sao_Paulo" },
+            canViewTeamAvailability: false,
+          };
+        },
+      },
+    });
+
+    const app = createApiApp(deps, {
+      resolver: {
+        async resolve() {
+          return { actor: member, platformRole: "user", platformStatements: [] };
+        },
+      },
+    });
+
+    const res = await body(
+      await app.request("/calendar?from=2026-06-01&to=2026-06-30&view=agenda"),
+    );
+    expect(receivedRanges[0]).toEqual({
+      from: "2026-06-01",
+      to: "2026-06-30",
+      view: "agenda",
+    });
+    expect(res.data.items.map((item: any) => item.id)).toEqual([
+      "event-end-of-day",
+    ]);
+  });
+
   it("scopes department grants to admins and the department leader", async () => {
     const { app, deps, as } = setup();
     const department = await deps.departments.create("org-1", { name: "Louvor" });

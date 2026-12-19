@@ -28,6 +28,7 @@ import {
 import type { CalendarPreferences } from "@/lib/calendar";
 import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 import type { DepartmentNomenclature } from "@/lib/church";
+import type { OfflineIdentity } from "@/lib/offline-cache";
 
 import type { MobileSettingsSection, SettingsViewProps } from "./types";
 
@@ -50,6 +51,7 @@ type MobileSettingsDetailProps = {
   section: MobileSettingsSection;
   onBack: () => void;
   organization: SettingsViewProps["organization"];
+  offlineIdentity: OfflineIdentity;
   isAdmin: boolean;
   userData: SettingsViewProps["userData"];
   calendarPreferences: CalendarPreferences;
@@ -68,6 +70,7 @@ function renderMobileSectionContent(
   section: MobileSettingsSection,
   {
     organization,
+    offlineIdentity,
     isAdmin,
     userData,
     calendarPreferences,
@@ -100,7 +103,7 @@ function renderMobileSectionContent(
       return (
         <div className="space-y-6">
           <PwaInstallCard />
-          <OfflineCacheCard />
+          <OfflineCacheCard identity={offlineIdentity} />
         </div>
       );
     case "security":

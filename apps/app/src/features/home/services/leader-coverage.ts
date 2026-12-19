@@ -75,24 +75,14 @@ async function loadTeamAvailability(services: LeaderService[]) {
 
 type UpcomingEvents = Awaited<ReturnType<typeof listUpcomingEvents>>;
 
-/**
- * Dados da "Visão do Líder" da Home (quadro `1.2`).
- *
- * Monta, para os próximos encontros dos departamentos que a pessoa lidera:
- * cobertura por função, quem já está escalado e quem avisou que não pode.
- * A escalação em si continua na server action `saveScheduleAssignmentAction`.
- */
-export async function getLeaderCoverage(
-  organizationId: string,
-  actor: { isAdmin: boolean; ledDepartmentIds: string[] },
-  options?: { upcomingEvents?: UpcomingEvents },
-): Promise<LeaderCoverageData> {
-  const departmentScope = actor.isAdmin ? null : new Set(actor.ledDepartmentIds);
-  const { start, end } = monthBounds();
+type MonthAssignmentRow = { personId: string; startsAt: Date };
 
-  // A carga mensal de escalas não depende da agenda: começa junto com a
-  // leitura dos eventos para não virar mais uma ida ao banco em série.
-  const loadRowsPromise = db
+function queryMonthAssignments(
+  organizationId: string,
+  start: Date,
+  end: Date,
+) {
+  return db
     .select({
       personId: schema.scheduleAssignment.personId,
       startsAt: schema.event.startsAt,
@@ -110,10 +100,41 @@ export async function getLeaderCoverage(
         lt(schema.event.startsAt, end),
       ),
     );
+}
 
-  const upcomingEvents =
-    options?.upcomingEvents ??
-    (await listUpcomingEvents(organizationId, 12));
+/**
+ * Dados da "Visão do Líder" da Home (quadro `1.2`).
+ *
+ * Monta, para os próximos encontros dos departamentos que a pessoa lidera:
+ * cobertura por função, quem já está escalado e quem avisou que não pode.
+ * A escalação em si continua na server action `saveScheduleAssignmentAction`.
+ */
+export async function getLeaderCoverage(
+  organizationId: string,
+  actor: { isAdmin: boolean; ledDepartmentIds: string[] },
+  options?: { upcomingEvents?: UpcomingEvents | Promise<UpcomingEvents> },
+): Promise<LeaderCoverageData> {
+  const departmentScope = actor.isAdmin ? null : new Set(actor.ledDepartmentIds);
+  const { start, end } = monthBounds();
+
+  const providedEvents = options?.upcomingEvents;
+  const providedIsPromise =
+    providedEvents !== undefined &&
+    typeof (providedEvents as PromiseLike<UpcomingEvents>).then === "function";
+
+  let upcomingEvents: UpcomingEvents;
+  let earlyLoadRows: ReturnType<typeof queryMonthAssignments> | null = null;
+
+  if (providedEvents !== undefined && !providedIsPromise) {
+    upcomingEvents = providedEvents as UpcomingEvents;
+  } else {
+    // A carga mensal não depende da agenda: começa junto com a leitura dos
+    // eventos. Se a agenda não citar nenhum departamento, o resultado é
+    // descartado sem bloquear a resposta.
+    earlyLoadRows = queryMonthAssignments(organizationId, start, end);
+    void Promise.resolve(earlyLoadRows).catch(() => {});
+    upcomingEvents = await (providedEvents ?? listUpcomingEvents(organizationId, 12));
+  }
 
   const events = upcomingEvents.filter((event) => {
     if (event.kind === "rehearsal") return false;
@@ -193,6 +214,10 @@ export async function getLeaderCoverage(
       ? Promise.resolve([])
       : queryCoverageMembers(departmentIds);
   const availabilityPromise = loadTeamAvailability(services);
+  const loadRowsPromise: Promise<MonthAssignmentRow[]> =
+    departmentIds.length === 0
+      ? Promise.resolve([])
+      : (earlyLoadRows ?? queryMonthAssignments(organizationId, start, end));
 
   const [loadRows, members, entries] = await Promise.all([
     loadRowsPromise,

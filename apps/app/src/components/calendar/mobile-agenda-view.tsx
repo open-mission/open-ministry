@@ -76,6 +76,7 @@ type MobileAgendaViewProps = {
   onToday: () => void;
   onSelectDate: (date: Date) => void;
   onSelectMonth: (date: Date) => void;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
   onSelectItem: (item: CalendarItem) => void;
   onExport: () => void;
 };
@@ -179,10 +180,12 @@ function toCalendarNoon(day: Date, dayKey: string, timeZone?: string | null): Da
 function AgendaEventCard({
   item,
   timeZone,
+  onPrefetchItem,
   onSelect,
 }: {
   item: CalendarItem;
   timeZone?: string | null;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
   onSelect: (item: CalendarItem) => void;
 }) {
   const timeLabel = calendarTimeLabel(item.startsAt, timeZone);
@@ -192,6 +195,8 @@ function AgendaEventCard({
   return (
     <button
       type="button"
+      onPointerDown={() => onPrefetchItem?.(item)}
+      onPointerCancel={() => onPrefetchItem?.(null)}
       onClick={() => onSelect(item)}
       aria-label={`Abrir detalhes de ${item.title}`}
       className="flex min-h-18.5 w-full items-center gap-2.5 rounded-xl border bg-card px-3 py-2.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.99]"
@@ -250,6 +255,7 @@ export function MobileAgendaView({
   onToday,
   onSelectDate,
   onSelectMonth,
+  onPrefetchItem,
   onSelectItem,
   onExport,
 }: MobileAgendaViewProps) {
@@ -575,6 +581,7 @@ export function MobileAgendaView({
                         key={item.id}
                         item={item}
                         timeZone={timeZone}
+                        onPrefetchItem={onPrefetchItem}
                         onSelect={onSelectItem}
                       />
                     ))}
@@ -691,6 +698,7 @@ export function MobileAgendaView({
                             key={item.id}
                             item={item}
                             timeZone={timeZone}
+                            onPrefetchItem={onPrefetchItem}
                             onSelect={onSelectItem}
                           />
                         ))}
@@ -801,6 +809,8 @@ export function MobileAgendaView({
                       <button
                         key={item.id}
                         type="button"
+                        onPointerDown={() => onPrefetchItem?.(item)}
+                        onPointerCancel={() => onPrefetchItem?.(null)}
                         onClick={() => onSelectItem(item)}
                         aria-label={`Abrir detalhes de ${item.title}`}
                         className="flex min-h-11 w-full items-center gap-2 rounded-xl border bg-card px-2.5 py-2 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

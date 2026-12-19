@@ -22,6 +22,12 @@ const { SettingsView } = await import(
 
 function buildProps(overrides: Partial<SettingsViewProps> = {}): SettingsViewProps {
   return {
+    offlineIdentity: {
+      userId: "user-1",
+      organizationId: "org-1",
+      sessionId: "session-1",
+      impersonating: false,
+    },
     organization: {
       id: "org-1",
       name: "Igreja Esperança Central",

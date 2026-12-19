@@ -248,9 +248,24 @@
       }
 
       try {
-        const raw = localStorage.getItem('openministry_offline_bundle');
+        const raw = localStorage.getItem('openministry_offline_bundle_v2');
         if (raw) {
-          const bundle = JSON.parse(raw);
+          const stored = JSON.parse(raw);
+          const activeIdentity = localStorage.getItem('openministry_offline_identity_v2');
+          if (
+            !stored ||
+            !stored.payload ||
+            typeof stored.expiresAt !== 'number' ||
+            stored.expiresAt <= Date.now() ||
+            !stored.identityKey ||
+            stored.identityKey !== activeIdentity
+          ) {
+            localStorage.removeItem('openministry_offline_bundle_v2');
+            localStorage.removeItem('openministry_offline_identity_v2');
+            localStorage.removeItem('openministry_offline_last_sync_v2');
+            throw new Error('O cache offline expirou ou pertence a outra sessão.');
+          }
+          const bundle = stored.payload;
           document.getElementById('cached-section').classList.remove('hidden');
           document.getElementById('subtitle-text').textContent = 
             'Igreja: ' + (bundle.user?.organizationName || 'OpenMinistry') + ' • ' + (bundle.user?.name || 'Membro');
