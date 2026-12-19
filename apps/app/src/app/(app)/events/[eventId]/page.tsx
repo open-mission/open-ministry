@@ -1,3 +1,4 @@
+import { trackModuleLoad } from "@/lib/telemetry/module-load";
 import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
 import type { EventTeamsData } from "@openministry/core";
 import { teamKey, teamPath, type TeamScope } from "@/features/events/components/event-team-query";
@@ -112,6 +113,7 @@ async function EventContent({
     notFound();
   }
 
+  await trackModuleLoad("events");
   if (isRehearsal) {
     const rehearsalDepartment = event.departments[0];
 

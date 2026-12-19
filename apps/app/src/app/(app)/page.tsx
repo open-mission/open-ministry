@@ -1,3 +1,4 @@
+import { trackModuleLoad } from "@/lib/telemetry/module-load";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -47,6 +48,7 @@ async function HomeContent() {
   await connection();
 
   const { organization, session, isAdmin } = await requireOrganizationContext();
+  await trackModuleLoad("home");
   const today = getTodayInSaoPaulo();
   const greeting = getHomeGreeting();
   const dateLabel = formatHomeDateLabel();
