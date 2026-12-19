@@ -11,7 +11,7 @@ export async function listUpcomingEvents(organizationId: string, limit = 12) {
   const cutoff = new Date(Date.now() - 4 * 60 * 60 * 1000);
 
   return remember(
-    `org:${organizationId}:events:upcoming:${limit}`,
+    `org:${organizationId}:events:upcoming:summary:${limit}`,
     60,
     async () => {
       return db.query.event.findMany({
@@ -19,22 +19,25 @@ export async function listUpcomingEvents(organizationId: string, limit = 12) {
           eq(schema.event.organizationId, organizationId),
           gte(schema.event.endsAt, cutoff),
         ),
+        columns: {
+          id: true, kind: true, title: true, location: true, startsAt: true, endsAt: true,
+        },
         with: {
           departments: {
+            columns: { departmentId: true },
             with: {
               department: {
-                with: { functions: true },
+                columns: { name: true },
+                with: { functions: { columns: { id: true, name: true } } },
               },
             },
           },
-          functions: true,
+          functions: { columns: { departmentId: true, functionId: true } },
           schedule: {
+            columns: { id: true },
             with: {
               assignments: {
-                with: {
-                  person: { with: { user: true } },
-                  function: true,
-                },
+                columns: { personId: true, departmentId: true, functionId: true },
               },
             },
           },

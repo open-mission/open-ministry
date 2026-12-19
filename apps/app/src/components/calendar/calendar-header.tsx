@@ -56,6 +56,9 @@ type CalendarHeaderProps = {
   onDepartmentChange: (departmentId: string) => void;
   onPrev: () => void;
   onNext: () => void;
+  onPrefetchPrev?: () => void;
+  onPrefetchNext?: () => void;
+  onCancelPrefetch?: () => void;
   onToday: () => void;
   onExport: () => void;
 };
@@ -238,6 +241,9 @@ export function CalendarHeader({
   onDepartmentChange,
   onPrev,
   onNext,
+  onPrefetchPrev,
+  onPrefetchNext,
+  onCancelPrefetch,
   onToday,
   onExport,
 }: CalendarHeaderProps) {
@@ -328,6 +334,10 @@ export function CalendarHeader({
         variant="outline"
         size="icon"
         onClick={onPrev}
+        onMouseEnter={() => onPrefetchPrev?.()}
+        onMouseLeave={() => onCancelPrefetch?.()}
+        onFocus={() => onPrefetchPrev?.()}
+        onBlur={() => onCancelPrefetch?.()}
         aria-label="Período anterior"
         className="size-9 rounded-xl bg-card"
       >
@@ -345,6 +355,10 @@ export function CalendarHeader({
         variant="outline"
         size="icon"
         onClick={onNext}
+        onMouseEnter={() => onPrefetchNext?.()}
+        onMouseLeave={() => onCancelPrefetch?.()}
+        onFocus={() => onPrefetchNext?.()}
+        onBlur={() => onCancelPrefetch?.()}
         aria-label="Próximo período"
         className="size-9 rounded-xl bg-card"
       >

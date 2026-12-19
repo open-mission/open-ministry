@@ -8,11 +8,8 @@ import { ClipboardListIcon } from "lucide-react";
 
 import { MemberSchedules } from "@/components/app/member-schedules";
 import { PageInfo } from "@/components/app/page-info";
-import { DepartmentCoverageBoard } from "@/components/events/department-coverage";
-import { EventFilters } from "@/components/events/event-filters";
-import { PastEventsSheet } from "@/components/events/past-events-sheet";
-import { ScheduleList } from "@/components/events/schedule-list";
-import { SchedulesGrid } from "@/components/schedules/schedules-grid";
+import { projectScheduleSummaries } from "@/components/schedules/schedule-summary";
+import { SchedulesResults } from "@/components/schedules/schedules-results";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -22,10 +19,7 @@ import {
 import { listDepartments } from "@/lib/departments";
 import {
   buildDepartmentCoverage,
-  coverageCounts,
-  filterEvents,
   listEvents,
-  parseCoverageFilter,
   splitEvents,
 } from "@/lib/events";
 import { requireOrganizationContext } from "@/lib/organizations";
@@ -36,37 +30,21 @@ export const metadata: Metadata = {
   title: "Escalas",
 };
 
-type SchedulesSearchParams = {
-  coverage?: string;
-  department?: string;
-  q?: string;
-};
-
-export default function SchedulesPage({
-  searchParams,
-}: {
-  searchParams: Promise<SchedulesSearchParams>;
-}) {
+export default function SchedulesPage() {
   return (
     <Suspense fallback={<SchedulesSkeleton />}>
-      <SchedulesContent searchParams={searchParams} />
+      <SchedulesContent />
     </Suspense>
   );
 }
 
-async function SchedulesContent({
-  searchParams,
-}: {
-  searchParams: Promise<SchedulesSearchParams>;
-}) {
+async function SchedulesContent() {
   await connection();
 
-  const [params, { organization, session, isAdmin }, hasAccess] =
-    await Promise.all([
-      searchParams,
-      requireOrganizationContext(),
-      can("schedules", "read"),
-    ]);
+  const [{ organization, session, isAdmin }, hasAccess] = await Promise.all([
+    requireOrganizationContext(),
+    can("schedules", "read"),
+  ]);
   if (!hasAccess) {
     return (
       <div className="mx-auto flex w-full max-w-4xl flex-col items-center justify-center gap-4 py-16 text-center">
@@ -110,18 +88,9 @@ async function SchedulesContent({
     id: department.id,
     name: department.name,
   }));
-  const coverage =
-    parseCoverageFilter(params.coverage) ?? ("attention" as const);
-  const departmentId =
-    typeof params.department === "string" ? params.department : undefined;
-  const query = typeof params.q === "string" ? params.q : undefined;
-  const counts = coverageCounts(upcoming);
-  const filteredUpcoming = filterEvents(upcoming, {
-    coverage,
-    departmentId,
-    query,
-  });
   const coverageBoard = buildDepartmentCoverage(upcoming, departmentOptions);
+  const projectedUpcoming = projectScheduleSummaries(upcoming);
+  const projectedPast = projectScheduleSummaries(past);
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8 min-w-0">
@@ -170,80 +139,12 @@ async function SchedulesContent({
           </Button>
         </div>
       ) : (
-        <>
-          <div className="hidden md:block">
-            <SchedulesGrid events={filteredUpcoming} />
-          </div>
-
-          <DepartmentCoverageBoard
-            departments={coverageBoard}
-            eventsCount={upcoming.length}
-          />
-
-          <section className="space-y-4">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <h2 className="font-heading text-2xl tracking-tight">
-                  Próximas escalas
-                </h2>
-                <p className="text-xs text-muted-foreground">
-                  {upcoming.length === 0
-                    ? "nenhum encontro futuro"
-                    : filteredUpcoming.length === upcoming.length
-                      ? upcoming.length === 1
-                        ? "1 encontro futuro"
-                        : `${upcoming.length} encontros futuros`
-                      : `${filteredUpcoming.length} de ${upcoming.length} encontros`}
-                </p>
-              </div>
-
-              <PastEventsSheet count={past.length}>
-                <ScheduleList events={past} past />
-              </PastEventsSheet>
-            </div>
-
-            <EventFilters
-              coverage={coverage}
-              departmentId={departmentId}
-              query={query}
-              departments={departmentOptions}
-              counts={counts}
-              searchPlaceholder="Buscar escala por encontro"
-            />
-
-            {upcoming.length === 0 ? (
-              <div className="rounded-xl border border-dashed px-6 py-10 text-center">
-                <p className="text-sm font-medium">
-                  Nenhum encontro futuro publicado
-                </p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Quando um culto ou evento for marcado, as próximas escalas
-                  aparecem aqui.
-                </p>
-              </div>
-            ) : filteredUpcoming.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center">
-                <p className="text-sm font-medium">
-                  Nenhuma escala com estes filtros
-                </p>
-                <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-                  {coverage === "attention"
-                    ? "Todas as escalas dos próximos encontros estão completas."
-                    : "Ajuste a busca ou o departamento para ver outras escalas."}
-                </p>
-                {coverage !== "all" || departmentId || query ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/schedules?coverage=all">
-                      Ver todas as escalas
-                    </Link>
-                  </Button>
-                ) : null}
-              </div>
-            ) : (
-              <ScheduleList events={filteredUpcoming} />
-            )}
-          </section>
-        </>
+        <SchedulesResults
+          upcoming={projectedUpcoming}
+          past={projectedPast}
+          departments={departmentOptions}
+          coverageBoard={coverageBoard}
+        />
       )}
     </div>
   );

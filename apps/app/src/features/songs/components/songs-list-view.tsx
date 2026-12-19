@@ -25,6 +25,7 @@ import { RehearsalArt } from "@/components/home/illustrations";
 import { Button } from "@/components/ui/button";
 import { toastActionError } from "@/components/ui/feedback-toast";
 import { songKeys, useSongsQuery } from "@/hooks/use-songs";
+import { useSongsQueryScope } from "@/hooks/songs-query-scope";
 import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import { reorderSongsV1 } from "@/lib/api-v1/songs-endpoints";
 import {
@@ -71,6 +72,7 @@ export function SongsListView({
   canReorder = false,
   nextSetlist = null,
 }: SongsListViewProps) {
+  const scope = useSongsQueryScope();
   const { data } = useSongsQuery({
     initialData: { songs: initialSongs, collections: existingCollections },
   });
@@ -254,7 +256,9 @@ export function SongsListView({
 
     try {
       await reorderSongsV1(nextOrder);
-      await queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      await queryClient.invalidateQueries({
+        queryKey: songKeys.lists(scope),
+      });
       toast.success("Ordem do repertório salva.");
     } catch (error) {
       toastActionError({

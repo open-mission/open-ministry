@@ -30,6 +30,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { songKeys } from "@/hooks/use-songs";
+import { useSongsQueryScope } from "@/hooks/songs-query-scope";
 import { formatDate } from "@/lib/format";
 import { isStreamingSearchUrl } from "@/lib/music/lyrics-service";
 import type { SongRecord, SongWithUsage } from "@/lib/songs";
@@ -60,6 +61,7 @@ export function SongCard({
   onSongDeleted,
 }: SongCardProps) {
   const queryClient = useQueryClient();
+  const scope = useSongsQueryScope();
   const [isAddingToPlan, startAddingToPlan] = useTransition();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -105,9 +107,9 @@ export function SongCard({
         `“${song.title}” adicionada ao cronograma de ${result.eventTitle}.`,
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: songKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: songKeys.lists(scope) }),
         queryClient.invalidateQueries({
-          queryKey: songKeys.detail(song.id),
+          queryKey: songKeys.detail(scope, song.id),
         }),
       ]);
     });
@@ -121,7 +123,6 @@ export function SongCard({
           {dragHandle}
           <Link
             href={`/songs/${song.id}`}
-            prefetch={true}
             className="min-w-0 flex-1 rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring group-hover:text-primary"
           >
             <h3 className="truncate text-sm font-semibold tracking-tight text-foreground">

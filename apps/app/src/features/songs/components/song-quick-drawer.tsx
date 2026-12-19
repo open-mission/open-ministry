@@ -217,7 +217,7 @@ export function SongQuickDrawer({
 
         <DrawerFooter className="flex flex-col-reverse gap-2 border-t bg-popover px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <Button variant="outline" size="sm" className="min-h-11" asChild>
-            <Link href={`/songs/${song.id}`} prefetch={true}>
+            <Link href={`/songs/${song.id}`}>
               Ver página completa da música ›
             </Link>
           </Button>

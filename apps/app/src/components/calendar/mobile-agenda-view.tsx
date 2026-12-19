@@ -73,6 +73,9 @@ type MobileAgendaViewProps = {
   onResetFilters: () => void;
   onPrev: () => void;
   onNext: () => void;
+  onPrefetchPrev?: () => void;
+  onPrefetchNext?: () => void;
+  onCancelPrefetch?: () => void;
   onToday: () => void;
   onSelectDate: (date: Date) => void;
   onSelectMonth: (date: Date) => void;
@@ -252,6 +255,9 @@ export function MobileAgendaView({
   onResetFilters,
   onPrev,
   onNext,
+  onPrefetchPrev,
+  onPrefetchNext,
+  onCancelPrefetch,
   onToday,
   onSelectDate,
   onSelectMonth,
@@ -481,6 +487,10 @@ export function MobileAgendaView({
                 variant="outline"
                 size="icon"
                 onClick={onPrev}
+                onMouseEnter={() => onPrefetchPrev?.()}
+                onMouseLeave={() => onCancelPrefetch?.()}
+                onFocus={() => onPrefetchPrev?.()}
+                onBlur={() => onCancelPrefetch?.()}
                 aria-label="Período anterior"
                 className="h-9 w-8 rounded-xl bg-card"
               >
@@ -500,6 +510,10 @@ export function MobileAgendaView({
                 variant="outline"
                 size="icon"
                 onClick={onNext}
+                onMouseEnter={() => onPrefetchNext?.()}
+                onMouseLeave={() => onCancelPrefetch?.()}
+                onFocus={() => onPrefetchNext?.()}
+                onBlur={() => onCancelPrefetch?.()}
                 aria-label="Próximo período"
                 className="h-9 w-8 rounded-xl bg-card"
               >

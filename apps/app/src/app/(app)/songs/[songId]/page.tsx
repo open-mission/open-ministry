@@ -8,6 +8,7 @@ import { SongDetailView } from "@/components/songs/song-detail-view";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageSkeleton } from "@/components/ui/loading-state";
+import { SongsQueryScopeProvider } from "@/hooks/songs-query-scope";
 import {
   getSongArrangements,
   type DepartmentArrangement,
@@ -84,14 +85,18 @@ async function SongDetailContent({
   }
 
   return (
-    <SongDetailView
-      initialSong={song}
-      songId={songId}
-      canUpdate={canUpdate}
-      canDelete={canDelete}
-      canAddToNextService={hasAccess}
-      initialArrangements={initialArrangements}
-    />
+    <SongsQueryScopeProvider
+      scope={[organization.id, session.user.id, session.session.id]}
+    >
+      <SongDetailView
+        initialSong={song}
+        songId={songId}
+        canUpdate={canUpdate}
+        canDelete={canDelete}
+        canAddToNextService={hasAccess}
+        initialArrangements={initialArrangements}
+      />
+    </SongsQueryScopeProvider>
   );
 }
 
