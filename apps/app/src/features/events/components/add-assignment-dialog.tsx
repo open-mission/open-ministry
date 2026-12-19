@@ -2,6 +2,7 @@
 
 import { invalidateSchedule } from "@/features/events/components/invalidate-event-preview";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { getQueryClient } from "@/components/providers/query-provider";
 import { AlertTriangleIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
 
@@ -40,6 +41,7 @@ import {
   NativeSelectOption,
 } from "@/components/ui/native-select";
 import { useStableIsMobile } from "@/hooks/use-stable-is-mobile";
+import { whatsappLogKeys } from "@/hooks/use-whatsapp-logs";
 import type { PersonLike } from "@/lib/person-format";
 
 type DepartmentFunction = {
@@ -210,6 +212,7 @@ function AssignmentForm({
       lastTempIdRef.current = null;
       formRef.current?.reset();
       invalidateSchedule(eventId);
+      void getQueryClient().invalidateQueries({ queryKey: whatsappLogKeys.all });
       toast.success("Pessoa escalada.");
     } else if (state?.error) {
       if (lastTempIdRef.current) {

@@ -157,7 +157,12 @@ export async function enqueueNotificationJob(
     process.env.NEXT_PUBLIC_APP_URL ||
     (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null);
 
-  if (qstash && appBaseUrl) {
+  const hasSigningKeys = Boolean(
+    process.env.QSTASH_CURRENT_SIGNING_KEY &&
+      process.env.QSTASH_NEXT_SIGNING_KEY,
+  );
+
+  if (qstash && appBaseUrl && hasSigningKeys) {
     try {
       const destination = `${appBaseUrl.replace(/\/+$/, "")}/api/webhooks/qstash/notification`;
       const delay = Math.max(0, Math.floor(options.delaySeconds ?? 0));

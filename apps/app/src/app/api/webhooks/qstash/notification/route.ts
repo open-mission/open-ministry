@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { verifyQueueEndpointAuth, type NotificationJob } from "@/lib/queue";
@@ -10,6 +10,8 @@ import {
 import { sendEvolutionTextMessage } from "@/lib/evolution-api";
 
 export async function POST(req: Request) {
+  let assignmentLog: { id: string; organizationId: string } | null = null;
+  let qstashRetryCount = 0;
   try {
     const rawBody = await req.text();
 
@@ -32,8 +34,53 @@ export async function POST(req: Request) {
       );
     }
 
+    // Assignment jobs are tied to a durable log. Claim it atomically before
+    // looking up configuration or sending so QStash retries cannot duplicate
+    // a successful send (or revive a failed attempt after a manual retry).
+    if (job.type === "assignment" && job.whatsappLogId) {
+      const parsedRetryCount = Number(req.headers.get("upstash-retried"));
+      qstashRetryCount = Number.isInteger(parsedRetryCount) && parsedRetryCount > 0
+        ? parsedRetryCount
+        : 0;
+      const [claimed] = await db
+        .update(schema.whatsappMessageLog)
+        .set({
+          status: "sending",
+          attempts: sql`${schema.whatsappMessageLog.attempts} + 1`,
+        })
+        .where(and(
+          eq(schema.whatsappMessageLog.id, job.whatsappLogId),
+          eq(schema.whatsappMessageLog.organizationId, job.organizationId),
+          eq(schema.whatsappMessageLog.type, "assignment"),
+          eq(schema.whatsappMessageLog.status, "pending"),
+        ))
+        .returning({ id: schema.whatsappMessageLog.id });
+
+      if (!claimed) {
+        return NextResponse.json({ success: true, skipped: true });
+      }
+      assignmentLog = { id: job.whatsappLogId, organizationId: job.organizationId };
+    }
+
     const { config } = await getOrganizationEvolutionConfig(job.organizationId);
     if (!config) {
+      if (job.type === "assignment" && job.whatsappLogId) {
+        await db
+          .update(schema.whatsappMessageLog)
+          .set({
+            status: qstashRetryCount >= 3 ? "failed" : "pending",
+            lastError: "Canal do WhatsApp inativo ou não configurado.",
+          })
+          .where(and(
+            eq(schema.whatsappMessageLog.id, job.whatsappLogId),
+            eq(schema.whatsappMessageLog.organizationId, job.organizationId),
+            eq(schema.whatsappMessageLog.status, "sending"),
+          ));
+        return NextResponse.json(
+          { error: "Canal do WhatsApp inativo ou não configurado." },
+          { status: 502 },
+        );
+      }
       return NextResponse.json(
         { message: "Canal do WhatsApp inativo ou não configurado." },
         { status: 200 },
@@ -63,7 +110,7 @@ export async function POST(req: Request) {
       typingDelayMs,
     });
 
-    if (job.whatsappLogId) {
+    if (job.whatsappLogId && job.type !== "assignment") {
       if (!result.ok) {
         await db
           .update(schema.whatsappMessageLog)
@@ -87,6 +134,29 @@ export async function POST(req: Request) {
       }
     }
 
+    if (assignmentLog) {
+      await db
+        .update(schema.whatsappMessageLog)
+        .set(
+          result.ok
+            ? {
+                status: "sent",
+                evolutionMessageId: result.messageId ?? null,
+                sentAt: new Date(),
+                lastError: null,
+              }
+            : {
+                status: qstashRetryCount >= 3 ? "failed" : "pending",
+                lastError: result.error || "Falha no disparo via QStash",
+              },
+        )
+        .where(and(
+          eq(schema.whatsappMessageLog.id, assignmentLog.id),
+          eq(schema.whatsappMessageLog.organizationId, assignmentLog.organizationId),
+          eq(schema.whatsappMessageLog.status, "sending"),
+        ));
+    }
+
     if (!result.ok) {
       return NextResponse.json(
         { error: result.error },
@@ -100,6 +170,23 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("Erro no processamento do webhook QStash:", error);
+    if (assignmentLog) {
+      try {
+        await db
+          .update(schema.whatsappMessageLog)
+          .set({
+            status: qstashRetryCount >= 3 ? "failed" : "pending",
+            lastError: error instanceof Error ? error.message : "Erro interno no processamento da mensagem.",
+          })
+          .where(and(
+            eq(schema.whatsappMessageLog.id, assignmentLog.id),
+            eq(schema.whatsappMessageLog.organizationId, assignmentLog.organizationId),
+            eq(schema.whatsappMessageLog.status, "sending"),
+          ));
+      } catch (persistError) {
+        console.error("Erro ao atualizar o log da mensagem:", persistError);
+      }
+    }
     return NextResponse.json(
       { error: "Erro interno no processamento da mensagem." },
       { status: 500 },

@@ -207,6 +207,7 @@ export async function saveScheduleAssignmentAction(
       userId: assignedPerson.userId ?? null,
       personId: parsed.data.personId,
       batchId: `assignment:${result.event.id}`,
+      channels: ["in_app", "push", "email"],
       phone: assignedPerson.phone ?? assignedPerson.user?.phone ?? null,
       email: assignedPerson.email ?? assignedPerson.user?.email ?? null,
       name: assignedPerson.name,
@@ -222,6 +223,27 @@ export async function saveScheduleAssignmentAction(
     }).catch((error) => {
       console.error("Erro ao notificar escala", error);
     });
+
+  try {
+    const whatsappQueueResult = await queueScheduleMessagesForDepartment({
+      organizationId: result.context.organization.id,
+      churchName: result.context.organization.name,
+      event: {
+        id: result.event.id,
+        title: result.event.title,
+        startsAt: result.event.startsAt,
+      },
+      departmentId: parsed.data.departmentId,
+      departmentName,
+      actorId: result.context.session.user.id,
+      personIds: [parsed.data.personId],
+    });
+    if (!whatsappQueueResult.ok) {
+      console.error("Erro ao enfileirar notificação de escala", whatsappQueueResult.error);
+    }
+  } catch (error) {
+    console.error("A atribuição foi salva, mas a fila do WhatsApp falhou", error);
+  }
   }
 
   await revalidateEvents(parsed.data.eventId, result.context.organization.id);
@@ -319,12 +341,18 @@ export async function removeScheduleAssignmentAction(
 export async function sendDepartmentScheduleMessagesAction(
   eventId: string,
   departmentId: string,
+  mode: "pending" | "all" = "pending",
 ): Promise<{
   ok: boolean;
   queued?: number;
   skipped?: number;
+  failed?: number;
+  missingPhone?: number;
   error?: string;
 }> {
+  if (mode !== "pending" && mode !== "all") {
+    return { ok: false, error: "Modo de envio inv\u00e1lido." };
+  }
   if (!eventId || !departmentId) {
     return { ok: false, error: "Evento ou departamento inválido." };
   }
@@ -365,6 +393,7 @@ export async function sendDepartmentScheduleMessagesAction(
     departmentId,
     departmentName,
     actorId: access.context.session.user.id,
+    mode,
   });
 
   if (!result.ok) {
@@ -373,7 +402,13 @@ export async function sendDepartmentScheduleMessagesAction(
 
   await revalidateEvents(eventId, access.context.organization.id);
 
-  return { ok: true, queued: result.queued, skipped: result.skipped };
+  return {
+    ok: true,
+    queued: result.queued,
+    skipped: result.skipped,
+    failed: result.failed,
+    missingPhone: result.missingPhone,
+  };
 }
 
 export async function copyLastScaleAction(
@@ -510,6 +545,31 @@ export async function copyLastScaleAction(
       function: true,
     },
   });
+
+  try {
+    const notificationResult = await queueScheduleMessagesForDepartment({
+      organizationId: access.context.organization.id,
+      churchName: access.context.organization.name,
+      event: {
+        id: access.event.id,
+        title: access.event.title,
+        startsAt: access.event.startsAt,
+      },
+      departmentId,
+      departmentName:
+        access.department?.name ||
+        access.event.departments.find((item) => item.departmentId === departmentId)
+          ?.department?.name ||
+        "Departamento",
+      actorId: access.context.session.user.id,
+      personIds: newAssignments.map((assignment) => assignment.personId),
+    });
+    if (!notificationResult.ok) {
+      console.error("Erro ao enfileirar notificações da escala copiada", notificationResult.error);
+    }
+  } catch (error) {
+    console.error("A cópia da escala foi salva, mas a fila do WhatsApp falhou", error);
+  }
 
   await revalidateEvents(eventId, access.context.organization.id);
 

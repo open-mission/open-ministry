@@ -102,6 +102,7 @@ export function PlanEditor(props: PlanEditorProps) {
                   eventId={eventId}
                   catalog={catalog}
                   mode="create-item"
+                  onItemSaved={handleItemSaved}
                   trigger={
                     <Button variant="outline" className="gap-1.5">
                       <PlusIcon className="size-4" />
@@ -198,6 +199,7 @@ export function PlanEditor(props: PlanEditorProps) {
       {/* Edit Dialog */}
       {editingItem ? (
         <PlanItemDialog
+          key={editingItem.id}
           eventId={eventId}
           catalog={catalog}
           initialPerson={

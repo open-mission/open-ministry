@@ -38,11 +38,49 @@ export interface ReleaseNote {
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
     version: CURRENT_APP_VERSION,
+    title: "Cronograma e escalas mais simples de acompanhar",
+    subtitle:
+      "Atualize o repertório com menos etapas e acompanhe os avisos de escala enviados pelo WhatsApp.",
+    releaseDate: "19 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Cronograma",
+        features: [
+          {
+            title: "Repertório atualizado com mais facilidade",
+            description:
+              "Cada novo item começa sem a música anterior selecionada. O repertório se atualiza sem recarregar a página e os itens aparecem mais rápido ao salvar.",
+            iconName: "MusicIcon",
+          },
+        ],
+      },
+      {
+        moduleName: "Escalas e WhatsApp",
+        features: [
+          {
+            title: "Avisos automáticos com histórico de envio",
+            description:
+              "As notificações de escala são enviadas automaticamente pelo WhatsApp, e o histórico ajuda a acompanhar cada envio.",
+            iconName: "BellIcon",
+          },
+          {
+            title: "Reenvie avisos pendentes",
+            description:
+              "Em Equipes, toque em Reenviar para tentar de novo quando o envio falhar. Marque Incluir quem já recebeu para repetir o aviso. Mensagens na fila ou em envio ficam de fora.",
+            iconName: "SmartphoneIcon",
+          },
+        ],
+      },
+    ],
+  },
+  {
+    version: "1.19.1",
     title: "Mais informações para identificar falhas",
     subtitle:
       "Agora a equipe consegue identificar em quais áreas do aplicativo os erros acontecem com mais frequência.",
     releaseDate: "19 de dezembro de 2026",
-    isLatest: true,
+    isLatest: false,
     moduleGroups: [
       {
         moduleName: "Estabilidade e privacidade",
