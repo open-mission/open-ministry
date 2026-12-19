@@ -20,6 +20,7 @@ const {
   resolveBirthdayDateKey,
   resolveBirthdayYears,
   resolveCalendarWindowBounds,
+  resolveUnavailabilityPrefetchBounds,
   shiftDateKey,
 } = await import("@/features/events/services/calendar-data");
 
@@ -231,5 +232,30 @@ describe("calendar-data range and birthday helpers", () => {
     expect(empty.hasRange).toBe(false);
     expect(empty.fromDate).toBeUndefined();
     expect(empty.toDate).toBeUndefined();
+  });
+
+  it("pads unavailability prefetch bounds by ±2 UTC days to cover all timezones safely", () => {
+    const bounds = resolveCalendarWindowBounds({
+      from: "2026-01-01T00:00:00.000Z",
+      to: "2026-12-31T23:59:59.999Z",
+    });
+    expect(resolveUnavailabilityPrefetchBounds(bounds)).toEqual({
+      fromDateKey: "2025-12-30",
+      toDateKey: "2027-01-02",
+    });
+
+    const openStart = resolveCalendarWindowBounds({
+      to: "2026-03-01",
+    });
+    expect(resolveUnavailabilityPrefetchBounds(openStart)).toEqual({
+      fromDateKey: null,
+      toDateKey: "2026-03-03",
+    });
+
+    const empty = resolveCalendarWindowBounds(undefined);
+    expect(resolveUnavailabilityPrefetchBounds(empty)).toEqual({
+      fromDateKey: null,
+      toDateKey: null,
+    });
   });
 });

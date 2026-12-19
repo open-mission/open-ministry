@@ -42,7 +42,22 @@ export default function CalendarPage({ searchParams }: CalendarPageProps) {
 async function CalendarContent({ searchParams }: CalendarPageProps) {
   await connection();
   const { organization, isAdmin, session } = await requireOrganizationContext();
-  const hasAccess = await can("agenda", "read");
+
+  const [
+    hasAccess,
+    resolvedSearchParams,
+    userRow,
+    departments,
+    canViewSchedules,
+  ] = await Promise.all([
+    can("agenda", "read"),
+    searchParams ? searchParams : Promise.resolve({}),
+    getUserRecord(session.user.id),
+    listDepartmentOptions(organization.id),
+    // Checado também no servidor na server action de escalas; aqui apenas
+    // controla a visibilidade do botão "Ver escalas".
+    can("schedules", "read"),
+  ]);
 
   if (!hasAccess) {
     return (
@@ -62,16 +77,6 @@ async function CalendarContent({ searchParams }: CalendarPageProps) {
       </div>
     );
   }
-
-  const [resolvedSearchParams, userRow, departments, canViewSchedules] =
-    await Promise.all([
-      searchParams ? searchParams : Promise.resolve({}),
-      getUserRecord(session.user.id),
-      listDepartmentOptions(organization.id),
-      // Checado também no servidor na server action de escalas; aqui apenas
-      // controla a visibilidade do botão "Ver escalas".
-      can("schedules", "read"),
-    ]);
 
   const departmentIds = departments.map((department) => department.id);
   const preferences: CalendarPreferences = {

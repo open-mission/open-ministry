@@ -5,16 +5,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getOfflineDataV1 } from "@/lib/api-v1/core-endpoints";
 import { getQueryClient } from "@/components/providers/query-provider";
 import {
+  canStartOfflineSync,
   clearOfflineStorage,
   createStoredOfflineBundle,
   getOfflineSyncGeneration,
   getOfflineIdentityKey,
+  isOfflineSyncResponseCurrent,
   invalidateOfflineSyncs,
   LEGACY_OFFLINE_KEYS,
   OFFLINE_IDENTITY_KEY,
   OFFLINE_LAST_SYNC_KEY,
   OFFLINE_STORAGE_KEY,
   parseStoredOfflineBundle,
+  readOfflineStorageItem,
   type OfflineIdentity,
 } from "@/lib/offline-cache";
 import type { OfflinePayload } from "@/lib/offline-types";
@@ -54,11 +57,11 @@ export function useOfflineSync(
   const isSyncing = syncingIdentityKey === identityKey;
 
   const syncNow = useCallback(async () => {
-    if (
-      typeof window === "undefined" ||
-      !navigator.onLine ||
-      blockedIdentityKeyRef.current === identityKey
-    ) return false;
+    if (!canStartOfflineSync({
+      isBrowser: typeof window !== "undefined",
+      isOnline: typeof navigator !== "undefined" && navigator.onLine,
+      isIdentityBlocked: blockedIdentityKeyRef.current === identityKey,
+    })) return false;
 
     const requestIdentityKey = identityKey;
     const requestGeneration = getOfflineSyncGeneration();
@@ -89,13 +92,17 @@ export function useOfflineSync(
         return false;
       }
 
-      if (
-        getOfflineSyncGeneration() !== requestGeneration ||
-        localStorage.getItem(OFFLINE_IDENTITY_KEY) !== requestIdentityKey ||
-        identityRef.current !== requestIdentityKey ||
-        bundle.user.id !== identity.userId ||
-        bundle.user.organizationId !== identity.organizationId
-      ) {
+      if (!isOfflineSyncResponseCurrent({
+        requestGeneration,
+        currentGeneration: getOfflineSyncGeneration(),
+        requestIdentityKey,
+        currentIdentityKey: identityRef.current,
+        storedIdentityKey: localStorage.getItem(OFFLINE_IDENTITY_KEY),
+        payloadUserId: bundle.user.id,
+        expectedUserId: identity.userId,
+        payloadOrganizationId: bundle.user.organizationId,
+        expectedOrganizationId: identity.organizationId,
+      })) {
         return false;
       }
 
@@ -126,7 +133,10 @@ export function useOfflineSync(
   useEffect(() => {
     let payload: OfflinePayload | null = null;
     try {
-      const previousIdentityKey = localStorage.getItem(OFFLINE_IDENTITY_KEY);
+      const previousIdentityKey = readOfflineStorageItem(
+        localStorage,
+        OFFLINE_IDENTITY_KEY,
+      );
       const storedBundle = parseStoredOfflineBundle(
         localStorage.getItem(OFFLINE_STORAGE_KEY),
         identityKey,

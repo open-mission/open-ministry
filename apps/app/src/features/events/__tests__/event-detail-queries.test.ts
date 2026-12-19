@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import type { SQL } from "drizzle-orm";
+import { PgDialect } from "drizzle-orm/pg-core";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,29 +16,21 @@ mock.module("@/db", () => ({
   db: {
     query: {
       event: {
-        findFirst: async () => mockEventHeaderRow,
-      },
-      eventPlanItem: {
-        findMany: async () => mockPlanItemRows,
-      },
-      schedule: {
-        findFirst: async () => mockScheduleRow,
+        findFirst: async ({ with: relations, where }: {
+          with: Record<string, unknown>;
+          where: SQL;
+        }) => {
+          const { sql, params } = new PgDialect().sqlToQuery(where);
+          expect(sql).toContain('"organization_id"');
+          expect(params[1]).toBe("org-1");
+          if ("departments" in relations) {
+            return mockEventHeaderRow && { ...mockEventHeaderRow, planItems: mockPlanItemSongRows };
+          }
+          if (!mockOwnedEventRows.some((row) => row.id === params[0])) return null;
+          return { ...mockOwnedEventRows[0], planItems: mockPlanItemRows, schedule: mockScheduleRow };
+        },
       },
     },
-    select: (selection: Record<string, unknown>) => ({
-      from: () => ({
-        where: (condition: unknown) => {
-          const isPlanSongQuery = "songId" in selection;
-          if (isPlanSongQuery) {
-            return Promise.resolve(mockPlanItemSongRows);
-          }
-          void condition;
-          return {
-            limit: async () => mockOwnedEventRows,
-          };
-        },
-      }),
-    }),
   },
 }));
 

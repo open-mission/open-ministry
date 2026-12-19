@@ -37,6 +37,21 @@ export type ResolvedCalendarWindowBounds = {
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_BIRTHDAY_YEAR_SPAN = 11;
 
+const PERIOD_LABELS: Record<schema.AvailabilityPeriod, string> = {
+  morning: "Manhã",
+  afternoon: "Tarde",
+  evening: "Noite",
+};
+
+const UNAVAILABILITY_COLUMNS = {
+  id: true,
+  personId: true,
+  date: true,
+  allDay: true,
+  periods: true,
+  reason: true,
+} as const;
+
 function parseRangeBound(
   value: string | undefined,
   edge: "start" | "end",
@@ -75,6 +90,25 @@ export function shiftDateKey(dateKey: string, deltaDays: number): string {
   const m = String(shifted.getUTCMonth() + 1).padStart(2, "0");
   const d = String(shifted.getUTCDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * Computes timezone-agnostic SQL date-key bounds for prefetching
+ * `person_unavailability` in parallel before `userRow.timezone` is loaded.
+ * Padding UTC date keys by ±2 days guarantees coverage of ±1 local day across
+ * all IANA timezones (UTC-12 to UTC+14); exact instant overlap runs in JS.
+ */
+export function resolveUnavailabilityPrefetchBounds(
+  bounds: ResolvedCalendarWindowBounds,
+): { fromDateKey: string | null; toDateKey: string | null } {
+  return {
+    fromDateKey: bounds.fromDate
+      ? shiftDateKey(bounds.fromDate.toISOString().slice(0, 10), -2)
+      : null,
+    toDateKey: bounds.toDate
+      ? shiftDateKey(bounds.toDate.toISOString().slice(0, 10), 2)
+      : null,
+  };
 }
 
 function safeFormatDateKey(date: Date, timeZone: string): string {
@@ -161,16 +195,49 @@ export async function getCalendarBundle(
   canViewTeamAvailability: boolean;
 }> {
   const bounds = resolveCalendarWindowBounds(range);
+  // Only admins can read church-wide availability before membership is resolved.
+  const shouldPrefetchUnavailabilities = actor.isAdmin;
+  const prefetchBounds = shouldPrefetchUnavailabilities
+    ? resolveUnavailabilityPrefetchBounds(bounds)
+    : null;
 
-  // Events, people and preferences are independent, so they load together.
-  const [userRow, events, people] = await Promise.all([
-    getUserRecord(actor.userId),
-    listCalendarEvents(
-      actor.organizationId,
-      bounds.hasRange ? { from: bounds.fromDate, to: bounds.toDate } : undefined,
-    ),
-    listPeopleSummary(actor.organizationId),
-  ]);
+  const prefetchUnavailabilitiesPromise = shouldPrefetchUnavailabilities
+    ? (() => {
+        const conditions = [
+          eq(schema.personUnavailability.organizationId, actor.organizationId),
+        ];
+        if (prefetchBounds?.fromDateKey) {
+          conditions.push(
+            gte(schema.personUnavailability.date, prefetchBounds.fromDateKey),
+          );
+        }
+        if (prefetchBounds?.toDateKey) {
+          conditions.push(
+            lte(schema.personUnavailability.date, prefetchBounds.toDateKey),
+          );
+        }
+        return db.query.personUnavailability.findMany({
+          where: conditions.length === 1 ? conditions[0] : and(...conditions),
+          columns: UNAVAILABILITY_COLUMNS,
+          orderBy: (table, { asc }) => [asc(table.date)],
+        });
+      })()
+    : Promise.resolve(null);
+
+  // Events, people, preferences and admin unavailabilities are
+  // independent, so they load together without a sequential wait.
+  const [userRow, events, people, prefetchedUnavailabilities] =
+    await Promise.all([
+      getUserRecord(actor.userId),
+      listCalendarEvents(
+        actor.organizationId,
+        bounds.hasRange
+          ? { from: bounds.fromDate, to: bounds.toDate }
+          : undefined,
+      ),
+      listPeopleSummary(actor.organizationId),
+      prefetchUnavailabilitiesPromise,
+    ]);
 
   const preferences: CalendarPreferences = {
     weekStartsOn: userRow?.weekStartsOn === 1 ? 1 : 0,
@@ -193,10 +260,10 @@ export async function getCalendarBundle(
     currentPerson ??
     (await ensurePersonForUser(actor.organizationId, {
       id: actor.userId,
-      name: actor.name,
-      email: actor.email,
-      image: actor.image ?? null,
-      birthday: actor.birthday,
+      name: userRow?.name ?? actor.name,
+      email: userRow?.email ?? actor.email,
+      image: userRow ? userRow.image : actor.image,
+      birthday: userRow ? userRow.birthday : actor.birthday,
     }));
 
   // A person created after the summary was cached is not in `people` yet, so
@@ -221,29 +288,39 @@ export async function getCalendarBundle(
   const canViewTeamAvailability =
     actor.isAdmin || (ledDepartmentIds?.size ?? 0) > 0;
 
-  const unavailConditions = [
-    eq(schema.personUnavailability.organizationId, actor.organizationId),
-  ];
-  if (!canViewTeamAvailability && person) {
-    unavailConditions.push(eq(schema.personUnavailability.personId, person.id));
-  }
-  if (sqlFromDateKey) {
-    unavailConditions.push(gte(schema.personUnavailability.date, sqlFromDateKey));
-  }
-  if (sqlToDateKey) {
-    unavailConditions.push(lte(schema.personUnavailability.date, sqlToDateKey));
-  }
+  let unavailabilities = prefetchedUnavailabilities;
+  if (unavailabilities === null) {
+    const unavailConditions = [
+      eq(schema.personUnavailability.organizationId, actor.organizationId),
+    ];
+    if (!canViewTeamAvailability && person) {
+      unavailConditions.push(
+        eq(schema.personUnavailability.personId, person.id),
+      );
+    }
+    if (sqlFromDateKey) {
+      unavailConditions.push(
+        gte(schema.personUnavailability.date, sqlFromDateKey),
+      );
+    }
+    if (sqlToDateKey) {
+      unavailConditions.push(
+        lte(schema.personUnavailability.date, sqlToDateKey),
+      );
+    }
 
-  const unavailabilities =
-    canViewTeamAvailability || person
-      ? await db.query.personUnavailability.findMany({
-          where:
-            unavailConditions.length === 1
-              ? unavailConditions[0]
-              : and(...unavailConditions),
-          orderBy: (table, { asc }) => [asc(table.date)],
-        })
-      : [];
+    unavailabilities =
+      canViewTeamAvailability || person
+        ? await db.query.personUnavailability.findMany({
+            where:
+              unavailConditions.length === 1
+                ? unavailConditions[0]
+                : and(...unavailConditions),
+            columns: UNAVAILABILITY_COLUMNS,
+            orderBy: (table, { asc }) => [asc(table.date)],
+          })
+        : [];
+  }
 
   const items: CalendarItem[] = [];
 
@@ -382,13 +459,8 @@ export async function getCalendarBundle(
 
     const ownerName = owner ? personDisplayName(owner) : "Membro da equipe";
     const periods = (unavail.periods as schema.AvailabilityPeriod[]) || [];
-    const periodLabels: Record<schema.AvailabilityPeriod, string> = {
-      morning: "Manhã",
-      afternoon: "Tarde",
-      evening: "Noite",
-    };
     const periodsLabel = periods
-      .map((period) => periodLabels[period])
+      .map((period) => PERIOD_LABELS[period])
       .join(", ");
 
     items.push({

@@ -383,31 +383,29 @@ async function EventTeamsSection({
   currentUserId: string;
   isAdmin: boolean;
 }) {
+  const departmentsPromise = listDepartmentsByIds(organizationId, actingDepartmentIds);
+  // Leadership depends only on department membership, not on the full roster.
   const availabilityPromise = isAdmin
     ? fetchEventUnavailabilityMap(startsAt)
-    : null;
+    : departmentsPromise.then((departments) => {
+        const leadsTeam = departments.some((department) =>
+          department.members.some(
+            (member) => member.person?.userId === currentUserId && member.isLeader,
+          ),
+        );
+        return leadsTeam ? fetchEventUnavailabilityMap(startsAt) : {};
+      });
 
-  const [actingDepartments, assignments] = await Promise.all([
-    listDepartmentsByIds(organizationId, actingDepartmentIds),
+  const [actingDepartments, assignments, unavailablePeopleMap] = await Promise.all([
+    departmentsPromise,
     getEventScheduleAssignments(organizationId, eventId),
+    availabilityPromise,
   ]);
 
   const eventActingDepartments = filterEventActingDepartments(
     actingDepartments,
     eventFunctions,
   );
-
-  const canManageAnyDepartment =
-    isAdmin ||
-    eventActingDepartments.some((dept) =>
-      dept.members.some(
-        (member) => member.person?.userId === currentUserId && member.isLeader,
-      ),
-    );
-
-  const unavailablePeopleMap = canManageAnyDepartment
-    ? await (availabilityPromise ?? fetchEventUnavailabilityMap(startsAt))
-    : {};
 
   return (
     <EventTeamsPanel

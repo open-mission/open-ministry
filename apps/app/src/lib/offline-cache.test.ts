@@ -1,15 +1,20 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  canStartOfflineSync,
   createStoredOfflineBundle,
   clearOfflineStorage,
+  getOfflineSyncGeneration,
   getOfflineIdentityKey,
+  invalidateOfflineSyncs,
+  isOfflineSyncResponseCurrent,
   OFFLINE_BUNDLE_TTL_MS,
   OFFLINE_IDENTITY_KEY,
   OFFLINE_LAST_SYNC_KEY,
   OFFLINE_STORAGE_KEY,
   LEGACY_OFFLINE_KEYS,
   parseStoredOfflineBundle,
+  readOfflineStorageItem,
   type OfflineIdentity,
 } from "@/lib/offline-cache";
 import type { OfflinePayload } from "@/lib/offline-types";
@@ -98,5 +103,69 @@ describe("offline cache identity and expiry", () => {
     clearOfflineStorage(storage);
 
     expect(values.size).toBe(0);
+  });
+});
+
+describe("offline sync lifecycle", () => {
+  it("starts a reconnect sync only after the browser is online", () => {
+    expect(canStartOfflineSync({
+      isBrowser: true,
+      isOnline: false,
+      isIdentityBlocked: false,
+    })).toBe(false);
+    expect(canStartOfflineSync({
+      isBrowser: true,
+      isOnline: true,
+      isIdentityBlocked: false,
+    })).toBe(true);
+  });
+
+  it("rejects a response invalidated by an identity change in another tab", () => {
+    const identityKey = getOfflineIdentityKey(identity);
+    const requestGeneration = getOfflineSyncGeneration();
+
+    // A storage event from another tab invalidates all requests in this tab.
+    invalidateOfflineSyncs();
+
+    expect(isOfflineSyncResponseCurrent({
+      requestGeneration,
+      currentGeneration: getOfflineSyncGeneration(),
+      requestIdentityKey: identityKey,
+      currentIdentityKey: identityKey,
+      storedIdentityKey: getOfflineIdentityKey({ ...identity, userId: "user-2" }),
+      payloadUserId: identity.userId,
+      expectedUserId: identity.userId,
+      payloadOrganizationId: identity.organizationId,
+      expectedOrganizationId: identity.organizationId,
+    })).toBe(false);
+  });
+
+  it("rejects stale in-flight responses even when the identity marker has not changed", () => {
+    const identityKey = getOfflineIdentityKey(identity);
+    const requestGeneration = getOfflineSyncGeneration();
+
+    invalidateOfflineSyncs();
+
+    expect(isOfflineSyncResponseCurrent({
+      requestGeneration,
+      currentGeneration: getOfflineSyncGeneration(),
+      requestIdentityKey: identityKey,
+      currentIdentityKey: identityKey,
+      storedIdentityKey: identityKey,
+      payloadUserId: identity.userId,
+      expectedUserId: identity.userId,
+      payloadOrganizationId: identity.organizationId,
+      expectedOrganizationId: identity.organizationId,
+    })).toBe(false);
+  });
+
+  it("treats disabled storage as unavailable without throwing", () => {
+    const disabledStorage = {
+      getItem: () => {
+        throw new Error("Storage disabled");
+      },
+    };
+
+    expect(readOfflineStorageItem(disabledStorage, OFFLINE_IDENTITY_KEY)).toBeNull();
   });
 });
