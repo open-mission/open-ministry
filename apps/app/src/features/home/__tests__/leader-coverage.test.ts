@@ -40,11 +40,11 @@ const state = {
   availabilityCalls: [] as string[],
   upcomingEvents: [] as LeaderEvent[],
   members: [] as unknown[],
-  loadRows: [] as Array<{ personId: string; startsAt: Date }>,
+  loadRows: [] as Array<{ personId: string; total: number }>,
   availabilityEntries: [] as unknown[],
   membersDeferred: null as ReturnType<typeof createDeferred<unknown[]>> | null,
   loadRowsDeferred: null as ReturnType<
-    typeof createDeferred<Array<{ personId: string; startsAt: Date }>>
+    typeof createDeferred<Array<{ personId: string; total: number }>>
   > | null,
   availabilityDeferred: null as ReturnType<
     typeof createDeferred<unknown[]>
@@ -98,13 +98,13 @@ mock.module("@/db", () => ({
       from: () => ({
         innerJoin: () => ({
           innerJoin: () => ({
-            where: () => {
+            where: () => ({ groupBy: () => {
               state.loadRowsCalls += 1;
               if (state.loadRowsDeferred) {
                 return state.loadRowsDeferred.promise;
               }
               return Promise.resolve(state.loadRows);
-            },
+            } }),
           }),
         }),
       }),
@@ -169,7 +169,7 @@ function makeMembers() {
         user: { image: "https://img/ana.png" },
       },
       assignments: [
-        { experienceLevel: "advanced", function: { id: "fn-1" } },
+        { experienceLevel: "advanced", functionId: "fn-1" },
       ],
     },
     {
@@ -197,7 +197,7 @@ describe("getLeaderCoverage", () => {
     const event = makeEvent();
     const membersDeferred = createDeferred<unknown[]>();
     const loadRowsDeferred = createDeferred<
-      Array<{ personId: string; startsAt: Date }>
+      Array<{ personId: string; total: number }>
     >();
     const availabilityDeferred = createDeferred<unknown[]>();
 
@@ -221,8 +221,7 @@ describe("getLeaderCoverage", () => {
 
     membersDeferred.resolve(makeMembers());
     loadRowsDeferred.resolve([
-      { personId: "person-1", startsAt: serviceStartsAt },
-      { personId: "person-1", startsAt: serviceStartsAt },
+      { personId: "person-1", total: 2 },
     ]);
     availabilityDeferred.resolve([
       {

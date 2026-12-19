@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { songKeys } from "@/hooks/use-songs";
+import { useSongsQueryScope } from "@/hooks/songs-query-scope";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { SongRecord } from "@/lib/songs";
 import { DeleteSongDialog } from "./delete-song-dialog";
@@ -50,6 +51,7 @@ export function SongDetailHeaderActions({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
+  const scope = useSongsQueryScope();
   const isMobile = useIsMobile();
   const [isAddingToPlan, startAddingToPlan] = useTransition();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -72,9 +74,9 @@ export function SongDetailHeaderActions({
         `“${song.title}” adicionada ao cronograma de ${result.eventTitle}.`,
       );
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: songKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: songKeys.lists(scope) }),
         queryClient.invalidateQueries({
-          queryKey: songKeys.detail(song.id),
+          queryKey: songKeys.detail(scope, song.id),
         }),
       ]);
     });

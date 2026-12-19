@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SongsQueryScopeProvider } from "@/hooks/songs-query-scope";
 
 import type { SongWithDetails } from "@/lib/songs";
 
@@ -78,16 +79,20 @@ const { SongDetailView } = await import(
   "@/features/songs/components/song-detail-view"
 );
 
+const songsScope = ["org-1", "user-1", "session-1"] as const;
+
 function renderDetail(canUpdate: boolean) {
   return renderToStaticMarkup(
-    createElement(SongDetailView, {
-      initialSong: song,
-      songId: song.id,
-      canUpdate,
-      canDelete: false,
-      canAddToNextService: false,
-      initialArrangements: arrangements,
-    }),
+    <SongsQueryScopeProvider scope={songsScope}>
+      {createElement(SongDetailView, {
+        initialSong: song,
+        songId: song.id,
+        canUpdate,
+        canDelete: false,
+        canAddToNextService: false,
+        initialArrangements: arrangements,
+      })}
+    </SongsQueryScopeProvider>,
   );
 }
 

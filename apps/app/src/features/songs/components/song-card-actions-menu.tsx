@@ -117,7 +117,6 @@ export function SongCardActionsMenu({
             >
               <Link
                 href={`/songs/${song.id}`}
-                prefetch={true}
                 onClick={() => setOpen(false)}
               >
                 <FileTextIcon className="size-4 text-muted-foreground" />
@@ -181,7 +180,7 @@ export function SongCardActionsMenu({
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuItem asChild>
-          <Link href={`/songs/${song.id}`} prefetch={true}>
+          <Link href={`/songs/${song.id}`}>
             <FileTextIcon className="mr-2 size-4" />
             Ver detalhes
           </Link>

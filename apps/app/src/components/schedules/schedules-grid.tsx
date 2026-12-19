@@ -3,11 +3,11 @@ import Link from "next/link";
 import {
   eventDateParts,
   formatEventTimeRange,
-  type EventListItem,
-} from "@/lib/events";
+} from "@/lib/events-pure";
+import type { ScheduleSummary } from "@/components/schedules/schedule-summary";
 
 type GridEvent = Pick<
-  EventListItem,
+  ScheduleSummary,
   "id" | "title" | "startsAt" | "endsAt" | "functions" | "schedule" | "departments"
 >;
 

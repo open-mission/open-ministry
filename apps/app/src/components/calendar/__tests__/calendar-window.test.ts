@@ -259,3 +259,187 @@ describe("calendar-data range and birthday helpers", () => {
     });
   });
 });
+
+const {
+  calendarWindowQueryOptions,
+  canPrefetchCalendarWindow,
+  createCalendarWindowPrefetcher,
+} = await import("../use-calendar-window");
+
+describe("calendar-window intent prefetch", () => {
+  it("warms the exact TanStack query cache entry, deduplicates, and isolates by scope", async () => {
+    const queryClient = new QueryClient();
+    const requests: string[] = [];
+    const previousFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      requests.push(url);
+      return Response.json({ data: { items: [{ id: "evt-next" }] } });
+    }) as typeof fetch;
+
+    try {
+      const scopeA = JSON.stringify(["org-1", "user-1", "session-1"]);
+      const scopeB = JSON.stringify(["org-2", "user-1", "session-1"]);
+      const activeMonth = getCalendarFetchWindow(
+        "month",
+        getCalendarDateFromKey("2026-11-15", "America/Sao_Paulo"),
+        0,
+        "America/Sao_Paulo",
+      );
+      const nextMonth = getCalendarFetchWindow(
+        "month",
+        getCalendarDateFromKey("2026-12-15", "America/Sao_Paulo"),
+        0,
+        "America/Sao_Paulo",
+      );
+
+      const prefetcher = createCalendarWindowPrefetcher(queryClient, scopeA, {
+        delayMs: 10,
+      });
+      prefetcher.schedule(nextMonth, [activeMonth]);
+      await Bun.sleep(40);
+
+      expect(requests).toHaveLength(1);
+      const cached = queryClient.getQueryData(
+        calendarWindowQueryOptions(scopeA, nextMonth).queryKey,
+      );
+      expect(cached as unknown).toEqual([{ id: "evt-next" }]);
+
+      // Subsequent fetch with exact options reuses warm cache without duplicate request.
+      const fetched = await queryClient.fetchQuery(
+        calendarWindowQueryOptions(scopeA, nextMonth),
+      );
+      expect(fetched as unknown).toEqual([{ id: "evt-next" }]);
+      expect(requests).toHaveLength(1);
+
+      // Different tenant/user/session scope is isolated.
+      expect(
+        queryClient.getQueryData(
+          calendarWindowQueryOptions(scopeB, nextMonth).queryKey,
+        ),
+      ).toBeUndefined();
+
+      // Scope prefix invalidation invalidates the prefetched window in scopeA only.
+      await queryClient.invalidateQueries({
+        queryKey: getCalendarWindowQueryKeyPrefix(scopeA),
+        refetchType: "none",
+      });
+      expect(
+        queryClient.getQueryState(
+          calendarWindowQueryOptions(scopeA, nextMonth).queryKey,
+        )?.isInvalidated,
+      ).toBe(true);
+    } finally {
+      globalThis.fetch = previousFetch;
+      queryClient.clear();
+    }
+  });
+
+  it("cancels pending prefetch timers on abandon and skips covered/redundant windows", async () => {
+    const queryClient = new QueryClient();
+    const requests: string[] = [];
+    const previousFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      requests.push(url);
+      return Response.json({ data: { items: [] } });
+    }) as typeof fetch;
+
+    try {
+      const scope = JSON.stringify(["org-1", "user-1", "session-1"]);
+      const activeDay = getCalendarFetchWindow(
+        "day",
+        getCalendarDateFromKey("2026-11-15", "America/Sao_Paulo"),
+        0,
+        "America/Sao_Paulo",
+      );
+      const nextDaySameMonth = getCalendarFetchWindow(
+        "day",
+        getCalendarDateFromKey("2026-11-16", "America/Sao_Paulo"),
+        0,
+        "America/Sao_Paulo",
+      );
+      const nextMonth = getCalendarFetchWindow(
+        "month",
+        getCalendarDateFromKey("2026-12-15", "America/Sao_Paulo"),
+        0,
+        "America/Sao_Paulo",
+      );
+
+      const prefetcher = createCalendarWindowPrefetcher(queryClient, scope, {
+        delayMs: 25,
+      });
+
+      // Redundant/covered window (same month fetch window) is skipped immediately.
+      prefetcher.schedule(nextDaySameMonth, [activeDay]);
+      await Bun.sleep(50);
+      expect(requests).toHaveLength(0);
+
+      // Abandoned hover/focus cancels pending timer before it fires.
+      prefetcher.schedule(nextMonth, [activeDay]);
+      prefetcher.cancel();
+      await Bun.sleep(50);
+      expect(requests).toHaveLength(0);
+    } finally {
+      globalThis.fetch = previousFetch;
+      queryClient.clear();
+    }
+  });
+
+  it("guards against hidden document, offline, saveData, and slow connections", () => {
+    const originalDocument = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "document",
+    );
+    const originalNavigator = Object.getOwnPropertyDescriptor(
+      globalThis,
+      "navigator",
+    );
+
+    const setEnv = (
+      hidden: boolean,
+      onLine: boolean,
+      connection?: { saveData?: boolean; effectiveType?: string },
+    ) => {
+      Object.defineProperty(globalThis, "document", {
+        configurable: true,
+        value: { hidden },
+      });
+      Object.defineProperty(globalThis, "navigator", {
+        configurable: true,
+        value: { onLine, connection },
+      });
+    };
+
+    try {
+      setEnv(false, true, { saveData: false, effectiveType: "4g" });
+      expect(canPrefetchCalendarWindow()).toBe(true);
+
+      setEnv(true, true, { saveData: false, effectiveType: "4g" });
+      expect(canPrefetchCalendarWindow()).toBe(false);
+
+      setEnv(false, false, { saveData: false, effectiveType: "4g" });
+      expect(canPrefetchCalendarWindow()).toBe(false);
+
+      setEnv(false, true, { saveData: true, effectiveType: "4g" });
+      expect(canPrefetchCalendarWindow()).toBe(false);
+
+      setEnv(false, true, { saveData: false, effectiveType: "2g" });
+      expect(canPrefetchCalendarWindow()).toBe(false);
+
+      setEnv(false, true, { saveData: false, effectiveType: "slow-2g" });
+      expect(canPrefetchCalendarWindow()).toBe(false);
+    } finally {
+      if (originalDocument) {
+        Object.defineProperty(globalThis, "document", originalDocument);
+      } else {
+        delete (globalThis as { document?: unknown }).document;
+      }
+      if (originalNavigator) {
+        Object.defineProperty(globalThis, "navigator", originalNavigator);
+      } else {
+        delete (globalThis as { navigator?: unknown }).navigator;
+      }
+    }
+  });
+});

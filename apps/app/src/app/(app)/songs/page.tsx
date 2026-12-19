@@ -8,6 +8,7 @@ import { SongsListView } from "@/components/songs/songs-list-view";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageSkeleton } from "@/components/ui/loading-state";
+import { SongsQueryScopeProvider } from "@/hooks/songs-query-scope";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { can } from "@/lib/permissions/service";
 import {
@@ -32,7 +33,7 @@ export default function SongsPage() {
 async function SongsContent() {
   await connection();
 
-  const { organization } = await requireOrganizationContext();
+  const { organization, session } = await requireOrganizationContext();
   const [hasAccess, canCreate, canReorder] = await Promise.all([
     can("music", "read"),
     can("music", "createSong"),
@@ -65,15 +66,19 @@ async function SongsContent() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 min-w-0">
       <DomainSubtabs domain="louvor" />
-      <SongsListView
-        songs={songs}
-        nextSetlist={nextSetlist}
-        existingCollections={collections}
-        organizationName={organization.name}
-        canManage={canCreate}
-        canAddToNextService={hasAccess}
-        canReorder={canReorder}
-      />
+      <SongsQueryScopeProvider
+        scope={[organization.id, session.user.id, session.session.id]}
+      >
+        <SongsListView
+          songs={songs}
+          nextSetlist={nextSetlist}
+          existingCollections={collections}
+          organizationName={organization.name}
+          canManage={canCreate}
+          canAddToNextService={hasAccess}
+          canReorder={canReorder}
+        />
+      </SongsQueryScopeProvider>
     </div>
   );
 }

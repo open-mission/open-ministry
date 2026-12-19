@@ -3,7 +3,10 @@ import { ArrowRightIcon, CheckIcon, ClipboardListIcon } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import type { EventListItem } from "@/lib/events";
+import type {
+  ScheduleSummary,
+  ScheduleSummaryPerson,
+} from "@/components/schedules/schedule-summary";
 import {
   coverageStatus,
   eventDateParts,
@@ -13,20 +16,24 @@ import {
   scheduleProgress,
 } from "@/lib/events-pure";
 import { getInitials } from "@/lib/format";
-import {
-  personDisplayImage,
-  personDisplayName,
-} from "@/lib/person-format";
 import { cn } from "@/lib/utils";
+
+function personDisplayName(person: ScheduleSummaryPerson) {
+  return person.user?.name ?? person.name;
+}
+
+function personDisplayImage(person: ScheduleSummaryPerson) {
+  return person.user?.image ?? person.image;
+}
 
 export function ScheduleList({
   events,
   past = false,
 }: {
-  events: EventListItem[];
+  events: ScheduleSummary[];
   past?: boolean;
 }) {
-  const groups: { label: string; events: EventListItem[] }[] = [];
+  const groups: { label: string; events: ScheduleSummary[] }[] = [];
 
   for (const event of events) {
     const label = formatEventMonthYear(event.startsAt);
@@ -69,7 +76,7 @@ function ScheduleRow({
   event,
   past,
 }: {
-  event: EventListItem;
+  event: ScheduleSummary;
   past: boolean;
 }) {
   const parts = eventDateParts(event.startsAt);

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, count, eq, gte, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -36,6 +36,7 @@ function monthBounds(now = new Date()) {
 async function queryCoverageMembers(departmentIds: string[]) {
   return db.query.departmentMember.findMany({
     where: (table, { inArray }) => inArray(table.departmentId, departmentIds),
+    columns: { departmentId: true },
     with: {
       department: { columns: { name: true } },
       person: {
@@ -43,13 +44,12 @@ async function queryCoverageMembers(departmentIds: string[]) {
           id: true,
           name: true,
           image: true,
-          userId: true,
           organizationId: true,
         },
         with: { user: { columns: { image: true } } },
       },
       assignments: {
-        with: { function: { columns: { id: true } } },
+        columns: { experienceLevel: true, functionId: true },
       },
     },
   });
@@ -75,9 +75,9 @@ async function loadTeamAvailability(services: LeaderService[]) {
 
 type UpcomingEvents = Awaited<ReturnType<typeof listUpcomingEvents>>;
 
-type MonthAssignmentRow = { personId: string; startsAt: Date };
+type MonthAssignmentRow = { personId: string; total: number };
 
-function queryMonthAssignments(
+async function queryMonthAssignments(
   organizationId: string,
   start: Date,
   end: Date,
@@ -85,7 +85,7 @@ function queryMonthAssignments(
   return db
     .select({
       personId: schema.scheduleAssignment.personId,
-      startsAt: schema.event.startsAt,
+      total: count(),
     })
     .from(schema.scheduleAssignment)
     .innerJoin(
@@ -99,7 +99,8 @@ function queryMonthAssignments(
         gte(schema.event.startsAt, start),
         lt(schema.event.startsAt, end),
       ),
-    );
+    )
+    .groupBy(schema.scheduleAssignment.personId);
 }
 
 /**
@@ -132,7 +133,7 @@ export async function getLeaderCoverage(
     // eventos. Se a agenda não citar nenhum departamento, o resultado é
     // descartado sem bloquear a resposta.
     earlyLoadRows = queryMonthAssignments(organizationId, start, end);
-    void Promise.resolve(earlyLoadRows).catch(() => {});
+    void earlyLoadRows.catch(() => {});
     upcomingEvents = await (providedEvents ?? listUpcomingEvents(organizationId, 12));
   }
 
@@ -227,7 +228,7 @@ export async function getLeaderCoverage(
 
   const loadByPerson = new Map<string, number>();
   for (const row of loadRows) {
-    loadByPerson.set(row.personId, (loadByPerson.get(row.personId) ?? 0) + 1);
+    loadByPerson.set(row.personId, row.total);
   }
 
   const volunteers: LeaderVolunteer[] = members
@@ -242,7 +243,7 @@ export async function getLeaderCoverage(
         departmentId: member.departmentId,
         departmentName: member.department?.name ?? "",
         functionIds: member.assignments
-          .map((assignment) => assignment.function?.id)
+          .map((assignment) => assignment.functionId)
           .filter((id): id is string => Boolean(id)),
         experienceLevel,
         monthAssignments: loadByPerson.get(member.person.id) ?? 0,

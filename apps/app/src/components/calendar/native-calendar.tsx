@@ -198,6 +198,29 @@ function getDateAtCalendarNoon(date: Date, timeZone: string) {
   return fromZonedTime(`${format(date, "yyyy-MM-dd")}T12:00:00`, timeZone);
 }
 
+function shiftCalendarDateByPeriod(
+  date: Date,
+  viewMode: CalendarViewMode,
+  direction: -1 | 1,
+): Date {
+  switch (viewMode) {
+    case "month":
+      return direction > 0 ? addMonths(date, 1) : subMonths(date, 1);
+    case "week":
+      return direction > 0 ? addWeeks(date, 1) : subWeeks(date, 1);
+    case "day":
+      return direction > 0 ? addDays(date, 1) : subDays(date, 1);
+    case "year":
+      return direction > 0 ? addYears(date, 1) : subYears(date, 1);
+    case "agenda":
+      return direction > 0
+        ? addDays(date, AGENDA_WINDOW_DAYS)
+        : subDays(date, AGENDA_WINDOW_DAYS);
+    default:
+      return date;
+  }
+}
+
 function MiniCalendar({
   currentDate,
   now,
@@ -206,6 +229,7 @@ function MiniCalendar({
   weekStartsOn,
   onSelectDate,
   onBrowsedMonthChange,
+  onPrefetchMonth,
 }: {
   currentDate: Date;
   now: Date | null;
@@ -214,6 +238,7 @@ function MiniCalendar({
   weekStartsOn: 0 | 1;
   onSelectDate: (date: Date) => void;
   onBrowsedMonthChange?: (month: Date | null) => void;
+  onPrefetchMonth?: (month: Date | null) => void;
 }) {
   const currentDateKey = calendarDateKey(currentDate, timeZone);
   const derivedMonthAnchor = useMemo(() => {
@@ -339,6 +364,14 @@ function MiniCalendar({
             aria-label="Mês anterior"
             className="size-8 rounded-lg"
             onClick={() => shiftMonth(-1)}
+            onMouseEnter={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), -1))
+            }
+            onMouseLeave={() => onPrefetchMonth?.(null)}
+            onFocus={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), -1))
+            }
+            onBlur={() => onPrefetchMonth?.(null)}
           >
             <ChevronLeftIcon className="size-4" aria-hidden="true" />
           </Button>
@@ -349,6 +382,14 @@ function MiniCalendar({
             aria-label="Próximo mês"
             className="size-8 rounded-lg"
             onClick={() => shiftMonth(1)}
+            onMouseEnter={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), 1))
+            }
+            onMouseLeave={() => onPrefetchMonth?.(null)}
+            onFocus={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), 1))
+            }
+            onBlur={() => onPrefetchMonth?.(null)}
           >
             <ChevronRightIcon className="size-4" aria-hidden="true" />
           </Button>
@@ -585,6 +626,7 @@ function NativeCalendarSidebar({
   weekStartsOn,
   onDateSelect,
   onBrowsedMonthChange,
+  onPrefetchMonth,
   onItemSelect,
   onPrefetchItem,
   onOpenAgenda,
@@ -596,6 +638,7 @@ function NativeCalendarSidebar({
   weekStartsOn: 0 | 1;
   onDateSelect: (date: Date) => void;
   onBrowsedMonthChange?: (month: Date | null) => void;
+  onPrefetchMonth?: (month: Date | null) => void;
   onItemSelect: (item: CalendarItem) => void;
   onPrefetchItem?: (item: CalendarItem | null) => void;
   onOpenAgenda: () => void;
@@ -610,6 +653,7 @@ function NativeCalendarSidebar({
         weekStartsOn={weekStartsOn}
         onSelectDate={onDateSelect}
         onBrowsedMonthChange={onBrowsedMonthChange}
+        onPrefetchMonth={onPrefetchMonth}
       />
       <UpcomingItems
         now={now}
@@ -712,6 +756,8 @@ export function NativeCalendar({
     isSlowLoad,
     isOffline,
     errorMessage,
+    prefetchWindow,
+    cancelPrefetchWindow,
     refetchActiveWindow,
   } = useCalendarWindow({
     previewScope,
@@ -800,41 +846,71 @@ export function NativeCalendar({
     setChosenView(view);
   }, []);
   const handlePrev = useCallback(() => {
-    setCurrentDate((previousDate) => {
-      switch (effectiveViewMode) {
-        case "month":
-          return subMonths(previousDate, 1);
-        case "week":
-          return subWeeks(previousDate, 1);
-        case "day":
-          return subDays(previousDate, 1);
-        case "year":
-          return subYears(previousDate, 1);
-        case "agenda":
-          return subDays(previousDate, AGENDA_WINDOW_DAYS);
-        default:
-          return previousDate;
-      }
-    });
-  }, [effectiveViewMode, setCurrentDate]);
+    cancelPrefetchWindow();
+    setCurrentDate((previousDate) =>
+      shiftCalendarDateByPeriod(previousDate, effectiveViewMode, -1),
+    );
+  }, [cancelPrefetchWindow, effectiveViewMode, setCurrentDate]);
   const handleNext = useCallback(() => {
-    setCurrentDate((previousDate) => {
-      switch (effectiveViewMode) {
-        case "month":
-          return addMonths(previousDate, 1);
-        case "week":
-          return addWeeks(previousDate, 1);
-        case "day":
-          return addDays(previousDate, 1);
-        case "year":
-          return addYears(previousDate, 1);
-        case "agenda":
-          return addDays(previousDate, AGENDA_WINDOW_DAYS);
-        default:
-          return previousDate;
+    cancelPrefetchWindow();
+    setCurrentDate((previousDate) =>
+      shiftCalendarDateByPeriod(previousDate, effectiveViewMode, 1),
+    );
+  }, [cancelPrefetchWindow, effectiveViewMode, setCurrentDate]);
+  const handlePrefetchPeriod = useCallback(
+    (direction: -1 | 1) => {
+      if (!hasResolvedDate) return;
+      const targetDate = shiftCalendarDateByPeriod(
+        currentDate,
+        effectiveViewMode,
+        direction,
+      );
+      const targetWindow = getCalendarFetchWindow(
+        effectiveViewMode,
+        targetDate,
+        preferences.weekStartsOn,
+        preferences.timezone,
+      );
+      prefetchWindow(targetWindow);
+    },
+    [
+      currentDate,
+      effectiveViewMode,
+      hasResolvedDate,
+      preferences.timezone,
+      preferences.weekStartsOn,
+      prefetchWindow,
+    ],
+  );
+  const handlePrefetchPrev = useCallback(() => {
+    handlePrefetchPeriod(-1);
+  }, [handlePrefetchPeriod]);
+  const handlePrefetchNext = useCallback(() => {
+    handlePrefetchPeriod(1);
+  }, [handlePrefetchPeriod]);
+  const handlePrefetchSidebarMonth = useCallback(
+    (month: Date | null) => {
+      if (!month) {
+        cancelPrefetchWindow();
+        return;
       }
-    });
-  }, [effectiveViewMode, setCurrentDate]);
+      if (!hasResolvedDate) return;
+      const targetWindow = getCalendarFetchWindow(
+        "month",
+        month,
+        preferences.weekStartsOn,
+        preferences.timezone,
+      );
+      prefetchWindow(targetWindow);
+    },
+    [
+      cancelPrefetchWindow,
+      hasResolvedDate,
+      preferences.timezone,
+      preferences.weekStartsOn,
+      prefetchWindow,
+    ],
+  );
   const handleToday = useCallback(() => {
     setSidebarBrowsedMonth(null);
     setCurrentDate(now ?? currentDate);
@@ -984,6 +1060,9 @@ export function NativeCalendar({
             onResetFilters={handleResetFilters}
             onPrev={handlePrev}
             onNext={handleNext}
+            onPrefetchPrev={handlePrefetchPrev}
+            onPrefetchNext={handlePrefetchNext}
+            onCancelPrefetch={cancelPrefetchWindow}
             onToday={handleToday}
             onSelectDate={handleSelectDate}
             onSelectMonth={handleSelectMonth}
@@ -1019,6 +1098,9 @@ export function NativeCalendar({
             onDepartmentChange={setSelectedDepartmentId}
             onPrev={handlePrev}
             onNext={handleNext}
+            onPrefetchPrev={handlePrefetchPrev}
+            onPrefetchNext={handlePrefetchNext}
+            onCancelPrefetch={cancelPrefetchWindow}
             onToday={handleToday}
             onExport={handleExport}
           />
@@ -1041,6 +1123,7 @@ export function NativeCalendar({
               weekStartsOn={preferences.weekStartsOn}
               onDateSelect={handleMiniDateSelect}
               onBrowsedMonthChange={setSidebarBrowsedMonth}
+              onPrefetchMonth={handlePrefetchSidebarMonth}
               onItemSelect={handleSelectItem}
               onPrefetchItem={handlePrefetchItem}
               onOpenAgenda={handleOpenAgenda}

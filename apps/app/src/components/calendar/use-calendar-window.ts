@@ -8,7 +8,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 
 import type {
   CalendarItem,
@@ -27,9 +32,37 @@ import {
   type CalendarFetchWindow,
 } from "@/lib/calendar-window";
 
-const CALENDAR_WINDOW_STALE_TIME = 60_000;
-const CALENDAR_WINDOW_GC_TIME = 10 * 60_000;
+export const CALENDAR_WINDOW_STALE_TIME = 60_000;
+export const CALENDAR_WINDOW_GC_TIME = 10 * 60_000;
+export const CALENDAR_WINDOW_PREFETCH_DELAY_MS = 140;
 const SLOW_LOAD_THRESHOLD_MS = 2_000;
+
+type NavigatorWithConnection = Navigator & {
+  connection?: {
+    saveData?: boolean;
+    effectiveType?: string;
+  };
+};
+
+export function canPrefetchCalendarWindow(): boolean {
+  if (typeof document !== "undefined" && document.hidden) {
+    return false;
+  }
+  if (typeof navigator !== "undefined") {
+    if (navigator.onLine === false) {
+      return false;
+    }
+    const connection = (navigator as NavigatorWithConnection).connection;
+    if (connection?.saveData) {
+      return false;
+    }
+    const effectiveType = connection?.effectiveType?.toLowerCase();
+    if (effectiveType === "slow-2g" || effectiveType === "2g") {
+      return false;
+    }
+  }
+  return true;
+}
 
 function subscribeToOnlineStatus(callback: () => void) {
   window.addEventListener("online", callback);
@@ -84,6 +117,66 @@ async function fetchCalendarWindow(
     { signal },
   );
   return response.data?.items ?? [];
+}
+
+export function calendarWindowQueryOptions(
+  previewScope: string,
+  window: CalendarFetchWindow,
+  options?: { staleTime?: number; retry?: number | boolean },
+) {
+  return queryOptions({
+    queryKey: getCalendarWindowQueryKey(previewScope, window.key),
+    queryFn: ({ signal }) => fetchCalendarWindow(window, signal),
+    staleTime: options?.staleTime ?? CALENDAR_WINDOW_STALE_TIME,
+    gcTime: CALENDAR_WINDOW_GC_TIME,
+    retry: options?.retry ?? 1,
+  });
+}
+
+export function createCalendarWindowPrefetcher(
+  queryClient: QueryClient,
+  previewScope: string,
+  options?: { delayMs?: number },
+) {
+  const delayMs = options?.delayMs ?? CALENDAR_WINDOW_PREFETCH_DELAY_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function cancel() {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+      timer = undefined;
+    }
+  }
+
+  function schedule(
+    targetWindow: CalendarFetchWindow | null,
+    coveredBy: readonly (CalendarFetchWindow | null | undefined)[] = [],
+  ) {
+    cancel();
+    if (!targetWindow || !previewScope) return;
+    if (
+      coveredBy.some(
+        (existing) =>
+          existing != null &&
+          (existing.key === targetWindow.key ||
+            doesWindowCover(existing, targetWindow)),
+      )
+    ) {
+      return;
+    }
+
+    timer = setTimeout(() => {
+      timer = undefined;
+      if (!canPrefetchCalendarWindow()) return;
+      const scopePrefix = getCalendarWindowQueryKeyPrefix(previewScope);
+      if (queryClient.isFetching({ queryKey: scopePrefix }) >= 2) return;
+      void queryClient.prefetchQuery(
+        calendarWindowQueryOptions(previewScope, targetWindow),
+      );
+    }, delayMs);
+  }
+
+  return { schedule, cancel };
 }
 
 export function useCalendarWindow({
@@ -144,14 +237,12 @@ export function useCalendarWindow({
     activeWindow.key === initialWindowKey;
 
   const activeQuery = useQuery({
-    queryKey: getCalendarWindowQueryKey(previewScope, activeWindow.key),
-    queryFn: ({ signal }) => fetchCalendarWindow(activeWindow, signal),
+    ...calendarWindowQueryOptions(previewScope, activeWindow, {
+      retry: initialLoadError ? 0 : 1,
+    }),
     enabled: enabled && !isLegacyStaticMode,
     initialData: seedActiveWindow ? initialItems : undefined,
     initialDataUpdatedAt: seedActiveWindow ? initialDataTimestamp : undefined,
-    staleTime: CALENDAR_WINDOW_STALE_TIME,
-    gcTime: CALENDAR_WINDOW_GC_TIME,
-    retry: initialLoadError ? 0 : 1,
   });
 
   const upcomingWindow = useMemo(() => {
@@ -288,6 +379,43 @@ export function useCalendarWindow({
 
   const isOffline = !isOnline && Boolean(activeQuery.data);
 
+  const windowPrefetcher = useMemo(
+    () => createCalendarWindowPrefetcher(queryClient, previewScope),
+    [previewScope, queryClient],
+  );
+
+  useEffect(() => {
+    return () => {
+      windowPrefetcher.cancel();
+    };
+  }, [activeWindow.key, windowPrefetcher]);
+
+  const prefetchWindow = useCallback(
+    (targetWindow: CalendarFetchWindow | null) => {
+      if (!enabled || isLegacyStaticMode) {
+        windowPrefetcher.cancel();
+        return;
+      }
+      windowPrefetcher.schedule(targetWindow, [
+        activeWindow,
+        upcomingWindow,
+        sidebarMonthWindow,
+      ]);
+    },
+    [
+      activeWindow,
+      enabled,
+      isLegacyStaticMode,
+      sidebarMonthWindow,
+      upcomingWindow,
+      windowPrefetcher,
+    ],
+  );
+
+  const cancelPrefetchWindow = useCallback(() => {
+    windowPrefetcher.cancel();
+  }, [windowPrefetcher]);
+
   const refetchActiveWindow = useCallback(() => {
     void activeQuery.refetch();
   }, [activeQuery]);
@@ -303,6 +431,8 @@ export function useCalendarWindow({
     isSidebarMonthLoading:
       Boolean(sidebarMonthWindow) && sidebarMonthQuery.isFetching,
     isUpcomingLoading: Boolean(upcomingWindow) && upcomingQuery.isFetching,
+    prefetchWindow,
+    cancelPrefetchWindow,
     refetchActiveWindow,
   };
 }
