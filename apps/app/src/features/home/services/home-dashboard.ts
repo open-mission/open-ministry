@@ -4,7 +4,6 @@ import { apiV1Server } from "@/lib/api-v1-server";
 import {
   getAgendaForDepartments,
   getPersonMembershipsForUser,
-  getUpcomingAssignments,
   type AgendaEvent,
 } from "@/lib/agenda";
 import { getWeeklyAvailabilityForPerson } from "@/lib/availability-service";
@@ -19,6 +18,7 @@ import { getUnreadAnnouncements } from "@/lib/notifications";
 import { can } from "@/lib/permissions/service";
 import { listTasks } from "@/features/tasks";
 import { getLeaderCoverage } from "@/features/home/services/leader-coverage";
+import { getHomeUpcomingAssignments } from "@/features/home/services/home-upcoming-assignments";
 import type { LeaderCoverageData } from "@/features/home/lib/leader-coverage-types";
 
 export type HomeOverview = {
@@ -39,7 +39,9 @@ type HomePerson = Awaited<ReturnType<typeof ensurePersonForUser>>;
 type HomeMemberships = Awaited<ReturnType<typeof getPersonMembershipsForUser>>;
 type HomeEvents = Awaited<ReturnType<typeof listUpcomingEvents>>;
 type HomeTasks = Awaited<ReturnType<typeof listTasks>>;
-type HomeUpcomingAssignments = Awaited<ReturnType<typeof getUpcomingAssignments>>;
+type HomeUpcomingAssignments = Awaited<
+  ReturnType<typeof getHomeUpcomingAssignments>
+>;
 type HomeAdministrative = Awaited<ReturnType<typeof listDepartmentOptions>>;
 type HomeAccessibleModules = Awaited<ReturnType<typeof getUserAccessibleModuleKeys>>;
 type HomeUnreadAnnouncements = Awaited<ReturnType<typeof getUnreadAnnouncements>>;
@@ -183,7 +185,7 @@ export async function loadHomeDashboard(
   // Próximo compromisso/escala: começa assim que a pessoa (ou seu cadastro
   // garantido) resolve, sem ficar atrás de overview, pessoas ou avisos.
   const upcomingAssignmentsPromise = personPromise.then((person) =>
-    person ? getUpcomingAssignments(organizationId, person.id, 3) : [],
+    person ? getHomeUpcomingAssignments(organizationId, person.id, 3) : [],
   );
 
   // Disponibilidade é opcional e só existe para quem tem a permissão; usa o

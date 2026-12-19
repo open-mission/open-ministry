@@ -106,10 +106,21 @@ export async function createV1Context(request: Request): Promise<{
   const userId = session?.user.id ?? bearer!.userId;
   // Membership is resolved from verified session context, never from a raw body/query value.
   const memberships = session
-    ? await db.query.member.findMany({
-        where: eq(schema.member.userId, userId),
-        columns: { organizationId: true, role: true },
-      })
+    ? await db
+        .select({
+          organizationId: schema.member.organizationId,
+          role: schema.member.role,
+          personId: schema.person.id,
+        })
+        .from(schema.member)
+        .leftJoin(
+          schema.person,
+          and(
+            eq(schema.person.organizationId, schema.member.organizationId),
+            eq(schema.person.userId, schema.member.userId),
+          ),
+        )
+        .where(eq(schema.member.userId, userId))
     : [];
   const selectedMembership =
     memberships.find((item) => item.organizationId === session?.session.activeOrganizationId) ??
@@ -126,15 +137,8 @@ export async function createV1Context(request: Request): Promise<{
   let departmentIds: readonly string[] = bearer?.departmentIds ?? [];
   let ledDepartmentIds: readonly string[] = bearer?.ledDepartmentIds ?? [];
   if (session && activeOrganizationId) {
-    const person = await db.query.person.findFirst({
-      columns: { id: true },
-      where: and(
-        eq(schema.person.organizationId, activeOrganizationId),
-        eq(schema.person.userId, userId),
-      ),
-    });
-    personId = person?.id ?? null;
-    if (person) {
+    personId = selectedMembership?.personId ?? null;
+    if (personId) {
       const memberships = await db
         .select({
           departmentId: schema.departmentMember.departmentId,
@@ -148,7 +152,7 @@ export async function createV1Context(request: Request): Promise<{
         .where(
           and(
             eq(schema.department.organizationId, activeOrganizationId),
-            eq(schema.departmentMember.personId, person.id),
+            eq(schema.departmentMember.personId, personId),
           ),
         );
       departmentIds = memberships.map((item) => item.departmentId);

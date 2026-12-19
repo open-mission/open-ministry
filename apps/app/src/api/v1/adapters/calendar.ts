@@ -1,9 +1,5 @@
 import "server-only";
 
-import { eq } from "drizzle-orm";
-
-import { db } from "@/db";
-import * as schema from "@/db/schema";
 import {
   requireOrganizationId,
   requireScope,
@@ -26,18 +22,14 @@ export function createAppCalendarAdapter(): CalendarRepositoryPort {
     ): Promise<CalendarBundle> {
       requireScope(actor, "agenda:read");
       const organizationId = requireOrganizationId(actor);
-      const user = await db.query.user.findFirst({
-        where: eq(schema.user.id, actor.userId),
-        columns: { name: true, email: true, image: true, birthday: true },
-      });
       return getCalendarBundle(
         {
           organizationId,
           userId: actor.userId,
-          name: user?.name ?? actor.email ?? "Membro",
-          email: user?.email ?? actor.email ?? "",
-          image: user?.image ?? null,
-          birthday: user?.birthday ?? null,
+          name: actor.email ?? "Membro",
+          email: actor.email ?? "",
+          image: null,
+          birthday: null,
           isAdmin: actor.role === "owner" || actor.role === "admin",
         },
         range,

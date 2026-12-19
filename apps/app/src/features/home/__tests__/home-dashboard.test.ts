@@ -217,6 +217,21 @@ mock.module("@/features/home/services/leader-coverage", () => ({
   },
 }));
 
+mock.module("@/features/home/services/home-upcoming-assignments", () => ({
+  getHomeUpcomingAssignments: async (
+    organizationId: string,
+    personId: string,
+    limit: number,
+  ) => {
+    record("upcoming");
+    state.upcomingAssignmentCalls.push([organizationId, personId, limit]);
+    return (
+      state.upcomingAssignmentsDeferred?.promise ??
+      state.upcomingAssignmentsValue
+    );
+  },
+}));
+
 mock.module("@/lib/availability-service", () => ({
   getWeeklyAvailabilityForPerson: async (
     organizationId: string,

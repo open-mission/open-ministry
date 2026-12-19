@@ -19,6 +19,60 @@ export function invalidateOfflineSyncs(): void {
   offlineSyncGeneration += 1;
 }
 
+export function canStartOfflineSync({
+  isBrowser,
+  isOnline,
+  isIdentityBlocked,
+}: {
+  isBrowser: boolean;
+  isOnline: boolean;
+  isIdentityBlocked: boolean;
+}): boolean {
+  return isBrowser && isOnline && !isIdentityBlocked;
+}
+
+export function isOfflineSyncResponseCurrent({
+  requestGeneration,
+  currentGeneration,
+  requestIdentityKey,
+  currentIdentityKey,
+  storedIdentityKey,
+  payloadUserId,
+  expectedUserId,
+  payloadOrganizationId,
+  expectedOrganizationId,
+}: {
+  requestGeneration: number;
+  currentGeneration: number;
+  requestIdentityKey: string;
+  currentIdentityKey: string;
+  storedIdentityKey: string | null;
+  payloadUserId: string;
+  expectedUserId: string;
+  payloadOrganizationId: string;
+  expectedOrganizationId: string;
+}): boolean {
+  return (
+    currentGeneration === requestGeneration &&
+    storedIdentityKey === requestIdentityKey &&
+    currentIdentityKey === requestIdentityKey &&
+    payloadUserId === expectedUserId &&
+    payloadOrganizationId === expectedOrganizationId
+  );
+}
+
+export function readOfflineStorageItem(
+  storage: Pick<Storage, "getItem">,
+  key: string,
+): string | null {
+  try {
+    return storage.getItem(key);
+  } catch {
+    // Storage can be unavailable when the browser disables persistence.
+    return null;
+  }
+}
+
 export type OfflineIdentity = {
   userId: string;
   organizationId: string;
