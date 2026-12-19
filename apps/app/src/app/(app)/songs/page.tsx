@@ -1,3 +1,4 @@
+import { trackModuleLoad } from "@/lib/telemetry/module-load";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { connection } from "next/server";
@@ -57,6 +58,7 @@ async function SongsContent() {
     );
   }
 
+  await trackModuleLoad("songs");
   const [songs, collections, nextSetlist] = await Promise.all([
     listSongsSummary(organization.id),
     listSongCollections(organization.id),
