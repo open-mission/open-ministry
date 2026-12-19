@@ -4,10 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
+  useRef,
   useState,
   useTransition,
   type ReactNode,
 } from "react";
+import { scheduleTeamPrefetch } from "./event-team-prefetch";
 import { useRouter } from "next/navigation";
 import {
   ClipboardListIcon,
@@ -338,9 +341,22 @@ export function EventTabs({
 
   const resolvedTeams = teams ?? fallbackTeamsContent;
 
+  const prefetch = useRef<ReturnType<typeof scheduleTeamPrefetch> | null>(null);
+  const needsTeams = activeTab === "order" && !resolvedTeams;
+  useEffect(() => {
+    if (!needsTeams) return;
+    const task = scheduleTeamPrefetch(router, buildEventTabHref(eventId, "teams"));
+    prefetch.current = task;
+    return () => {
+      task.stop();
+      prefetch.current = null;
+    };
+  }, [eventId, needsTeams, router]);
+
   const handleTabChange = (nextValue: string) => {
     const nextTab: "order" | "teams" =
       nextValue === "teams" ? "teams" : "order";
+    prefetch.current?.stop();
     setActiveTab(nextTab);
 
     const hasTargetContent =
@@ -381,6 +397,8 @@ export function EventTabs({
 
           <TabsTrigger
             value="teams"
+            onMouseEnter={() => prefetch.current?.warm()}
+            onFocus={() => prefetch.current?.warm()}
             className="flex h-9 items-center justify-center gap-1.5 px-2.5 text-[0.8125rem] sm:gap-2 sm:px-3 sm:text-sm"
           >
             <UsersIcon className="size-4 shrink-0" />

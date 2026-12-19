@@ -8,6 +8,7 @@ import { ArrowLeftIcon, MapPinIcon, RepeatIcon } from "lucide-react";
 
 import { EventActionsMenu } from "@/components/events/event-actions-menu";
 import { Badge } from "@/components/ui/badge";
+import { measureEventDetail } from "@/features/events/event-detail-timing";
 import {
   EventTabs,
   EventTeamsPanel,
@@ -105,9 +106,13 @@ async function EventContent({
 
   const [{ eventId }, query] = await Promise.all([params, searchParams]);
   const { organization, session, isAdmin } =
-    await requireOrganizationContext();
+    await measureEventDetail("auth.organizationContext", () =>
+      requireOrganizationContext(),
+    );
 
-  const event = await getEventDetailHeader(organization.id, eventId);
+  const event = await measureEventDetail("event.header", () =>
+    getEventDetailHeader(organization.id, eventId),
+  );
 
   if (!event) {
     notFound();
@@ -120,8 +125,12 @@ async function EventContent({
 
   // Ensaios têm permissão própria por departamento e não usam a agenda.
   const hasAccess = isRehearsal
-    ? await canAnyDepartment("rehearsals", "read", actingDepartmentIds)
-    : await can("agenda", "read");
+    ? await measureEventDetail("permission.access", () =>
+        canAnyDepartment("rehearsals", "read", actingDepartmentIds),
+      )
+    : await measureEventDetail("permission.access", () =>
+        can("agenda", "read"),
+      );
 
   if (!hasAccess) {
     notFound();
@@ -139,24 +148,29 @@ async function EventContent({
       rehearsal,
       songs,
       alertRules,
-      canUpdateRehearsal,
-      canDeleteRehearsal,
-      canManageAlerts,
+      rehearsalPermissions,
       roster,
       attendance,
     ] = await Promise.all([
       getRehearsalById(organization.id, event.id),
       listSongs(organization.id),
       getOrSeedDepartmentAlertRules(organization.id, departmentId),
-      can("rehearsals", "updateRehearsal", { departmentId }),
-      can("rehearsals", "deleteRehearsal", { departmentId }),
-      can("rehearsals", "manageAlerts", { departmentId }),
+      measureEventDetail("permission.rehearsalActions", () =>
+        Promise.all([
+          can("rehearsals", "updateRehearsal", { departmentId }),
+          can("rehearsals", "deleteRehearsal", { departmentId }),
+          can("rehearsals", "manageAlerts", { departmentId }),
+        ]),
+      ),
       listRehearsalRoster(organization.id, departmentId),
       // Presença lida pelo contrato v1: mesma permissão da API, mesmo escopo.
       apiV1Server<V1AttendanceRecord[]>(
         `/rehearsals/${event.id}/attendance`,
       ).catch(() => [] as V1AttendanceRecord[]),
     ]);
+
+    const [canUpdateRehearsal, canDeleteRehearsal, canManageAlerts] =
+      rehearsalPermissions;
 
     if (!rehearsal) {
       notFound();
@@ -283,10 +297,14 @@ async function EventHeaderActions({
   event: EventDetailHeaderRecord;
   actingDepartmentIds: string[];
 }) {
-  const [canEditEvent, canDeleteEvent] = await Promise.all([
-    can("agenda", "updateEvent", { eventId: event.id }),
-    can("agenda", "deleteEvent", { eventId: event.id }),
-  ]);
+  const [canEditEvent, canDeleteEvent] = await measureEventDetail(
+    "permission.headerActions",
+    () =>
+      Promise.all([
+        can("agenda", "updateEvent", { eventId: event.id }),
+        can("agenda", "deleteEvent", { eventId: event.id }),
+      ]),
+  );
 
   if (!canEditEvent && !canDeleteEvent) {
     return null;
@@ -350,8 +368,12 @@ async function EventPlanSection({
   endsAt: Date;
 }) {
   const [planItems, canManagePlan] = await Promise.all([
-    getEventPlanItems(organizationId, eventId),
-    can("schedules", "editPlan", { eventId }),
+    measureEventDetail("event.plan", () =>
+      getEventPlanItems(organizationId, eventId),
+    ),
+    measureEventDetail("permission.plan", () =>
+      can("schedules", "editPlan", { eventId }),
+    ),
   ]);
 
   return (
@@ -383,22 +405,32 @@ async function EventTeamsSection({
   currentUserId: string;
   isAdmin: boolean;
 }) {
-  const departmentsPromise = listDepartmentsByIds(organizationId, actingDepartmentIds);
+  const departmentsPromise = measureEventDetail("event.departments", () =>
+    listDepartmentsByIds(organizationId, actingDepartmentIds),
+  );
   // Leadership depends only on department membership, not on the full roster.
   const availabilityPromise = isAdmin
-    ? fetchEventUnavailabilityMap(startsAt)
+    ? measureEventDetail("event.availability", () =>
+        fetchEventUnavailabilityMap(startsAt),
+      )
     : departmentsPromise.then((departments) => {
         const leadsTeam = departments.some((department) =>
           department.members.some(
             (member) => member.person?.userId === currentUserId && member.isLeader,
           ),
         );
-        return leadsTeam ? fetchEventUnavailabilityMap(startsAt) : {};
+        return leadsTeam
+          ? measureEventDetail("event.availability", () =>
+              fetchEventUnavailabilityMap(startsAt),
+            )
+          : {};
       });
 
   const [actingDepartments, assignments, unavailablePeopleMap] = await Promise.all([
     departmentsPromise,
-    getEventScheduleAssignments(organizationId, eventId),
+    measureEventDetail("event.assignments", () =>
+      getEventScheduleAssignments(organizationId, eventId),
+    ),
     availabilityPromise,
   ]);
 
