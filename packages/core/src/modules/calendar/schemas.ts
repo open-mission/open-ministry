@@ -46,8 +46,8 @@ export type CalendarBundle = z.infer<typeof calendarBundleSchema>;
 export const calendarRangeSchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
-  /** `day` | `week` | `month` | `year`; apenas informativo para o cliente. */
-  view: z.enum(["day", "week", "month", "year"]).optional(),
+  /** `day` | `week` | `month` | `year` | `agenda`; apenas informativo para o cliente. */
+  view: z.enum(["day", "week", "month", "year", "agenda"]).optional(),
 });
 
 export type CalendarRangeInput = z.infer<typeof calendarRangeSchema>;

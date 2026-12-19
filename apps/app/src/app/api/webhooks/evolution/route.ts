@@ -10,7 +10,7 @@ import {
   rateLimitHeaders,
   RATE_LIMIT_RULES,
 } from "@/lib/rate-limit";
-import { sentryLogger } from "@/lib/telemetry/sentry";
+import { appLogger } from "@/lib/telemetry/logger";
 
 type EvolutionUpdateItem = {
   key?: {
@@ -94,12 +94,6 @@ export async function POST(req: Request) {
     const eventRaw = String(rawBody.event || rawBody.type || "").toLowerCase().replace(/_/g, ".");
     instanceName = String(rawBody.instance || "").trim();
     const rawData = rawBody.data;
-
-    sentryLogger.setScopeContext({
-      route: "/api/webhooks/evolution",
-      event: eventRaw,
-      instanceName,
-    });
 
     // 1. Identify organization (falhe fechado: em produção, um token válido é
     // obrigatório; o token identifica a organização e autentica o webhook).
@@ -400,8 +394,8 @@ export async function POST(req: Request) {
       }
     }
 
-    sentryLogger.info(
-      sentryLogger.fmt`Evolution webhook event processed: ${eventRaw}`,
+    appLogger.info(
+      `Evolution webhook event processed: ${eventRaw}`,
       {
         instanceName,
         organizationId: orgScopeId ?? "unknown",
@@ -414,7 +408,7 @@ export async function POST(req: Request) {
       event: eventRaw,
     });
   } catch (error) {
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       route: "/api/webhooks/evolution",
       instanceName,
     });

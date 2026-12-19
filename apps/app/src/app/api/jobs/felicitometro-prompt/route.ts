@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 import { getTodayDateString } from "@/lib/felicitometro-types";
 import { sendWebPushToUser } from "@/lib/push-notifications";
 import { getRedisClient, verifyQueueEndpointAuth } from "@/lib/queue";
-import { sentryLogger } from "@/lib/telemetry/sentry";
+import { appLogger } from "@/lib/telemetry/logger";
 
 const BATCH_SIZE = 10;
 const DEDUPE_TTL_SECONDS = 24 * 60 * 60;
@@ -94,8 +94,6 @@ async function sendPromptToUser(
 
 export async function POST(req: Request) {
   try {
-    sentryLogger.setScopeContext({ job: "felicitometro-prompt" });
-
     const rawBody = await req.text();
 
     // Falhe fechado: apenas assinatura QStash válida (ou CRON_SECRET) dispara o
@@ -197,7 +195,7 @@ export async function POST(req: Request) {
               "[felicitometro-job] Falha ao processar usuário:",
               { organizationId: org.id, userId, errorName },
             );
-            sentryLogger.error(
+            appLogger.error(
               "Falha ao processar usuário do felicitômetro",
               { organizationId: org.id, userId, errorName },
             );
@@ -223,7 +221,7 @@ export async function POST(req: Request) {
               "[felicitometro-job] Push parcialmente entregue:",
               { organizationId: org.id, userId, errors: outcome.errors },
             );
-            sentryLogger.error("Entrega parcial de push no felicitômetro", {
+            appLogger.error("Entrega parcial de push no felicitômetro", {
               organizationId: org.id,
               userId,
               errors: outcome.errors,
@@ -233,7 +231,7 @@ export async function POST(req: Request) {
       }
     }
 
-    sentryLogger.info("[felicitometro-job] Resumo do disparo diário", {
+    appLogger.info("[felicitometro-job] Resumo do disparo diário", {
       today,
       organizationsProcessed: orgs.length,
       totalTargeted,

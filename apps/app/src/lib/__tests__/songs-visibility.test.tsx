@@ -10,6 +10,15 @@ const passthrough = ({ children }: { children?: ReactNode }) =>
   createElement(Fragment, null, children);
 
 mock.module("@tanstack/react-query", () => ({
+  keepPreviousData: undefined,
+  queryOptions: (options: unknown) => options,
+  useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }),
+  useQuery: () => ({
+    data: undefined,
+    isPending: false,
+    isError: false,
+    refetch: async () => undefined,
+  }),
   useQueryClient: () => ({ invalidateQueries: async () => undefined }),
 }));
 mock.module("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
@@ -26,6 +35,9 @@ mock.module("@/components/ui/dropdown-menu", () => ({
 
 import { SongCard } from "@/features/songs/components/song-card";
 import { SongDetailHeaderActions } from "@/features/songs/components/song-detail-header-actions";
+import { SongsQueryScopeProvider } from "@/hooks/songs-query-scope";
+
+const songsScope = ["org-1", "user-1", "session-1"] as const;
 
 const song = {
   id: "song-1",
@@ -58,11 +70,13 @@ const song = {
 describe("song action visibility for repertoire readers", () => {
   it("shows the next-service action without exposing song-management actions on cards", () => {
     const markup = renderToStaticMarkup(
-      createElement(SongCard, {
-        song,
-        canManage: false,
-        canAddToNextService: true,
-      }),
+      <SongsQueryScopeProvider scope={songsScope}>
+        {createElement(SongCard, {
+          song,
+          canManage: false,
+          canAddToNextService: true,
+        })}
+      </SongsQueryScopeProvider>,
     );
 
     expect(markup).toContain("Adicionar ao próximo culto");
@@ -72,12 +86,14 @@ describe("song action visibility for repertoire readers", () => {
 
   it("shows the next-service action when no song CRUD capability is present", () => {
     const markup = renderToStaticMarkup(
-      createElement(SongDetailHeaderActions, {
-        song,
-        canUpdate: false,
-        canDelete: false,
-        canAddToNextService: true,
-      }),
+      <SongsQueryScopeProvider scope={songsScope}>
+        {createElement(SongDetailHeaderActions, {
+          song,
+          canUpdate: false,
+          canDelete: false,
+          canAddToNextService: true,
+        })}
+      </SongsQueryScopeProvider>,
     );
 
     expect(markup).toContain("Adicionar ao próximo culto");
@@ -92,17 +108,17 @@ describe("song action visibility for repertoire readers", () => {
     const SortableSongCard = sortableModule?.SortableSongCard;
     const markup = SortableSongCard
       ? renderToStaticMarkup(
-          createElement(
-            DndContext,
-            null,
-            <SortableContext items={[song.id]}>
-              <SortableSongCard
-                song={song}
-                canManage={false}
-                canAddToNextService={false}
-              />
-            </SortableContext>,
-          ),
+          <SongsQueryScopeProvider scope={songsScope}>
+            <DndContext>
+              <SortableContext items={[song.id]}>
+                {createElement(SortableSongCard, {
+                  song,
+                  canManage: false,
+                  canAddToNextService: false,
+                })}
+              </SortableContext>
+            </DndContext>
+          </SongsQueryScopeProvider>,
         )
       : "";
 

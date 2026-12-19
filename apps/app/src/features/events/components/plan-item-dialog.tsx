@@ -1,9 +1,18 @@
 "use client";
 
-import { startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ClockIcon, FolderPlusIcon, Music2Icon, PlusIcon, UserIcon } from "lucide-react";
+import {
+  ClockIcon,
+  FolderPlusIcon,
+  Loader2Icon,
+  Music2Icon,
+  PlusIcon,
+  RefreshCwIcon,
+  UserIcon,
+} from "lucide-react";
 
 import type { PlanItemFormState } from "@/app/actions/events";
 import { toastActionError } from "@/components/ui/feedback-toast";
@@ -52,34 +61,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { useStableIsMobile } from "@/hooks/use-stable-is-mobile";
 import { formatDurationSeconds, parseDurationToSeconds } from "@/lib/plan-utils";
 import { getInitials } from "@/lib/format";
+import type {
+  PersonOption,
+  PlanCatalogState,
+  SongOption,
+} from "./plan-editor/plan-editor.types";
+import { usePlanCatalog } from "./plan-editor/use-plan-catalog";
 import { PlanSongPicker } from "./plan-song-picker";
 
-export type PersonOption = {
-  id: string;
-  name: string;
-  avatarUrl?: string | null;
-};
-
-export type SongOption = {
-  id: string;
-  title: string;
-  artist?: string | null;
-  tone?: string | null;
-  capo?: number | null;
-  collection?: string | null;
-  tags?: string[] | null;
-  lastEvent?: {
-    id: string;
-    title: string;
-    startsAt: Date | string;
-  } | null;
-  eventCount?: number;
-};
+export type { PersonOption, SongOption };
 
 type PlanItemDialogProps = {
   eventId: string;
-  people: PersonOption[];
+  people?: PersonOption[];
   songs?: SongOption[];
+  catalog?: PlanCatalogState;
+  initialPerson?: PersonOption | null;
+  initialSong?: SongOption | null;
   mode: "create-item" | "create-header" | "edit";
   initialItem?: {
     id: string;
@@ -103,13 +101,18 @@ type PlanItemDialogProps = {
     personId: string | null;
     customResponsible: string | null;
     songId?: string | null;
+    person?: PersonOption | null;
+    song?: SongOption | null;
   }) => void;
 };
 
 export function PlanItemDialog({
   eventId,
   people,
-  songs = [],
+  songs,
+  catalog,
+  initialPerson,
+  initialSong,
   mode,
   initialItem,
   trigger,
@@ -132,6 +135,40 @@ export function PlanItemDialog({
 
   const isHeader =
     mode === "create-header" || (mode === "edit" && initialItem?.type === "header");
+
+  const fallbackCatalog = usePlanCatalog({
+    initialPeople: catalog ? [] : people,
+    initialSongs: catalog ? [] : songs,
+    canManage: !catalog && !isHeader,
+  });
+  const activeCatalog = catalog ?? fallbackCatalog;
+  const ensureCatalogLoaded = activeCatalog.ensureLoaded;
+
+  useEffect(() => {
+    if (isOpen && !isHeader) {
+      ensureCatalogLoaded();
+    }
+  }, [isOpen, isHeader, ensureCatalogLoaded]);
+
+  const mergedPeople = useMemo(() => {
+    if (
+      !initialPerson ||
+      activeCatalog.people.some((person) => person.id === initialPerson.id)
+    ) {
+      return activeCatalog.people;
+    }
+    return [initialPerson, ...activeCatalog.people];
+  }, [activeCatalog.people, initialPerson]);
+
+  const mergedSongs = useMemo(() => {
+    if (
+      !initialSong ||
+      activeCatalog.songs.some((song) => song.id === initialSong.id)
+    ) {
+      return activeCatalog.songs;
+    }
+    return [initialSong, ...activeCatalog.songs];
+  }, [activeCatalog.songs, initialSong]);
 
   const [responsibleType, setResponsibleType] = useState<"person" | "custom">(
     initialItem?.personId ? "person" : "custom",
@@ -202,6 +239,13 @@ export function PlanItemDialog({
           personId: payload.personId,
           customResponsible: payload.customResponsible,
           songId: payload.songId,
+          person: payload.personId
+            ? (mergedPeople.find((person) => person.id === payload.personId) ??
+              null)
+            : null,
+          song: payload.songId
+            ? (mergedSongs.find((song) => song.id === payload.songId) ?? null)
+            : null,
         });
       }
       setOpen(false);
@@ -209,6 +253,7 @@ export function PlanItemDialog({
       if (refreshTimer.current !== null) clearTimeout(refreshTimer.current);
       refreshTimer.current = setTimeout(() => {
         refreshTimer.current = null;
+        invalidateEventPreview(eventId);
         startTransition(() => router.refresh());
       }, isMobile ? 550 : 220);
       return { success: true };
@@ -283,8 +328,16 @@ export function PlanItemDialog({
                 setResponsibleType={setResponsibleType}
                 selectedPersonId={selectedPersonId}
                 setSelectedPersonId={setSelectedPersonId}
-                people={people}
-                songs={songs}
+                people={mergedPeople}
+                songs={mergedSongs}
+                isLoadingPeople={activeCatalog.isLoadingPeople}
+                isLoadingSongs={activeCatalog.isLoadingSongs}
+                peopleError={activeCatalog.peopleError}
+                songsError={activeCatalog.songsError}
+                songsForbidden={activeCatalog.songsForbidden}
+                hasInitialSong={Boolean(initialSong)}
+                onRetryPeople={activeCatalog.retryPeople}
+                onRetrySongs={activeCatalog.retrySongs}
                 selectedSongId={selectedSongId}
                 setSelectedSongId={setSelectedSongId}
                 state={state}
@@ -337,8 +390,16 @@ export function PlanItemDialog({
             setResponsibleType={setResponsibleType}
             selectedPersonId={selectedPersonId}
             setSelectedPersonId={setSelectedPersonId}
-            people={people}
-            songs={songs}
+            people={mergedPeople}
+            songs={mergedSongs}
+            isLoadingPeople={activeCatalog.isLoadingPeople}
+            isLoadingSongs={activeCatalog.isLoadingSongs}
+            peopleError={activeCatalog.peopleError}
+            songsError={activeCatalog.songsError}
+            songsForbidden={activeCatalog.songsForbidden}
+            hasInitialSong={Boolean(initialSong)}
+            onRetryPeople={activeCatalog.retryPeople}
+            onRetrySongs={activeCatalog.retrySongs}
             selectedSongId={selectedSongId}
             setSelectedSongId={setSelectedSongId}
             state={state}
@@ -375,6 +436,14 @@ function PlanItemFields({
   setSelectedPersonId,
   people,
   songs,
+  isLoadingPeople,
+  isLoadingSongs,
+  peopleError,
+  songsError,
+  songsForbidden,
+  hasInitialSong,
+  onRetryPeople,
+  onRetrySongs,
   selectedSongId,
   setSelectedSongId,
   state,
@@ -390,10 +459,25 @@ function PlanItemFields({
   setSelectedPersonId: (val: string) => void;
   people: PersonOption[];
   songs: SongOption[];
+  isLoadingPeople: boolean;
+  isLoadingSongs: boolean;
+  peopleError: string | null;
+  songsError: string | null;
+  songsForbidden: boolean;
+  hasInitialSong: boolean;
+  onRetryPeople: () => void;
+  onRetrySongs: () => void;
   selectedSongId: string;
   setSelectedSongId: (val: string) => void;
   state: PlanItemFormState;
 }) {
+  const showSongField =
+    !isHeader &&
+    (isLoadingSongs ||
+      Boolean(songsError) ||
+      (!songsForbidden && songs.length > 0) ||
+      hasInitialSong);
+
   return (
     <>
       <input type="hidden" name="eventId" value={eventId} />
@@ -425,17 +509,44 @@ function PlanItemFields({
           />
         </Field>
 
-        {!isHeader && songs.length > 0 ? (
+        {showSongField ? (
           <Field>
             <FieldLabel htmlFor="plan-song-select" className="flex items-center gap-1.5">
               <Music2Icon className="size-3.5 text-primary" />
               Música do Repertório (opcional)
             </FieldLabel>
-            <PlanSongPicker
-              songs={songs}
-              value={selectedSongId}
-              onChange={setSelectedSongId}
-            />
+            {isLoadingSongs && songs.length === 0 ? (
+              <div
+                role="status"
+                aria-busy="true"
+                className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-input bg-muted/30 px-3 text-sm text-muted-foreground"
+              >
+                <Loader2Icon className="size-4 animate-spin" />
+                <span>Carregando músicas do repertório...</span>
+              </div>
+            ) : songs.length > 0 ? (
+              <PlanSongPicker
+                songs={songs}
+                value={selectedSongId}
+                onChange={setSelectedSongId}
+                disabled={isLoadingSongs}
+              />
+            ) : null}
+            {songsError ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                <span>{songsError}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={onRetrySongs}
+                  className="h-7 gap-1 text-destructive hover:text-destructive"
+                >
+                  <RefreshCwIcon className="size-3" />
+                  Tentar novamente
+                </Button>
+              </div>
+            ) : null}
             <FieldDescription>
               Vincula cifras e links diretamente ao momento do culto.
             </FieldDescription>
@@ -502,26 +613,56 @@ function PlanItemFields({
                 <Select
                   value={selectedPersonId}
                   onValueChange={setSelectedPersonId}
+                  disabled={isLoadingPeople && people.length === 0}
                 >
                   <SelectTrigger id="person-select" className="h-10">
-                    <SelectValue placeholder="Selecione uma pessoa..." />
+                    <SelectValue
+                      placeholder={
+                        isLoadingPeople && people.length === 0
+                          ? "Carregando pessoas..."
+                          : "Selecione uma pessoa..."
+                      }
+                    />
                   </SelectTrigger>
                   <SelectContent>
-                    {people.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        <div className="flex items-center gap-2">
-                          <Avatar className="size-5">
-                            <AvatarImage src={p.avatarUrl ?? undefined} />
-                            <AvatarFallback className="text-[11px]">
-                              {getInitials(p.name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <span>{p.name}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
+                    {people.length === 0 ? (
+                      <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                        {isLoadingPeople
+                          ? "Carregando pessoas..."
+                          : "Nenhuma pessoa disponível."}
+                      </div>
+                    ) : (
+                      people.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          <div className="flex items-center gap-2">
+                            <Avatar className="size-5">
+                              <AvatarImage src={p.avatarUrl ?? undefined} />
+                              <AvatarFallback className="text-[11px]">
+                                {getInitials(p.name)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span>{p.name}</span>
+                          </div>
+                        </SelectItem>
+                      ))
+                    )}
                   </SelectContent>
                 </Select>
+                {peopleError ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive">
+                    <span>{peopleError}</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={onRetryPeople}
+                      className="h-7 gap-1 text-destructive hover:text-destructive"
+                    >
+                      <RefreshCwIcon className="size-3" />
+                      Tentar novamente
+                    </Button>
+                  </div>
+                ) : null}
               </Field>
             ) : (
               <Field>

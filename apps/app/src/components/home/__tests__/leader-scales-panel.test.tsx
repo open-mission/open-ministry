@@ -9,6 +9,7 @@ import { experienceLabel } from "@/features/home/lib/leader-coverage-types";
 
 mock.module("next/navigation", () => ({
   useRouter: () => ({ refresh: () => undefined, push: () => undefined }),
+  redirect: () => undefined,
 }));
 
 const { LeaderScalesPanel } = await import(

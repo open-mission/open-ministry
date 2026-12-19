@@ -11,7 +11,7 @@ import {
   formatBrazilianPhone,
   isValidBrazilianPhone,
 } from "@/lib/whatsapp-prompt";
-import { telemetryLogger, telemetryMetrics } from "@/lib/telemetry/sentry";
+import { telemetryLogger, telemetryMetrics } from "@/lib/telemetry/logger";
 
 export type OnboardingProfileResult =
   | { ok: true; phone?: string; birthday?: string }

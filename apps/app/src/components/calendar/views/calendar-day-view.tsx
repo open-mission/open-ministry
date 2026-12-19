@@ -30,7 +30,7 @@ type CalendarDayViewProps = {
   items: CalendarItem[];
   timeZone?: string | null;
   onSelectItem: (item: CalendarItem) => void;
-  onPrefetchItem?: (item: CalendarItem) => void;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
   onSwitchToMonth?: () => void;
 };
 
@@ -277,6 +277,8 @@ export function CalendarDayView({
                       type="button"
                       onClick={() => onSelectItem(item)}
                       onMouseEnter={() => onPrefetchItem?.(item)}
+                      onMouseLeave={() => onPrefetchItem?.(null)}
+                      onBlur={() => onPrefetchItem?.(null)}
                       onFocus={() => onPrefetchItem?.(item)}
                       style={{
                         top: `${position.top}px`,

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, gte, lt } from "drizzle-orm";
+import { and, count, eq, gte, lt } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -33,6 +33,76 @@ function monthBounds(now = new Date()) {
   return { start, end };
 }
 
+async function queryCoverageMembers(departmentIds: string[]) {
+  return db.query.departmentMember.findMany({
+    where: (table, { inArray }) => inArray(table.departmentId, departmentIds),
+    columns: { departmentId: true },
+    with: {
+      department: { columns: { name: true } },
+      person: {
+        columns: {
+          id: true,
+          name: true,
+          image: true,
+          organizationId: true,
+        },
+        with: { user: { columns: { image: true } } },
+      },
+      assignments: {
+        columns: { experienceLevel: true, functionId: true },
+      },
+    },
+  });
+}
+
+type CoverageMember = Awaited<
+  ReturnType<typeof queryCoverageMembers>
+>[number];
+
+async function loadTeamAvailability(services: LeaderService[]) {
+  if (services.length === 0) {
+    return [] as TeamAvailabilityEntry[];
+  }
+
+  const dates = services.map((service) => service.startsAt.getTime());
+  const from = formatDateToYYYYMMDD(new Date(Math.min(...dates)));
+  const to = formatDateToYYYYMMDD(new Date(Math.max(...dates)));
+
+  return apiV1Server<TeamAvailabilityEntry[]>(
+    `/availability/team?from=${from}&to=${to}`,
+  ).catch(() => [] as TeamAvailabilityEntry[]);
+}
+
+type UpcomingEvents = Awaited<ReturnType<typeof listUpcomingEvents>>;
+
+type MonthAssignmentRow = { personId: string; total: number };
+
+async function queryMonthAssignments(
+  organizationId: string,
+  start: Date,
+  end: Date,
+) {
+  return db
+    .select({
+      personId: schema.scheduleAssignment.personId,
+      total: count(),
+    })
+    .from(schema.scheduleAssignment)
+    .innerJoin(
+      schema.schedule,
+      eq(schema.schedule.id, schema.scheduleAssignment.scheduleId),
+    )
+    .innerJoin(schema.event, eq(schema.event.id, schema.schedule.eventId))
+    .where(
+      and(
+        eq(schema.event.organizationId, organizationId),
+        gte(schema.event.startsAt, start),
+        lt(schema.event.startsAt, end),
+      ),
+    )
+    .groupBy(schema.scheduleAssignment.personId);
+}
+
 /**
  * Dados da "Visão do Líder" da Home (quadro `1.2`).
  *
@@ -43,18 +113,37 @@ function monthBounds(now = new Date()) {
 export async function getLeaderCoverage(
   organizationId: string,
   actor: { isAdmin: boolean; ledDepartmentIds: string[] },
+  options?: { upcomingEvents?: UpcomingEvents | Promise<UpcomingEvents> },
 ): Promise<LeaderCoverageData> {
   const departmentScope = actor.isAdmin ? null : new Set(actor.ledDepartmentIds);
+  const { start, end } = monthBounds();
 
-  const events = (await listUpcomingEvents(organizationId, 12)).filter(
-    (event) => {
-      if (event.kind === "rehearsal") return false;
-      if (!departmentScope) return true;
-      return event.departments.some((item) =>
-        departmentScope.has(item.departmentId),
-      );
-    },
-  );
+  const providedEvents = options?.upcomingEvents;
+  const providedIsPromise =
+    providedEvents !== undefined &&
+    typeof (providedEvents as PromiseLike<UpcomingEvents>).then === "function";
+
+  let upcomingEvents: UpcomingEvents;
+  let earlyLoadRows: ReturnType<typeof queryMonthAssignments> | null = null;
+
+  if (providedEvents !== undefined && !providedIsPromise) {
+    upcomingEvents = providedEvents as UpcomingEvents;
+  } else {
+    // A carga mensal não depende da agenda: começa junto com a leitura dos
+    // eventos. Se a agenda não citar nenhum departamento, o resultado é
+    // descartado sem bloquear a resposta.
+    earlyLoadRows = queryMonthAssignments(organizationId, start, end);
+    void earlyLoadRows.catch(() => {});
+    upcomingEvents = await (providedEvents ?? listUpcomingEvents(organizationId, 12));
+  }
+
+  const events = upcomingEvents.filter((event) => {
+    if (event.kind === "rehearsal") return false;
+    if (!departmentScope) return true;
+    return event.departments.some((item) =>
+      departmentScope.has(item.departmentId),
+    );
+  });
 
   const services = events.slice(0, MAX_SERVICES).map((event) => {
     const deptRows = event.departments.filter(
@@ -121,52 +210,25 @@ export async function getLeaderCoverage(
       ]
     : actor.ledDepartmentIds;
 
-  const members =
+  const membersPromise: Promise<CoverageMember[]> =
     departmentIds.length === 0
-      ? []
-      : await db.query.departmentMember.findMany({
-          where: (table, { inArray }) => inArray(table.departmentId, departmentIds),
-          with: {
-            department: { columns: { name: true } },
-            person: {
-              columns: {
-                id: true,
-                name: true,
-                image: true,
-                userId: true,
-                organizationId: true,
-              },
-              with: { user: { columns: { image: true } } },
-            },
-            assignments: {
-              with: { function: { columns: { id: true } } },
-            },
-          },
-        });
+      ? Promise.resolve([])
+      : queryCoverageMembers(departmentIds);
+  const availabilityPromise = loadTeamAvailability(services);
+  const loadRowsPromise: Promise<MonthAssignmentRow[]> =
+    departmentIds.length === 0
+      ? Promise.resolve([])
+      : (earlyLoadRows ?? queryMonthAssignments(organizationId, start, end));
 
-  const { start, end } = monthBounds();
-  const loadRows = await db
-    .select({
-      personId: schema.scheduleAssignment.personId,
-      startsAt: schema.event.startsAt,
-    })
-    .from(schema.scheduleAssignment)
-    .innerJoin(
-      schema.schedule,
-      eq(schema.schedule.id, schema.scheduleAssignment.scheduleId),
-    )
-    .innerJoin(schema.event, eq(schema.event.id, schema.schedule.eventId))
-    .where(
-      and(
-        eq(schema.event.organizationId, organizationId),
-        gte(schema.event.startsAt, start),
-        lt(schema.event.startsAt, end),
-      ),
-    );
+  const [loadRows, members, entries] = await Promise.all([
+    loadRowsPromise,
+    membersPromise,
+    availabilityPromise,
+  ]);
 
   const loadByPerson = new Map<string, number>();
   for (const row of loadRows) {
-    loadByPerson.set(row.personId, (loadByPerson.get(row.personId) ?? 0) + 1);
+    loadByPerson.set(row.personId, row.total);
   }
 
   const volunteers: LeaderVolunteer[] = members
@@ -181,7 +243,7 @@ export async function getLeaderCoverage(
         departmentId: member.departmentId,
         departmentName: member.department?.name ?? "",
         functionIds: member.assignments
-          .map((assignment) => assignment.function?.id)
+          .map((assignment) => assignment.functionId)
           .filter((id): id is string => Boolean(id)),
         experienceLevel,
         monthAssignments: loadByPerson.get(member.person.id) ?? 0,
@@ -190,14 +252,6 @@ export async function getLeaderCoverage(
 
   // Indisponibilidade das datas dos serviços, quando a pessoa pode ver a equipe.
   if (services.length > 0) {
-    const dates = services.map((service) => service.startsAt.getTime());
-    const from = formatDateToYYYYMMDD(new Date(Math.min(...dates)));
-    const to = formatDateToYYYYMMDD(new Date(Math.max(...dates)));
-
-    const entries = await apiV1Server<TeamAvailabilityEntry[]>(
-      `/availability/team?from=${from}&to=${to}`,
-    ).catch(() => [] as TeamAvailabilityEntry[]);
-
     for (const service of services) {
       const date = formatDateToYYYYMMDD(service.startsAt);
       const blocked = buildEventUnavailability(entries, {

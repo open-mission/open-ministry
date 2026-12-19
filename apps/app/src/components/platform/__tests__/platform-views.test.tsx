@@ -6,6 +6,7 @@ mock.module("server-only", () => ({}));
 mock.module("next/navigation", () => ({
   usePathname: () => "/platform",
   useRouter: () => ({ push: () => {}, refresh: () => {} }),
+  redirect: () => undefined,
 }));
 
 afterAll(() => {

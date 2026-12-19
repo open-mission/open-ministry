@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateSchedule } from "@/features/events/components/invalidate-event-preview";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -26,7 +27,7 @@ import {
 import { AddAssignmentDialog } from "@/features/events/components/add-assignment-dialog";
 import { InlineAssignmentPicker } from "@/features/events/components/inline-assignment-picker";
 import { RemoveAssignmentButton } from "@/features/events/components/remove-assignment-button";
-import type { DepartmentRecord } from "@/lib/departments";
+import type { EventTeamsData } from "@openministry/core";
 import { getInitials } from "@/lib/format";
 import {
   personDisplayEmail,
@@ -56,8 +57,8 @@ export function ScheduleEditor({
   onRestoreAssignment,
 }: {
   eventId: string;
-  departments: DepartmentRecord[];
-  assignments: ScheduleAssignment[];
+  departments: EventTeamsData["departments"];
+  assignments: readonly ScheduleAssignment[];
   currentUserId: string;
   isAdmin: boolean;
   unavailablePeopleMap?: Record<
@@ -95,6 +96,7 @@ export function ScheduleEditor({
         onAddAssignment(assignment);
       }
 
+      invalidateSchedule(eventId);
       const copiedCount = result.copiedCount ?? result.assignments.length;
       toast.success(
         copiedCount === 1
@@ -380,6 +382,7 @@ export function ScheduleEditor({
                               </span>
                               {canManage ? (
                                 <RemoveAssignmentButton
+                                  eventId={eventId}
                                   assignmentId={assignment.id}
                                   userName={personDisplayName(
                                     assignment.person,

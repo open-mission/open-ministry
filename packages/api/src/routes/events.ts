@@ -3,6 +3,8 @@ import {
   deleteEvent,
   eventSchema,
   getEvent,
+  getEventTeams,
+  getEventPreview,
   getPersonalCalendarFeed,
   listEvents,
   listEventsSchema,
@@ -32,12 +34,81 @@ async function sha256Hex(value: string): Promise<string> {
 const idParam = z.object({ id: z.string().min(1) });
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
 const scopeQuery = z.object({ scope: z.enum(["single", "series"]).optional() });
+const eventPreviewSchema = z.object({
+  eventId: z.string(), kind: z.string(), title: z.string(), startsAt: z.string().datetime(), endsAt: z.string().datetime(),
+  location: z.string().nullable(), description: z.string().nullable(), href: z.string(),
+  coverage: z.object({ assigned: z.number(), total: z.number() }),
+  departmentCoverage: z.array(z.object({ departmentId: z.string(), departmentName: z.string(), assigned: z.number(), total: z.number() })).optional(),
+  assignments: z.array(z.object({ id: z.string(), personName: z.string(), functionName: z.string(), departmentId: z.string().optional(), departmentName: z.string(), isMine: z.boolean() })),
+  songs: z.array(z.object({ id: z.string(), title: z.string(), artist: z.string().nullable(), tone: z.string().nullable(), bpm: z.number().nullable() })),
+  planItems: z.array(z.object({ id: z.string(), order: z.number(), type: z.enum(["header", "item"]), title: z.string(), description: z.string().nullable(), durationSeconds: z.number(), leaderName: z.string().nullable(), song: z.object({ id: z.string(), title: z.string(), artist: z.string().nullable(), tone: z.string().nullable(), bpm: z.number().nullable() }).nullable() })),
+});
+const eventTeamsPersonSchema = z.object({
+  name: z.string(),
+  email: z.string().nullable(),
+  image: z.string().nullable(),
+  birthday: z.null(),
+  userId: z.string().nullable(),
+});
+const eventTeamsSchema = z.object({
+  departments: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    members: z.array(z.object({ personId: z.string(), isLeader: z.boolean(), person: eventTeamsPersonSchema })),
+    functions: z.array(z.object({ id: z.string(), name: z.string() })),
+  })),
+  assignments: z.array(z.object({
+    id: z.string(),
+    departmentId: z.string(),
+    functionId: z.string(),
+    personId: z.string(),
+    person: eventTeamsPersonSchema,
+    function: z.object({ name: z.string() }),
+  })),
+  unavailablePeopleMap: z.record(z.string(), z.object({ isBlocked: z.boolean(), reason: z.string().nullable() })),
+  currentUserId: z.string(),
+  isAdmin: z.boolean(),
+});
 
 export function registerEventRoutes(
   app: OpenAPIHono<ApiEnv>,
   deps: AppDeps,
   options: ApiOptions,
 ): void {
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/events/{id}/teams",
+      tags: ["Events"],
+      summary: "Event teams and assignments",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: { 200: { description: "Event teams", content: jsonContent(data(eventTeamsSchema)) }, ...errorResponses },
+    }),
+    async (c) => {
+      c.header("cache-control", "private, no-store");
+      return c.json({ data: await getEventTeams(deps, c.get("identity").actor, c.req.param("id")) });
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/events/{eventId}/preview",
+      tags: ["Events"],
+      summary: "Calendar event preview",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: z.object({ eventId: z.string().min(1) }) },
+      responses: {
+        200: { description: "Event preview, or null when unavailable", content: jsonContent(data(eventPreviewSchema.nullable())) },
+        ...errorResponses,
+      },
+    }),
+    async (c) => c.json({ data: await getEventPreview(deps, c.get("identity").actor, c.req.param("eventId")) }),
+  );
+
   app.openapi(
     createRoute({
       method: "get",

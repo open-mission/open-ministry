@@ -40,9 +40,10 @@ import {
 } from "@/components/ui/sidebar";
 import { authClient } from "@/lib/auth-client";
 import { releaseNotesStore } from "@/lib/release-notes-store";
-import { CURRENT_APP_VERSION } from "@/config/release-notes";
+import { CURRENT_APP_VERSION } from "@/config/release-notes-version";
 import { useDeviceSessions } from "@/hooks/use-device-sessions";
 import { getInitials, roleLabel } from "@/lib/format";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 const subscribe = () => () => {};
 const getClientSnapshot = () => true;
@@ -101,6 +102,7 @@ export function NavUser({
         setSwitching(false);
         return;
       }
+      clearOfflineCacheForIdentityChange();
       toast.success(`Conectado como ${targetName}!`, { id: "switch-account" });
       router.push("/");
       router.refresh();

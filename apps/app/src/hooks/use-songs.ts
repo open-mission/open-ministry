@@ -2,6 +2,7 @@
 
 import {
   keepPreviousData,
+  queryOptions,
   useMutation,
   useQuery,
   useQueryClient,
@@ -24,6 +25,14 @@ import {
 import type { SongInput } from "@/lib/music/songs-schema";
 import { EMPTY_SONG_USAGE, type SongUsageSummary } from "@/lib/song-usage";
 import type { SongRecord, SongWithDetails, SongWithUsage } from "@/lib/songs";
+import {
+  useSongsQueryScope,
+  type SongsQueryScope,
+} from "./songs-query-scope";
+
+export type { SongsQueryScope } from "./songs-query-scope";
+
+const SONGS_STALE_TIME = 2 * 60 * 1000;
 
 function toV1SongInput(data: SongInput): V1SongInput {
   return {
@@ -62,14 +71,19 @@ export type SongApiResponse = {
 };
 
 export const songKeys = {
-  all: ["songs"] as const,
-  lists: () => [...songKeys.all, "list"] as const,
-  list: (filters?: { search?: string }) =>
-    [...songKeys.lists(), filters ?? {}] as const,
-  details: () => [...songKeys.all, "detail"] as const,
-  detail: (id: string) => [...songKeys.details(), id] as const,
-  stage: (id: string) => [...songKeys.all, "stage", id] as const,
-  offline: (limit = 100) => [...songKeys.all, "offline", limit] as const,
+  all: (scope: SongsQueryScope) => ["songs", scope] as const,
+  lists: (scope: SongsQueryScope) =>
+    [...songKeys.all(scope), "list"] as const,
+  list: (scope: SongsQueryScope, filters?: { search?: string }) =>
+    [...songKeys.lists(scope), filters ?? {}] as const,
+  details: (scope: SongsQueryScope) =>
+    [...songKeys.all(scope), "detail"] as const,
+  detail: (scope: SongsQueryScope, id: string) =>
+    [...songKeys.details(scope), id] as const,
+  stage: (scope: SongsQueryScope, id: string) =>
+    [...songKeys.all(scope), "stage", id] as const,
+  offline: (scope: SongsQueryScope, limit = 100) =>
+    [...songKeys.all(scope), "offline", limit] as const,
 };
 
 async function fetchSongs(search?: string): Promise<SongsApiResponse> {
@@ -111,6 +125,25 @@ async function fetchSong(songId: string): Promise<SongApiResponse> {
   };
 }
 
+export function songsListQueryOptions(
+  scope: SongsQueryScope,
+  search?: string,
+) {
+  return queryOptions({
+    queryKey: songKeys.list(scope, search ? { search } : undefined),
+    queryFn: () => fetchSongs(search),
+    staleTime: SONGS_STALE_TIME,
+  });
+}
+
+export function songQueryOptions(scope: SongsQueryScope, songId: string) {
+  return queryOptions({
+    queryKey: songKeys.detail(scope, songId),
+    queryFn: () => fetchSong(songId),
+    staleTime: SONGS_STALE_TIME,
+  });
+}
+
 async function createSongRequest(data: SongInput): Promise<{ song: SongRecord }> {
   const res = await createSongV1(toV1SongInput(data));
   return { song: toSongRecord(res.data) };
@@ -133,8 +166,10 @@ async function deleteSongRequest(songId: string): Promise<{ ok: boolean; songId:
 }
 
 export function useStageSongQuery(songId: string, enabled = true) {
+  const scope = useSongsQueryScope();
+
   return useQuery({
-    queryKey: songKeys.stage(songId),
+    queryKey: songKeys.stage(scope, songId),
     queryFn: async () => (await getStageSongV1(songId)).data,
     enabled: Boolean(songId) && enabled,
     staleTime: 5 * 60 * 1000,
@@ -142,8 +177,10 @@ export function useStageSongQuery(songId: string, enabled = true) {
 }
 
 export function useOfflineSongsQuery(limit = 100, enabled = true) {
+  const scope = useSongsQueryScope();
+
   return useQuery({
-    queryKey: songKeys.offline(limit),
+    queryKey: songKeys.offline(scope, limit),
     queryFn: async () => (await getOfflineSongsV1({ limit })).data,
     enabled,
     staleTime: 5 * 60 * 1000,
@@ -154,12 +191,12 @@ export function useSongsQuery(options?: {
   search?: string;
   initialData?: SongsApiResponse;
 }) {
+  const scope = useSongsQueryScope();
+
   return useQuery({
-    queryKey: songKeys.list(options?.search ? { search: options.search } : undefined),
-    queryFn: () => fetchSongs(options?.search),
+    ...songsListQueryOptions(scope, options?.search),
     initialData: options?.initialData,
     placeholderData: keepPreviousData,
-    staleTime: 2 * 60 * 1000,
   });
 }
 
@@ -167,18 +204,19 @@ export function useSongQuery(
   songId: string,
   options?: { initialData?: SongApiResponse },
 ) {
+  const scope = useSongsQueryScope();
+
   return useQuery({
-    queryKey: songKeys.detail(songId),
-    queryFn: () => fetchSong(songId),
+    ...songQueryOptions(scope, songId),
     initialData: options?.initialData,
     placeholderData: keepPreviousData,
     enabled: Boolean(songId),
-    staleTime: 2 * 60 * 1000,
   });
 }
 
 export function useCreateSongMutation() {
   const queryClient = useQueryClient();
+  const scope = useSongsQueryScope();
 
   return useMutation({
     mutationFn: createSongRequest,
@@ -189,12 +227,12 @@ export function useCreateSongMutation() {
         planItems: [],
         usage: EMPTY_SONG_USAGE,
       };
-      queryClient.setQueryData(songKeys.detail(result.song.id), {
+      queryClient.setQueryData(songKeys.detail(scope, result.song.id), {
         song: createdSong,
       });
 
       const previousLists = queryClient.getQueriesData<SongsApiResponse>({
-        queryKey: songKeys.lists(),
+        queryKey: songKeys.lists(scope),
       });
       for (const [key, cachedList] of previousLists) {
         if (cachedList) {
@@ -215,33 +253,34 @@ export function useCreateSongMutation() {
         }
       }
 
-      queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: songKeys.lists(scope) });
     },
   });
 }
 
 export function useUpdateSongMutation() {
   const queryClient = useQueryClient();
+  const scope = useSongsQueryScope();
 
   return useMutation({
     mutationFn: updateSongRequest,
     onMutate: async ({ songId, data }) => {
       // 1. Cancelar refetches concorrentes para evitar sobrescrever a atualização otimista
-      await queryClient.cancelQueries({ queryKey: songKeys.detail(songId) });
-      await queryClient.cancelQueries({ queryKey: songKeys.lists() });
+      await queryClient.cancelQueries({ queryKey: songKeys.detail(scope, songId) });
+      await queryClient.cancelQueries({ queryKey: songKeys.lists(scope) });
 
       // 2. Snapshot do estado anterior
       const previousDetail = queryClient.getQueryData<SongApiResponse>(
-        songKeys.detail(songId),
+        songKeys.detail(scope, songId),
       );
 
       const previousLists = queryClient.getQueriesData<SongsApiResponse>({
-        queryKey: songKeys.lists(),
+        queryKey: songKeys.lists(scope),
       });
 
       // 3. Atualização otimista do detalhe da música (0ms na UI)
       if (previousDetail?.song) {
-        queryClient.setQueryData<SongApiResponse>(songKeys.detail(songId), {
+        queryClient.setQueryData<SongApiResponse>(songKeys.detail(scope, songId), {
           song: {
             ...previousDetail.song,
             ...data,
@@ -282,7 +321,7 @@ export function useUpdateSongMutation() {
       // Reverter para o estado anterior em caso de erro
       if (context?.previousDetail) {
         queryClient.setQueryData(
-          songKeys.detail(songId),
+          songKeys.detail(scope, songId),
           context.previousDetail,
         );
       }
@@ -294,23 +333,24 @@ export function useUpdateSongMutation() {
     },
     onSettled: (_data, _error, { songId }) => {
       // Sincronizar com o servidor em background
-      queryClient.invalidateQueries({ queryKey: songKeys.detail(songId) });
-      queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: songKeys.detail(scope, songId) });
+      queryClient.invalidateQueries({ queryKey: songKeys.lists(scope) });
     },
   });
 }
 
 export function useDeleteSongMutation() {
   const queryClient = useQueryClient();
+  const scope = useSongsQueryScope();
 
   return useMutation({
     mutationFn: deleteSongRequest,
     onMutate: async (songId) => {
-      await queryClient.cancelQueries({ queryKey: songKeys.lists() });
-      await queryClient.cancelQueries({ queryKey: songKeys.detail(songId) });
+      await queryClient.cancelQueries({ queryKey: songKeys.lists(scope) });
+      await queryClient.cancelQueries({ queryKey: songKeys.detail(scope, songId) });
 
       const previousLists = queryClient.getQueriesData<SongsApiResponse>({
-        queryKey: songKeys.lists(),
+        queryKey: songKeys.lists(scope),
       });
 
       // Remoção otimista em todas as listas de músicas
@@ -333,8 +373,8 @@ export function useDeleteSongMutation() {
       }
     },
     onSettled: (_data, _error, songId) => {
-      queryClient.removeQueries({ queryKey: songKeys.detail(songId) });
-      queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      queryClient.removeQueries({ queryKey: songKeys.detail(scope, songId) });
+      queryClient.invalidateQueries({ queryKey: songKeys.lists(scope) });
     },
   });
 }

@@ -1,20 +1,15 @@
-import * as Sentry from "@sentry/nextjs";
 import type { Instrumentation } from "next";
 
-export async function register(): Promise<void> {
-  if (process.env.NEXT_RUNTIME === "nodejs") {
-    await import("../sentry.server.config");
-  }
+import { appLogger } from "./lib/telemetry/logger";
 
-  if (process.env.NEXT_RUNTIME === "edge") {
-    await import("../sentry.edge.config");
-  }
-}
-
-export const onRequestError: Instrumentation.onRequestError = async (
+export const onRequestError: Instrumentation.onRequestError = (
   error,
-  request,
+  _request,
   context,
 ) => {
-  await Sentry.captureRequestError(error, request, context);
+  appLogger.error(error instanceof Error ? error : String(error), {
+    routerKind: context.routerKind,
+    routePath: context.routePath,
+    routeType: context.routeType,
+  });
 };

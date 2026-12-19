@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateSchedule } from "@/features/events/components/invalidate-event-preview";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { AlertTriangleIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -208,6 +209,7 @@ function AssignmentForm({
     if (state?.success) {
       lastTempIdRef.current = null;
       formRef.current?.reset();
+      invalidateSchedule(eventId);
       toast.success("Pessoa escalada.");
     } else if (state?.error) {
       if (lastTempIdRef.current) {
@@ -215,7 +217,7 @@ function AssignmentForm({
         lastTempIdRef.current = null;
       }
     }
-  }, [state, onAssignmentRollback]);
+  }, [state, onAssignmentRollback, eventId]);
 
   const handleSubmit = () => {
     if (!selectedPersonId || !functionId) return;

@@ -33,6 +33,7 @@ const getServerSnapshot = () => false;
 
 export function SettingsView({
   organization,
+  offlineIdentity,
   role,
   isAdmin,
   userData,
@@ -154,6 +155,7 @@ export function SettingsView({
               mounted={mounted}
               currentThemeLabel={currentThemeLabel}
               organizationName={organization.name}
+              offlineIdentity={offlineIdentity}
               isAdmin={isAdmin}
               peopleCount={peopleCount}
               departmentsCount={departmentsCount}
@@ -207,6 +209,7 @@ export function SettingsView({
             section={activeMobileSection}
             onBack={() => setActiveMobileSection(null)}
             organization={organization}
+            offlineIdentity={offlineIdentity}
             isAdmin={isAdmin}
             userData={userData}
             calendarPreferences={calendarPreferences}

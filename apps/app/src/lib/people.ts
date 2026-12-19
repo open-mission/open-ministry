@@ -21,12 +21,19 @@ export {
   findOrganizationMemberByEmail,
   findPersonByEmail,
   findPersonByUserId,
+  getHomePeopleData,
   getPerson,
   isUserInOrganization,
   listPeople,
   listPeopleSummary,
 } from "./people/queries";
-export type { PersonRecord, PersonSummary } from "./people/queries";
+export type {
+  HomeBirthdayPerson,
+  HomePeopleData,
+  HomeTaskMember,
+  PersonRecord,
+  PersonSummary,
+} from "./people/queries";
 export {
   isPlaceholderName,
   nameFromEmail,

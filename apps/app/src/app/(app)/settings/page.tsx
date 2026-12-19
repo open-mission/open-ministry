@@ -128,6 +128,12 @@ async function SettingsContent({
   return (
     <SettingsView
       organization={organization}
+      offlineIdentity={{
+        userId: session.user.id,
+        organizationId: organization.id,
+        sessionId: session.session.id,
+        impersonating: Boolean(session.session.impersonatedBy),
+      }}
       role={role}
       isAdmin={isAdmin}
       userData={userData}

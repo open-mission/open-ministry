@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { stopImpersonatingAction } from "@/app/actions/impersonation";
 import { Button } from "@/components/ui/button";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 export function StopImpersonatingButton() {
   const router = useRouter();
@@ -22,6 +23,7 @@ export function StopImpersonatingButton() {
       }
 
       toast.success("Você voltou para a sua conta.");
+      clearOfflineCacheForIdentityChange();
       router.push("/members");
       router.refresh();
     });

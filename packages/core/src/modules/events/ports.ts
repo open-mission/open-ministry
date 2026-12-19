@@ -6,6 +6,96 @@ export interface EventFunctionRequirement {
   readonly functionId: string;
 }
 
+export interface EventPreviewRecord {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly title: string;
+  readonly description: string | null;
+  readonly kind: "service" | "event" | "rehearsal";
+  readonly location: string | null;
+  readonly startsAt: Date;
+  readonly endsAt: Date;
+  readonly departments: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly functions: readonly { readonly id: string }[];
+  }[];
+  readonly functionRequirements: readonly { readonly departmentId: string; readonly functionId: string }[];
+  readonly assignments: readonly {
+    readonly id: string;
+    readonly departmentId: string;
+    readonly functionId: string;
+    readonly personName: string | null;
+    readonly personUserId: string | null;
+    readonly functionName: string | null;
+  }[];
+  readonly planItems: readonly {
+    readonly id: string;
+    readonly order: number;
+    readonly type: string;
+    readonly title: string;
+    readonly description: string | null;
+    readonly durationSeconds: number;
+    readonly personName: string | null;
+    readonly customResponsible: string | null;
+    readonly song: {
+      readonly id: string;
+      readonly title: string;
+      readonly artist: string | null;
+      readonly tone: string | null;
+      readonly bpm: number | null;
+    } | null;
+  }[];
+}
+
+export interface EventTeamsRecord {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly startsAt: Date;
+  readonly kind: EventRecord["kind"];
+  readonly departments: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly members: readonly { readonly personId: string; readonly isLeader: boolean; readonly person: EventTeamsPersonRecord | null }[];
+    readonly functions: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly functionRequirements: readonly { readonly departmentId: string; readonly functionId: string }[];
+  readonly assignments: readonly {
+    readonly id: string;
+    readonly departmentId: string;
+    readonly functionId: string;
+    readonly personId: string;
+    readonly person: EventTeamsPersonRecord | null;
+    readonly functionName: string | null;
+  }[];
+}
+
+export interface EventTeamsPersonRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string | null;
+  readonly image: string | null;
+  readonly userId: string | null;
+  readonly userName: string | null;
+  readonly userImage: string | null;
+}
+
+export interface CalendarEventPreview {
+  eventId: string;
+  kind: string;
+  title: string;
+  startsAt: string;
+  endsAt: string;
+  location: string | null;
+  description: string | null;
+  href: string;
+  coverage: { assigned: number; total: number };
+  departmentCoverage?: { departmentId: string; departmentName: string; assigned: number; total: number }[];
+  assignments: { id: string; personName: string; functionName: string; departmentId?: string; departmentName: string; isMine: boolean }[];
+  songs: { id: string; title: string; artist: string | null; tone: string | null; bpm: number | null }[];
+  planItems: { id: string; order: number; type: "header" | "item"; title: string; description: string | null; durationSeconds: number; leaderName: string | null; song: { id: string; title: string; artist: string | null; tone: string | null; bpm: number | null } | null }[];
+}
+
 export interface EventRecord {
   readonly id: string;
   readonly organizationId: string;
@@ -40,6 +130,8 @@ export interface CalendarFeedPort {
 }
 
 export interface EventRepositoryPort {
+  findPreview(organizationId: string, eventId: string): Promise<EventPreviewRecord | null>;
+  findTeams(organizationId: string, eventId: string): Promise<EventTeamsRecord | null>;
   list(organizationId: string, filter: {
     from?: Date;
     to?: Date;

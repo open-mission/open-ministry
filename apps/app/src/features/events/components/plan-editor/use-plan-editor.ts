@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,7 +23,13 @@ import {
 import type { QuickDrawerSong } from "@/components/songs/song-quick-drawer";
 import { useStableIsMobile } from "@/hooks/use-stable-is-mobile";
 import { computePlanItemTimes } from "@/lib/plan-utils";
-import type { PlanEditorProps, RawPlanItem } from "./plan-editor.types";
+import type {
+  PersonOption,
+  PlanEditorProps,
+  RawPlanItem,
+  SongOption,
+} from "./plan-editor.types";
+import { usePlanCatalog } from "./use-plan-catalog";
 
 export type SavedPlanItem = {
   id?: string;
@@ -33,6 +40,8 @@ export type SavedPlanItem = {
   personId: string | null;
   customResponsible: string | null;
   songId?: string | null;
+  person?: PersonOption | null;
+  song?: SongOption | null;
 };
 
 export function usePlanEditor({
@@ -41,11 +50,18 @@ export function usePlanEditor({
   startsAt,
   endsAt,
   planItems,
-  people,
-  songs = [],
+  people: initialPeople,
+  songs: initialSongs,
   canManage,
 }: PlanEditorProps) {
   const router = useRouter();
+  const catalog = usePlanCatalog({
+    initialPeople,
+    initialSongs,
+    canManage,
+  });
+  const people = catalog.people;
+  const songs = catalog.songs;
   const [isPending, startTransition] = useTransition();
   const [items, setItems] = useState<RawPlanItem[]>(planItems);
   const [prevPlanItems, setPrevPlanItems] = useState(planItems);
@@ -122,12 +138,15 @@ export function usePlanEditor({
                 songId: savedItem.songId,
                 type: savedItem.type,
                 person: savedItem.personId
-                  ? (people.find((p) => p.id === savedItem.personId) ?? null)
+                  ? (savedItem.person ??
+                    people.find((p) => p.id === savedItem.personId) ??
+                    null)
                   : null,
                 song: savedItem.songId
-                  ? ((songs.find((s) => s.id === savedItem.songId) as
+                  ? ((savedItem.song ??
+                      songs.find((s) => s.id === savedItem.songId)) as
                       | QuickDrawerSong
-                      | undefined) ?? null)
+                      | undefined) ?? null
                   : null,
               }
             : item,
@@ -226,6 +245,7 @@ export function usePlanEditor({
     startTransition(async () => {
       try {
         await reorderPlanItemsV1(eventId, orderedIds);
+        invalidateEventPreview(eventId);
         toast.success("Cronograma salvo com sucesso!");
         setHasUnsavedReorder(false);
         setMobileEditDrawerOpen(false);
@@ -259,6 +279,7 @@ export function usePlanEditor({
       startTransition(async () => {
         try {
           await reorderPlanItemsV1(eventId, orderedIds);
+          invalidateEventPreview(eventId);
         } catch (error) {
           toastActionError({
             message: "Erro ao reordenar cronograma.",
@@ -284,6 +305,7 @@ export function usePlanEditor({
       startTransition(async () => {
         try {
           await reorderPlanItemsV1(eventId, orderedIds);
+          invalidateEventPreview(eventId);
         } catch (error) {
           toastActionError({
             message: "Erro ao reordenar.",
@@ -302,6 +324,7 @@ export function usePlanEditor({
     startTransition(async () => {
       try {
         await deletePlanItemV1(id);
+        invalidateEventPreview(eventId);
         toast.success("Item removido do cronograma.");
         startTransition(() => router.refresh());
       } catch (error) {
@@ -322,6 +345,7 @@ export function usePlanEditor({
     eventTitle,
     people,
     songs,
+    catalog,
     canManage,
     isMobile,
     isPending,

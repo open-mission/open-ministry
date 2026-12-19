@@ -25,6 +25,7 @@ import { RehearsalArt } from "@/components/home/illustrations";
 import { Button } from "@/components/ui/button";
 import { toastActionError } from "@/components/ui/feedback-toast";
 import { songKeys, useSongsQuery } from "@/hooks/use-songs";
+import { useSongsQueryScope } from "@/hooks/songs-query-scope";
 import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import { reorderSongsV1 } from "@/lib/api-v1/songs-endpoints";
 import {
@@ -71,6 +72,7 @@ export function SongsListView({
   canReorder = false,
   nextSetlist = null,
 }: SongsListViewProps) {
+  const scope = useSongsQueryScope();
   const { data } = useSongsQuery({
     initialData: { songs: initialSongs, collections: existingCollections },
   });
@@ -149,10 +151,14 @@ export function SongsListView({
 
     switch (statusFilter) {
       case "missing-chords":
-        result = result.filter((song) => !song.chords?.trim());
+        result = result.filter(
+          (song) => !(song.hasChords ?? Boolean(song.chords?.trim())),
+        );
         break;
       case "missing-lyrics":
-        result = result.filter((song) => !song.lyrics?.trim());
+        result = result.filter(
+          (song) => !(song.hasLyrics ?? Boolean(song.lyrics?.trim())),
+        );
         break;
       case "scheduled":
         result = result.filter((song) => Boolean(song.usage.nextEvent));
@@ -219,8 +225,8 @@ export function SongsListView({
     let neverUsed = 0;
 
     for (const song of songs) {
-      if (!song.chords?.trim()) missingChords += 1;
-      if (!song.lyrics?.trim()) missingLyrics += 1;
+      if (!(song.hasChords ?? Boolean(song.chords?.trim()))) missingChords += 1;
+      if (!(song.hasLyrics ?? Boolean(song.lyrics?.trim()))) missingLyrics += 1;
       if (song.usage.eventCount === 0) neverUsed += 1;
     }
 
@@ -254,7 +260,9 @@ export function SongsListView({
 
     try {
       await reorderSongsV1(nextOrder);
-      await queryClient.invalidateQueries({ queryKey: songKeys.lists() });
+      await queryClient.invalidateQueries({
+        queryKey: songKeys.lists(scope),
+      });
       toast.success("Ordem do repertório salva.");
     } catch (error) {
       toastActionError({

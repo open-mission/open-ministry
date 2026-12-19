@@ -29,6 +29,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { createNotificationCountPoller } from "@/lib/notification-count-polling";
 import {
   type NotificationItem,
   notificationStore,
@@ -397,7 +398,8 @@ export function NotificationBell({
         const payload = (await response.json()) as { data?: { count?: number } };
         const nextCount = payload?.data?.count;
         if (active && typeof nextCount === "number") {
-          if (nextCount > count && count >= 0) {
+          const previousCount = notificationStore.getSnapshot().count;
+          if (nextCount > previousCount && previousCount >= 0) {
             void revalidate(true).then(() => {
               const latest = notificationStore.getSnapshot().items[0];
               if (latest && !latest.read) {
@@ -422,13 +424,17 @@ export function NotificationBell({
       }
     }
 
+    const pollCount = createNotificationCountPoller(loadCount);
+
     // Intervalo de 5 minutos (300.000 ms) para evitar spam de requisições nos logs
-    const interval = window.setInterval(loadCount, 5 * 60 * 1000);
+    const interval = window.setInterval(() => {
+      if (!document.hidden) void pollCount();
+    }, 5 * 60 * 1000);
 
     // Revalida automaticamente quando o usuário voltar para a aba
     const handleVisibilityOrFocus = () => {
       if (typeof document !== "undefined" && !document.hidden) {
-        void loadCount();
+        void pollCount();
       }
     };
 
@@ -441,7 +447,7 @@ export function NotificationBell({
       window.removeEventListener("focus", handleVisibilityOrFocus);
       document.removeEventListener("visibilitychange", handleVisibilityOrFocus);
     };
-  }, [count, revalidate, setCount, isRealtimeActive, sealedQuery]);
+  }, [revalidate, setCount, isRealtimeActive, sealedQuery]);
 
   // Escuta notificações disparadas diretamente no app
   useEffect(() => {

@@ -1,9 +1,19 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { SongsQueryScopeProvider } from "@/hooks/songs-query-scope";
+
+const songsScope = ["org-1", "user-1", "session-1"] as const;
+
+mock.module("next/navigation", () => ({
+  useRouter: () => ({ push: () => undefined, refresh: () => undefined }),
+  usePathname: () => "/songs",
+  useSearchParams: () => new URLSearchParams(),
+  redirect: () => undefined,
+}));
 
 const { SongsEmptyState } = await import(
   "@/features/songs/components/songs-list/songs-empty-state"
@@ -16,18 +26,20 @@ function renderEmpty(props: {
   searchTerm?: string;
   toneLabel?: string | null;
 }) {
-  const tree = createElement(
-    QueryClientProvider,
-    { client: new QueryClient() },
-    createElement(SongsEmptyState, {
-      hasSongs: props.hasSongs ?? false,
-      canManage: props.canManage ?? true,
-      existingCollections: [],
-      hasActiveFilters: props.hasActiveFilters ?? false,
-      onClearFilters: () => undefined,
-      searchTerm: props.searchTerm ?? "",
-      toneLabel: props.toneLabel ?? null,
-    }),
+  const tree = (
+    <QueryClientProvider client={new QueryClient()}>
+      <SongsQueryScopeProvider scope={songsScope}>
+        {createElement(SongsEmptyState, {
+          hasSongs: props.hasSongs ?? false,
+          canManage: props.canManage ?? true,
+          existingCollections: [],
+          hasActiveFilters: props.hasActiveFilters ?? false,
+          onClearFilters: () => undefined,
+          searchTerm: props.searchTerm ?? "",
+          toneLabel: props.toneLabel ?? null,
+        })}
+      </SongsQueryScopeProvider>
+    </QueryClientProvider>
   ) as ReactNode;
 
   return renderToStaticMarkup(tree);

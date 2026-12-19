@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
 import { useState, useTransition, useRef, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -124,6 +125,7 @@ export function ImportPlanDialog({
         setParsedItems(null);
         setConfirmReplaceOpen(false);
         onOpenChange(false);
+        invalidateEventPreview(eventId);
         router.refresh();
       } catch (error) {
         toastActionError({

@@ -1,3 +1,7 @@
+import { CURRENT_APP_VERSION } from "@/config/release-notes-version";
+
+export { CURRENT_APP_VERSION } from "@/config/release-notes-version";
+
 export interface ReleaseFeature {
   title: string;
   description: string;
@@ -31,16 +35,83 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.18.3";
-
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: CURRENT_APP_VERSION,
+    title: "Navegação muito mais rápida em todo o app",
+    subtitle:
+      "Eliminamos os principais engasgos ao abrir a tela inicial, navegar pela Agenda, filtrar Escalas e alternar entre o Cronograma e as Equipes dos cultos.",
+    releaseDate: "19 de dezembro de 2026",
+    isLatest: true,
+    moduleGroups: [
+      {
+        moduleName: "Início e Eventos",
+        badge: "Desempenho",
+        features: [
+          {
+            title: "Painel inicial até 3× mais rápido",
+            description:
+              "A abertura da tela inicial foi otimizada para mostrar o próximo culto, suas escalas, tarefas e cobertura de liderança em cerca de um segundo.",
+            iconName: "LayoutDashboardIcon",
+            badge: "Agilidade",
+          },
+          {
+            title: "Troca instantânea para a aba de Equipes",
+            description:
+              "Ao abrir um culto ou ensaio, o cronograma aparece primeiro e os dados das equipes ficam prontos em segundo plano, evitando travamentos ao trocar de aba.",
+            iconName: "UsersIcon",
+            badge: "Fluidez",
+          },
+        ],
+      },
+      {
+        moduleName: "Agenda e Escalas",
+        badge: "Desempenho",
+        features: [
+          {
+            title: "Mudança de mês sem espera na Agenda",
+            description:
+              "Ao apontar ou focar nos botões de avançar e voltar período na Agenda, o próximo período já começa a ser preparado — respeitando conexões lentas e economia de dados.",
+            iconName: "CalendarDaysIcon",
+            badge: "Agenda",
+          },
+          {
+            title: "Filtros instantâneos em Escalas",
+            description:
+              "Alternar entre escalas pendentes, completas, departamentos ou busca responde na hora, mantendo o endereço da página atualizado e o botão Voltar do navegador funcionando normalmente.",
+            iconName: "CheckSquare2Icon",
+            badge: "Escalas",
+          },
+        ],
+      },
+      {
+        moduleName: "Repertório e Modo Offline",
+        badge: "Leveza e Privacidade",
+        features: [
+          {
+            title: "Listagem de músicas mais leve",
+            description:
+              "A página de Repertório carrega apenas as informações essenciais de cada música e busca a cifra e a letra completas no momento em que você abre ou edita.",
+            iconName: "MusicIcon",
+            badge: "Repertório",
+          },
+          {
+            title: "Modo offline isolado por conta e departamento",
+            description:
+              "Os dados salvos para uso sem internet agora ficam separados por igreja e usuário, expiram automaticamente após sete dias, são limpos ao trocar de conta e respeitam as permissões de cada líder.",
+            iconName: "ShieldCheckIcon",
+            badge: "Privacidade",
+          },
+        ],
+      },
+    ],
+  },
   {
     version: "1.18.3",
     title: "Avisos de Escala no WhatsApp",
     subtitle:
       "Quem é escalado recebe a mensagem de novo: a posse da instância deixou de ser recusada por engano, o aviso sai pela fila com intervalo e a tela mostra \"digitando\" antes de enviar.",
     releaseDate: "5 de dezembro de 2026",
-    isLatest: true,
     moduleGroups: [
       {
         moduleName: "Escalas e WhatsApp",
@@ -89,7 +160,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
           {
             title: "Monitoramento só em produção",
             description:
-              "O Sentry deixou de inicializar no desenvolvimento, o que reduzia memória e ruído ao rodar o projeto localmente. Em produção o monitoramento continua igual.",
+              "O monitoramento foi desativado durante o desenvolvimento para reduzir o uso de memória e o volume de registros locais.",
             iconName: "SparklesIcon",
             badge: "Ferramentas",
           },

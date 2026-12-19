@@ -24,6 +24,7 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 interface SignOutConfirmDialogProps {
   open: boolean;
@@ -38,6 +39,7 @@ export function SignOutConfirmDialog({
   const [isPending, startTransition] = React.useTransition();
 
   function handleSubmit(formData: FormData) {
+    clearOfflineCacheForIdentityChange();
     startTransition(async () => {
       await signOutAction(formData);
     });

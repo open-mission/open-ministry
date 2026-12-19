@@ -11,7 +11,6 @@ import {
   HomeAwareHeaderFallback,
 } from "@/components/app/home-header-slot";
 import { DashboardOnboardingLoader } from "@/components/onboarding/dashboard-onboarding-loader";
-import { SentryUserLoader } from "@/components/app/sentry-user-loader";
 import { ImpersonationBannerLoader } from "@/components/app/impersonation-banner-loader";
 import {
   MobileHeaderLeadingFallback,
@@ -25,7 +24,7 @@ import { MobileNavLoader } from "@/components/app/mobile-nav-loader";
 import { MobileNavShell } from "@/components/app/mobile-nav-shell";
 import { NotificationBarLoader } from "@/components/app/notification-bar-loader";
 import { NotificationBellFallback, NotificationBellLoader } from "@/components/app/notification-bell-loader";
-import { OfflineBanner } from "@/components/offline/offline-banner";
+import { OfflineBannerLoader } from "@/components/offline/offline-banner-loader";
 import { OpenMinistryRealtimeProvider } from "@/lib/realtime/client";
 import { PwaInstallBanner } from "@/components/pwa/pwa-install-banner";
 import { PwaInstallTracker } from "@/components/pwa/pwa-install-tracker";
@@ -89,9 +88,10 @@ export default function DashboardLayout({
               <Suspense fallback={<HomeAwareHeaderFallback />}>
                 <HomeAwareHeader>{headerContent}</HomeAwareHeader>
               </Suspense>
-              <OfflineBanner />
               <Suspense fallback={null}>
-                <SentryUserLoader />
+                <OfflineBannerLoader />
+              </Suspense>
+              <Suspense fallback={null}>
               </Suspense>
               <Suspense fallback={null}>
                 <ImpersonationBannerLoader />

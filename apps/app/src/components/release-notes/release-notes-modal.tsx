@@ -39,10 +39,19 @@ import {
   releaseNotesStore,
   useReleaseNotesStore,
 } from "@/lib/release-notes-store";
-import type { ReleaseModuleGroup } from "@/config/release-notes";
+import type { ReleaseModuleGroup, ReleaseNote } from "@/config/release-notes";
+
+const EMPTY_RELEASE: ReleaseNote = {
+  version: "",
+  title: "",
+  subtitle: "",
+  releaseDate: "",
+  moduleGroups: [],
+};
 
 export function ReleaseNotesModal() {
-  const { isOpen, activeRelease } = useReleaseNotesStore();
+  const { isOpen, activeRelease: loadedRelease } = useReleaseNotesStore();
+  const activeRelease = loadedRelease ?? EMPTY_RELEASE;
   const mounted = useMounted();
   const isMobile = useStableIsMobile(isOpen);
 

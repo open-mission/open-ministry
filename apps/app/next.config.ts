@@ -1,9 +1,7 @@
-import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 import { buildSecurityHeaders } from "./src/lib/security-headers";
 import { resolveClientIdentifyUrl } from "./src/lib/better-auth-infra";
-import { isSentryBuildEnabled } from "./src/lib/telemetry/sentry-mode";
 
 // Variáveis sem prefixo NEXT_PUBLIC_ não entram no bundle do cliente por
 // padrão. Quando BETTER_AUTH_IDENTIFY_URL (ou BETTER_AUTH_KV_URL) estiver
@@ -81,18 +79,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-// O plugin de build do Sentry (sourcemaps/tracing) só entra em produção e com
-// credencial de upload. Em `next build` local e no CI de PR ele é pulado para
-// não pesar memória/CPU sem necessidade.
-export default isSentryBuildEnabled()
-  ? withSentryConfig(nextConfig, {
-      org: "open-mission",
-      project: "open-ministry",
-      silent: !process.env.CI,
-      widenClientFileUpload: true,
-      tunnelRoute: "/monitoring",
-      sourcemaps: {
-        deleteSourcemapsAfterUpload: true,
-      },
-    })
-  : nextConfig;
+export default nextConfig;

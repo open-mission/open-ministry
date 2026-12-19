@@ -9,6 +9,7 @@ import type {
 import type { CalendarPreferences } from "@/lib/calendar";
 import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 import type { ResolvedTemplate } from "@/lib/message-templates";
+import type { OfflineIdentity } from "@/lib/offline-cache";
 
 export type SettingsScope = "account" | "church";
 
@@ -37,6 +38,7 @@ export type MobileSettingsSection =
   | "permissions";
 
 export type SettingsViewProps = {
+  offlineIdentity: OfflineIdentity;
   organization: {
     id: string;
     name: string;

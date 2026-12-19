@@ -30,6 +30,7 @@ import {
 import type { CalendarPreferences } from "@/lib/calendar";
 import type { CalendarFeedView } from "@/lib/calendar-feed-data";
 import { cn } from "@/lib/utils";
+import type { OfflineIdentity } from "@/lib/offline-cache";
 
 import type {
   AccountTabId,
@@ -49,6 +50,7 @@ type DesktopAccountPanelsProps = {
   mounted: boolean;
   currentThemeLabel: string;
   organizationName: string;
+  offlineIdentity: OfflineIdentity;
   isAdmin: boolean;
   peopleCount: number;
   departmentsCount: number;
@@ -71,6 +73,7 @@ export function DesktopAccountPanels({
   mounted,
   currentThemeLabel,
   organizationName,
+  offlineIdentity,
   isAdmin,
   peopleCount,
   departmentsCount,
@@ -234,7 +237,7 @@ export function DesktopAccountPanels({
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="space-y-6">
             <PwaInstallCard />
-            <OfflineCacheCard />
+            <OfflineCacheCard identity={offlineIdentity} />
           </div>
           <AboutCard />
         </div>

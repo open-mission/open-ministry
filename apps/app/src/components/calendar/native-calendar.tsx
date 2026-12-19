@@ -39,7 +39,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { prefetchCalendarEventPreview } from "@/components/calendar/calendar-event-preview-query";
+import { createPreviewPrefetcher } from "@/components/calendar/calendar-event-preview-query";
 
 import {
   buildFilterOptions,
@@ -51,6 +51,8 @@ import {
   getItemTypeLabel,
 } from "@/components/calendar/calendar-item-style";
 import { EventPreviewSheet } from "@/components/calendar/event-detail-dialog";
+import { CalendarWindowStatus } from "@/components/calendar/calendar-window-status";
+import { useCalendarWindow } from "@/components/calendar/use-calendar-window";
 import {
   MobileAgendaView,
   type MobileAgendaViewMode,
@@ -74,12 +76,24 @@ import {
   type CalendarPreferences,
   type CalendarViewMode,
 } from "@/lib/calendar";
+import {
+  buildCalendarSearchString,
+  getCalendarDateFromKey,
+  getCalendarFetchWindow,
+} from "@/lib/calendar-window";
 import type { DepartmentOption } from "@/lib/departments";
 import { cn } from "@/lib/utils";
 
 type NativeCalendarProps = {
+  previewScope: string;
   initialItems: CalendarItem[];
   initialPreferences: CalendarPreferences;
+  initialWindowKey?: string;
+  initialDateKey?: string;
+  initialViewMode?: CalendarViewMode;
+  initialFilterType?: CalendarFilterType;
+  initialDepartmentId?: string;
+  initialLoadError?: boolean;
   organizationName?: string;
   canCreateEvent?: boolean;
   canCreateRehearsal?: boolean;
@@ -184,6 +198,29 @@ function getDateAtCalendarNoon(date: Date, timeZone: string) {
   return fromZonedTime(`${format(date, "yyyy-MM-dd")}T12:00:00`, timeZone);
 }
 
+function shiftCalendarDateByPeriod(
+  date: Date,
+  viewMode: CalendarViewMode,
+  direction: -1 | 1,
+): Date {
+  switch (viewMode) {
+    case "month":
+      return direction > 0 ? addMonths(date, 1) : subMonths(date, 1);
+    case "week":
+      return direction > 0 ? addWeeks(date, 1) : subWeeks(date, 1);
+    case "day":
+      return direction > 0 ? addDays(date, 1) : subDays(date, 1);
+    case "year":
+      return direction > 0 ? addYears(date, 1) : subYears(date, 1);
+    case "agenda":
+      return direction > 0
+        ? addDays(date, AGENDA_WINDOW_DAYS)
+        : subDays(date, AGENDA_WINDOW_DAYS);
+    default:
+      return date;
+  }
+}
+
 function MiniCalendar({
   currentDate,
   now,
@@ -191,6 +228,8 @@ function MiniCalendar({
   timeZone,
   weekStartsOn,
   onSelectDate,
+  onBrowsedMonthChange,
+  onPrefetchMonth,
 }: {
   currentDate: Date;
   now: Date | null;
@@ -198,6 +237,8 @@ function MiniCalendar({
   timeZone: string;
   weekStartsOn: 0 | 1;
   onSelectDate: (date: Date) => void;
+  onBrowsedMonthChange?: (month: Date | null) => void;
+  onPrefetchMonth?: (month: Date | null) => void;
 }) {
   const currentDateKey = calendarDateKey(currentDate, timeZone);
   const derivedMonthAnchor = useMemo(() => {
@@ -291,18 +332,22 @@ function MiniCalendar({
       nextDate.getMonth() !== monthAnchor.getMonth() ||
       nextDate.getFullYear() !== monthAnchor.getFullYear()
     ) {
+      const nextAnchor = startOfMonth(nextDate);
       setBrowsedMonth({
         forDateKey: currentDateKey,
-        anchor: startOfMonth(nextDate),
+        anchor: nextAnchor,
       });
+      onBrowsedMonthChange?.(nextAnchor);
     }
   }
 
   function shiftMonth(amount: number) {
+    const nextAnchor = addMonths(startOfMonth(monthAnchor), amount);
     setBrowsedMonth({
       forDateKey: currentDateKey,
-      anchor: addMonths(startOfMonth(monthAnchor), amount),
+      anchor: nextAnchor,
     });
+    onBrowsedMonthChange?.(nextAnchor);
   }
 
   return (
@@ -319,6 +364,14 @@ function MiniCalendar({
             aria-label="Mês anterior"
             className="size-8 rounded-lg"
             onClick={() => shiftMonth(-1)}
+            onMouseEnter={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), -1))
+            }
+            onMouseLeave={() => onPrefetchMonth?.(null)}
+            onFocus={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), -1))
+            }
+            onBlur={() => onPrefetchMonth?.(null)}
           >
             <ChevronLeftIcon className="size-4" aria-hidden="true" />
           </Button>
@@ -329,6 +382,14 @@ function MiniCalendar({
             aria-label="Próximo mês"
             className="size-8 rounded-lg"
             onClick={() => shiftMonth(1)}
+            onMouseEnter={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), 1))
+            }
+            onMouseLeave={() => onPrefetchMonth?.(null)}
+            onFocus={() =>
+              onPrefetchMonth?.(addMonths(startOfMonth(monthAnchor), 1))
+            }
+            onBlur={() => onPrefetchMonth?.(null)}
           >
             <ChevronRightIcon className="size-4" aria-hidden="true" />
           </Button>
@@ -384,6 +445,7 @@ function MiniCalendar({
                     tabIndex={dayKey === (focusedDateKey ?? currentDateKey) ? 0 : -1}
                     onClick={() => {
                       setBrowsedMonth(null);
+                      onBrowsedMonthChange?.(null);
                       onSelectDate(getDateAtCalendarNoon(day, timeZone));
                     }}
                     onKeyDown={(event) => handleDayKeyDown(event, day)}
@@ -439,7 +501,7 @@ function UpcomingItems({
   items: CalendarItem[];
   timeZone: string;
   onSelectItem: (item: CalendarItem) => void;
-  onPrefetchItem?: (item: CalendarItem) => void;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
   onOpenAgenda: () => void;
 }) {
   const upcomingItems = useMemo(
@@ -504,6 +566,8 @@ function UpcomingItems({
                   type="button"
                   onClick={() => onSelectItem(item)}
                   onMouseEnter={() => onPrefetchItem?.(item)}
+                  onMouseLeave={() => onPrefetchItem?.(null)}
+                  onBlur={() => onPrefetchItem?.(null)}
                   onFocus={() => onPrefetchItem?.(item)}
                   aria-label={`Abrir detalhes de ${item.title}`}
                   className="flex min-h-14 w-full items-start gap-2.5 py-3 text-left outline-none transition-colors hover:bg-muted/30 focus-visible:ring-2 focus-visible:ring-ring"
@@ -561,6 +625,8 @@ function NativeCalendarSidebar({
   timeZone,
   weekStartsOn,
   onDateSelect,
+  onBrowsedMonthChange,
+  onPrefetchMonth,
   onItemSelect,
   onPrefetchItem,
   onOpenAgenda,
@@ -571,8 +637,10 @@ function NativeCalendarSidebar({
   timeZone: string;
   weekStartsOn: 0 | 1;
   onDateSelect: (date: Date) => void;
+  onBrowsedMonthChange?: (month: Date | null) => void;
+  onPrefetchMonth?: (month: Date | null) => void;
   onItemSelect: (item: CalendarItem) => void;
-  onPrefetchItem?: (item: CalendarItem) => void;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
   onOpenAgenda: () => void;
 }) {
   return (
@@ -584,6 +652,8 @@ function NativeCalendarSidebar({
         timeZone={timeZone}
         weekStartsOn={weekStartsOn}
         onSelectDate={onDateSelect}
+        onBrowsedMonthChange={onBrowsedMonthChange}
+        onPrefetchMonth={onPrefetchMonth}
       />
       <UpcomingItems
         now={now}
@@ -598,8 +668,15 @@ function NativeCalendarSidebar({
 }
 
 export function NativeCalendar({
+  previewScope,
   initialItems,
   initialPreferences,
+  initialWindowKey,
+  initialDateKey,
+  initialViewMode,
+  initialFilterType,
+  initialDepartmentId,
+  initialLoadError = false,
   organizationName,
   canCreateEvent = false,
   canCreateRehearsal = false,
@@ -608,13 +685,20 @@ export function NativeCalendar({
   departments = [],
 }: NativeCalendarProps) {
   const queryClient = useQueryClient();
-  const handlePrefetchItem = useCallback(
-    (item: CalendarItem) => prefetchCalendarEventPreview(queryClient, item),
-    [queryClient],
+  const prefetcher = useMemo(
+    () => createPreviewPrefetcher(queryClient, previewScope),
+    [queryClient, previewScope],
   );
+  useEffect(() => prefetcher.cancel, [prefetcher]);
+  const handlePrefetchItem = prefetcher.schedule;
   const now = useCurrentTime();
   const preferences = initialPreferences;
-  const [currentDateOverride, setCurrentDateOverride] = useState<Date | null>(null);
+  const [currentDateOverride, setCurrentDateOverride] = useState<Date | null>(() =>
+    initialDateKey
+      ? getCalendarDateFromKey(initialDateKey, initialPreferences.timezone)
+      : null,
+  );
+  const hasResolvedDate = now !== null || currentDateOverride !== null;
   const currentDate = currentDateOverride ?? now ?? CALENDAR_FALLBACK_DATE;
   const setCurrentDate = useCallback(
     (nextDate: Date | ((previousDate: Date) => Date)) => {
@@ -625,9 +709,20 @@ export function NativeCalendar({
     },
     [now],
   );
-  const [chosenView, setChosenView] = useState<CalendarViewMode | null>(null);
-  const [filterType, setFilterType] = useState<CalendarFilterType>("all");
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState("all");
+  const [chosenView, setChosenView] = useState<CalendarViewMode | null>(
+    initialViewMode ?? null,
+  );
+  const [filterType, setFilterType] = useState<CalendarFilterType>(
+    initialFilterType ?? "all",
+  );
+  const [selectedDepartmentId, setSelectedDepartmentId] = useState(() =>
+    initialDepartmentId &&
+    (initialDepartmentId === "all" ||
+      departments.some((department) => department.id === initialDepartmentId))
+      ? initialDepartmentId
+      : "all",
+  );
+  const [sidebarBrowsedMonth, setSidebarBrowsedMonth] = useState<Date | null>(null);
   const [selectedItem, setSelectedItem] = useState<CalendarItem | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
@@ -642,6 +737,67 @@ export function NativeCalendar({
   const mobileViewMode: MobileAgendaViewMode =
     effectiveViewMode === "day" ? "agenda" : effectiveViewMode;
 
+  const activeWindow = useMemo(
+    () =>
+      getCalendarFetchWindow(
+        effectiveViewMode,
+        currentDate,
+        preferences.weekStartsOn,
+        preferences.timezone,
+      ),
+    [currentDate, effectiveViewMode, preferences.timezone, preferences.weekStartsOn],
+  );
+
+  const {
+    activeItems,
+    contextItems,
+    isWindowLoading,
+    isWindowRefreshing,
+    isSlowLoad,
+    isOffline,
+    errorMessage,
+    prefetchWindow,
+    cancelPrefetchWindow,
+    refetchActiveWindow,
+  } = useCalendarWindow({
+    previewScope,
+    activeWindow,
+    enabled: hasResolvedDate,
+    now,
+    preferences,
+    browsedMonth: sidebarBrowsedMonth,
+    enableSidebarContext: !isMobile,
+    initialItems,
+    initialWindowKey,
+    initialLoadError,
+  });
+
+  useEffect(() => {
+    if (!hasResolvedDate || typeof window === "undefined") return;
+    const currentDateKey = calendarDateKey(currentDate, preferences.timezone);
+    const todayKey = now ? calendarDateKey(now, preferences.timezone) : undefined;
+    const search = buildCalendarSearchString(
+      {
+        view: chosenView,
+        dateKey: currentDateKey,
+        type: filterType,
+        departmentId: selectedDepartmentId,
+      },
+      { todayKey },
+    );
+    if (window.location.search !== search) {
+      window.history.replaceState(null, "", `${window.location.pathname}${search}`);
+    }
+  }, [
+    chosenView,
+    currentDate,
+    filterType,
+    hasResolvedDate,
+    now,
+    preferences.timezone,
+    selectedDepartmentId,
+  ]);
+
   const visibleRange = useMemo(
     () =>
       getCalendarRange(effectiveViewMode, currentDate, preferences.weekStartsOn),
@@ -649,10 +805,10 @@ export function NativeCalendar({
   );
   const visibleItems = useMemo(
     () =>
-      initialItems.filter((item) =>
+      activeItems.filter((item) =>
         isCalendarItemInRange(item, visibleRange, preferences.timezone),
       ),
-    [initialItems, preferences.timezone, visibleRange],
+    [activeItems, preferences.timezone, visibleRange],
   );
   const departmentVisibleItems = useMemo(
     () => filterByDepartment(visibleItems, selectedDepartmentId),
@@ -673,63 +829,95 @@ export function NativeCalendar({
     [departmentVisibleItems, filterType],
   );
   const navigationItems = useMemo(
-    () => applyTypeFilter(filterByDepartment(initialItems, selectedDepartmentId), filterType),
-    [filterType, initialItems, selectedDepartmentId],
+    () => applyTypeFilter(filterByDepartment(contextItems, selectedDepartmentId), filterType),
+    [contextItems, filterType, selectedDepartmentId],
   );
   const weekAssignmentsCount = useMemo(() => {
     if (!now) return 0;
     const currentWeek = getCalendarRange("week", now, preferences.weekStartsOn);
-    return initialItems.filter(
+    return contextItems.filter(
       (item) =>
         item.type === "assignment" &&
         isCalendarItemInRange(item, currentWeek, preferences.timezone),
     ).length;
-  }, [initialItems, now, preferences.timezone, preferences.weekStartsOn]);
+  }, [contextItems, now, preferences.timezone, preferences.weekStartsOn]);
 
   const handleViewChange = useCallback((view: CalendarViewMode) => {
     setChosenView(view);
   }, []);
   const handlePrev = useCallback(() => {
-    setCurrentDate((previousDate) => {
-      switch (effectiveViewMode) {
-        case "month":
-          return subMonths(previousDate, 1);
-        case "week":
-          return subWeeks(previousDate, 1);
-        case "day":
-          return subDays(previousDate, 1);
-        case "year":
-          return subYears(previousDate, 1);
-        case "agenda":
-          return subDays(previousDate, AGENDA_WINDOW_DAYS);
-        default:
-          return previousDate;
-      }
-    });
-  }, [effectiveViewMode, setCurrentDate]);
+    cancelPrefetchWindow();
+    setCurrentDate((previousDate) =>
+      shiftCalendarDateByPeriod(previousDate, effectiveViewMode, -1),
+    );
+  }, [cancelPrefetchWindow, effectiveViewMode, setCurrentDate]);
   const handleNext = useCallback(() => {
-    setCurrentDate((previousDate) => {
-      switch (effectiveViewMode) {
-        case "month":
-          return addMonths(previousDate, 1);
-        case "week":
-          return addWeeks(previousDate, 1);
-        case "day":
-          return addDays(previousDate, 1);
-        case "year":
-          return addYears(previousDate, 1);
-        case "agenda":
-          return addDays(previousDate, AGENDA_WINDOW_DAYS);
-        default:
-          return previousDate;
+    cancelPrefetchWindow();
+    setCurrentDate((previousDate) =>
+      shiftCalendarDateByPeriod(previousDate, effectiveViewMode, 1),
+    );
+  }, [cancelPrefetchWindow, effectiveViewMode, setCurrentDate]);
+  const handlePrefetchPeriod = useCallback(
+    (direction: -1 | 1) => {
+      if (!hasResolvedDate) return;
+      const targetDate = shiftCalendarDateByPeriod(
+        currentDate,
+        effectiveViewMode,
+        direction,
+      );
+      const targetWindow = getCalendarFetchWindow(
+        effectiveViewMode,
+        targetDate,
+        preferences.weekStartsOn,
+        preferences.timezone,
+      );
+      prefetchWindow(targetWindow);
+    },
+    [
+      currentDate,
+      effectiveViewMode,
+      hasResolvedDate,
+      preferences.timezone,
+      preferences.weekStartsOn,
+      prefetchWindow,
+    ],
+  );
+  const handlePrefetchPrev = useCallback(() => {
+    handlePrefetchPeriod(-1);
+  }, [handlePrefetchPeriod]);
+  const handlePrefetchNext = useCallback(() => {
+    handlePrefetchPeriod(1);
+  }, [handlePrefetchPeriod]);
+  const handlePrefetchSidebarMonth = useCallback(
+    (month: Date | null) => {
+      if (!month) {
+        cancelPrefetchWindow();
+        return;
       }
-    });
-  }, [effectiveViewMode, setCurrentDate]);
+      if (!hasResolvedDate) return;
+      const targetWindow = getCalendarFetchWindow(
+        "month",
+        month,
+        preferences.weekStartsOn,
+        preferences.timezone,
+      );
+      prefetchWindow(targetWindow);
+    },
+    [
+      cancelPrefetchWindow,
+      hasResolvedDate,
+      preferences.timezone,
+      preferences.weekStartsOn,
+      prefetchWindow,
+    ],
+  );
   const handleToday = useCallback(() => {
+    setSidebarBrowsedMonth(null);
     setCurrentDate(now ?? currentDate);
   }, [currentDate, now, setCurrentDate]);
   const handleSelectDate = useCallback(
     (date: Date) => {
+      setSidebarBrowsedMonth(null);
       if (!isMobile) {
         setChosenView("day");
       }
@@ -739,6 +927,7 @@ export function NativeCalendar({
   );
   const handleMiniDateSelect = useCallback(
     (date: Date) => {
+      setSidebarBrowsedMonth(null);
       setCurrentDate(date);
       if (effectiveViewMode === "month" || effectiveViewMode === "year") {
         setChosenView("day");
@@ -748,12 +937,14 @@ export function NativeCalendar({
   );
   const handleSelectMonth = useCallback(
     (date: Date) => {
+      setSidebarBrowsedMonth(null);
       setChosenView("month");
       setCurrentDate(date);
     },
     [setCurrentDate],
   );
   const handleOpenAgenda = useCallback(() => {
+    setSidebarBrowsedMonth(null);
     setCurrentDate(now ?? currentDate);
     setChosenView("agenda");
   }, [currentDate, now, setCurrentDate]);
@@ -818,6 +1009,21 @@ export function NativeCalendar({
         )}
       >
         <div className="flex min-h-0 flex-1 flex-col md:hidden">
+          <CalendarWindowStatus
+            isLoading={isWindowLoading}
+            isRefreshing={isWindowRefreshing}
+            isSlow={isSlowLoad}
+            isOffline={isOffline}
+            errorMessage={errorMessage}
+            onRetry={refetchActiveWindow}
+          />
+          <div
+            aria-busy={isWindowLoading || undefined}
+            className={cn(
+              "flex min-h-0 flex-1 flex-col transition-opacity",
+              isWindowLoading && "opacity-60",
+            )}
+          >
           <MobileAgendaView
             organizationName={organizationName}
             currentDate={currentDate}
@@ -854,12 +1060,17 @@ export function NativeCalendar({
             onResetFilters={handleResetFilters}
             onPrev={handlePrev}
             onNext={handleNext}
+            onPrefetchPrev={handlePrefetchPrev}
+            onPrefetchNext={handlePrefetchNext}
+            onCancelPrefetch={cancelPrefetchWindow}
             onToday={handleToday}
             onSelectDate={handleSelectDate}
             onSelectMonth={handleSelectMonth}
             onSelectItem={handleSelectItem}
+            onPrefetchItem={handlePrefetchItem}
             onExport={handleExport}
           />
+          </div>
         </div>
 
         <div className="hidden md:flex md:min-h-0 md:flex-1 md:flex-col md:gap-4">
@@ -887,8 +1098,20 @@ export function NativeCalendar({
             onDepartmentChange={setSelectedDepartmentId}
             onPrev={handlePrev}
             onNext={handleNext}
+            onPrefetchPrev={handlePrefetchPrev}
+            onPrefetchNext={handlePrefetchNext}
+            onCancelPrefetch={cancelPrefetchWindow}
             onToday={handleToday}
             onExport={handleExport}
+          />
+
+          <CalendarWindowStatus
+            isLoading={isWindowLoading}
+            isRefreshing={isWindowRefreshing}
+            isSlow={isSlowLoad}
+            isOffline={isOffline}
+            errorMessage={errorMessage}
+            onRetry={refetchActiveWindow}
           />
 
           <div className="flex min-w-0 gap-4 md:min-h-0 md:flex-1">
@@ -899,12 +1122,20 @@ export function NativeCalendar({
               timeZone={preferences.timezone}
               weekStartsOn={preferences.weekStartsOn}
               onDateSelect={handleMiniDateSelect}
+              onBrowsedMonthChange={setSidebarBrowsedMonth}
+              onPrefetchMonth={handlePrefetchSidebarMonth}
               onItemSelect={handleSelectItem}
               onPrefetchItem={handlePrefetchItem}
               onOpenAgenda={handleOpenAgenda}
             />
 
-            <div className="min-w-0 flex-1 md:flex md:min-h-0 md:flex-col">
+            <div
+              aria-busy={isWindowLoading || undefined}
+              className={cn(
+                "min-w-0 flex-1 transition-opacity md:flex md:min-h-0 md:flex-col",
+                isWindowLoading && "opacity-60",
+              )}
+            >
               {viewMode === "month" ? (
                 <CalendarMonthView
                   currentDate={currentDate}
@@ -966,6 +1197,7 @@ export function NativeCalendar({
       </div>
 
       <EventPreviewSheet
+        previewScope={previewScope}
         item={selectedItem}
         open={isDetailOpen}
         timeZone={preferences.timezone}

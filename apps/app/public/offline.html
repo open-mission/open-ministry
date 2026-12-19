@@ -238,6 +238,17 @@
     </div>
 
     <script>
+      function escapeText(value) {
+        return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+      }
+
+      function phoneLink(value, showNumber) {
+        const number = typeof value === 'string' ? value.replace(/[\s().-]/g, '') : '';
+        if (!/^\+?[0-9]{7,15}$/.test(number)) return '';
+        const label = showNumber ? '&#128222; ' + escapeText(value) : 'Ligar';
+        return '<a class="btn-phone" href="tel:' + number + '">' + label + '</a>';
+      }
+
       function switchTab(tabName) {
         document.querySelectorAll('.tab-btn').forEach(btn => {
           btn.classList.toggle('active', btn.getAttribute('onclick').includes(tabName));
@@ -248,9 +259,24 @@
       }
 
       try {
-        const raw = localStorage.getItem('openministry_offline_bundle');
+        const raw = localStorage.getItem('openministry_offline_bundle_v3');
         if (raw) {
-          const bundle = JSON.parse(raw);
+          const stored = JSON.parse(raw);
+          const activeIdentity = localStorage.getItem('openministry_offline_identity_v2');
+          if (
+            !stored ||
+            !stored.payload ||
+            typeof stored.expiresAt !== 'number' ||
+            stored.expiresAt <= Date.now() ||
+            !stored.identityKey ||
+            stored.identityKey !== activeIdentity
+          ) {
+            localStorage.removeItem('openministry_offline_bundle_v3');
+            localStorage.removeItem('openministry_offline_identity_v2');
+            localStorage.removeItem('openministry_offline_last_sync_v2');
+            throw new Error('O cache offline expirou ou pertence a outra sessão.');
+          }
+          const bundle = stored.payload;
           document.getElementById('cached-section').classList.remove('hidden');
           document.getElementById('subtitle-text').textContent = 
             'Igreja: ' + (bundle.user?.organizationName || 'OpenMinistry') + ' • ' + (bundle.user?.name || 'Membro');
@@ -262,14 +288,14 @@
           } else {
             aList.innerHTML = bundle.myAssignments.map(a => `
               <div class="item-card">
-                <div class="item-title">${a.eventTitle}</div>
+                <div class="item-title">${escapeText(a.eventTitle)}</div>
                 <div class="item-meta">
-                  <span class="tag">${a.departmentName}</span>
-                  <strong>${a.functionName}</strong>
+                  <span class="tag">${escapeText(a.departmentName)}</span>
+                  <strong>${escapeText(a.functionName)}</strong>
                   <span>•</span>
-                  <span>${a.formattedDate}</span>
+                  <span>${escapeText(a.formattedDate)}</span>
                   <span>•</span>
-                  <span>${a.formattedTime}</span>
+                  <span>${escapeText(a.formattedTime)}</span>
                 </div>
               </div>
             `).join('');
@@ -282,16 +308,16 @@
           } else {
             oList.innerHTML = bundle.ordersOfService.map(ord => `
               <div style="margin-bottom: 20px;">
-                <h3 style="font-size: 1rem; margin: 0 0 4px; color: #1a3025;">${ord.eventTitle}</h3>
-                <p style="font-size: 0.78rem; color: #66786e; margin: 0 0 10px;">${ord.formattedDate} • ${ord.formattedTime}</p>
+                <h3 style="font-size: 1rem; margin: 0 0 4px; color: #1a3025;">${escapeText(ord.eventTitle)}</h3>
+                <p style="font-size: 0.78rem; color: #66786e; margin: 0 0 10px;">${escapeText(ord.formattedDate)} • ${escapeText(ord.formattedTime)}</p>
                 ${ord.items.map(it => `
                   <div style="display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f0eae0; font-size: 0.8rem;">
-                    <span style="font-family: monospace; font-weight: bold; width: 44px; shrink: 0;">${it.startTime}</span>
+                    <span style="font-family: monospace; font-weight: bold; width: 44px; shrink: 0;">${escapeText(it.startTime)}</span>
                     <div style="flex: 1;">
-                      <div style="font-weight: 500;">${it.title}</div>
-                      ${it.description ? '<div style="font-size: 0.72rem; color: #66786e;">' + it.description + '</div>' : ''}
+                      <div style="font-weight: 500;">${escapeText(it.title)}</div>
+                      ${it.description ? '<div style="font-size: 0.72rem; color: #66786e;">' + escapeText(it.description) + '</div>' : ''}
                     </div>
-                    ${it.responsibleName ? '<div style="font-size: 0.72rem; color: #264a3a; font-weight: 600;">' + it.responsibleName + '</div>' : ''}
+                    ${it.responsibleName ? '<div style="font-size: 0.72rem; color: #264a3a; font-weight: 600;">' + escapeText(it.responsibleName) + '</div>' : ''}
                   </div>
                 `).join('')}
               </div>
@@ -305,14 +331,14 @@
           } else {
             sList.innerHTML = bundle.fullSchedules.map(sch => `
               <div style="margin-bottom: 16px;">
-                <h3 style="font-size: 0.95rem; margin: 0 0 8px; color: #1a3025;">${sch.eventTitle} (${sch.formattedDate})</h3>
+                <h3 style="font-size: 0.95rem; margin: 0 0 8px; color: #1a3025;">${escapeText(sch.eventTitle)} (${escapeText(sch.formattedDate)})</h3>
                 ${sch.roster.map(r => `
                   <div style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f0eae0; font-size: 0.8rem;">
                     <div>
-                      <div style="font-weight: 500;">${r.personName}</div>
-                      <div style="font-size: 0.72rem; color: #66786e;">${r.departmentName} • ${r.functionName}</div>
+                      <div style="font-weight: 500;">${escapeText(r.personName)}</div>
+                      <div style="font-size: 0.72rem; color: #66786e;">${escapeText(r.departmentName)} • ${escapeText(r.functionName)}</div>
                     </div>
-                    ${r.personPhone ? '<a class="btn-phone" href="tel:' + r.personPhone + '">Ligar</a>' : ''}
+                    ${phoneLink(r.personPhone, false)}
                   </div>
                 `).join('')}
               </div>
@@ -327,10 +353,10 @@
             cList.innerHTML = bundle.emergencyContacts.map(c => `
               <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0eae0; font-size: 0.82rem;">
                 <div>
-                  <div style="font-weight: 600;">${c.name}</div>
-                  <div style="font-size: 0.72rem; color: #66786e;">${c.departmentName || c.role}</div>
+                  <div style="font-weight: 600;">${escapeText(c.name)}</div>
+                  <div style="font-size: 0.72rem; color: #66786e;">${escapeText(c.departmentName || c.role)}</div>
                 </div>
-                ${c.phone ? '<a class="btn-phone" href="tel:' + c.phone + '">📞 ' + c.phone + '</a>' : '<span style="font-size: 0.72rem; color: #999;">Sem telefone</span>'}
+                ${phoneLink(c.phone, true) || '<span style="font-size: 0.72rem; color: #999;">Sem telefone</span>'}
               </div>
             `).join('');
           }

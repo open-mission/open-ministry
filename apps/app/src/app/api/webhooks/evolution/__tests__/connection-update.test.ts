@@ -65,8 +65,8 @@ mock.module("@/lib/evolution-webhook", () => ({
   },
 }));
 
-mock.module("@/lib/telemetry/sentry", () => ({
-  sentryLogger: {
+mock.module("@/lib/telemetry/logger", () => ({
+  appLogger: {
     setScopeContext: () => {},
     info: () => {},
     error: () => {},

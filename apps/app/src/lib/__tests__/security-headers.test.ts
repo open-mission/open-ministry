@@ -169,13 +169,13 @@ describe("buildSecurityHeaders", () => {
     );
   });
 
-  it("libera blob: no worker-src para o worker do Sentry Replay", () => {
+  it("restringe workers à mesma origem", () => {
     const value = getCspValue({ nodeEnv: "production" });
     const directive =
       value.split("; ").find((item) => item.startsWith("worker-src")) ?? "";
 
-    expect(directive).toBe("worker-src 'self' blob:");
-    expect(value).not.toContain("worker-src 'self';");
+    expect(directive).toBe("worker-src 'self'");
+    expect(directive).not.toContain("blob:");
   });
 
   it("emite os headers de segurança clássicos", () => {

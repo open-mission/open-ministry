@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it, mock } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 mock.module("server-only", () => ({}));
 
@@ -21,6 +22,12 @@ const { SettingsView } = await import(
 
 function buildProps(overrides: Partial<SettingsViewProps> = {}): SettingsViewProps {
   return {
+    offlineIdentity: {
+      userId: "user-1",
+      organizationId: "org-1",
+      sessionId: "session-1",
+      impersonating: false,
+    },
     organization: {
       id: "org-1",
       name: "Igreja Esperança Central",
@@ -116,11 +123,20 @@ function buildProps(overrides: Partial<SettingsViewProps> = {}): SettingsViewPro
   };
 }
 
+function renderSettingsView(props: SettingsViewProps) {
+  const client = new QueryClient();
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client },
+      createElement(SettingsView, props),
+    ),
+  );
+}
+
 describe("SettingsView — Opção A (Faixa Superior + Minha Conta / Igreja)", () => {
   it("renderiza escopo Minha Conta vs Igreja (Admin), 6 abas organizadas e cards laterais sem dupla sidebar", () => {
-    const markup = renderToStaticMarkup(
-      createElement(SettingsView, buildProps()),
-    );
+    const markup = renderSettingsView(buildProps());
 
     expect(markup).toContain("Minha Conta");
     expect(markup).toContain("Igreja (Admin)");
@@ -146,9 +162,7 @@ describe("SettingsView — Opção A (Faixa Superior + Minha Conta / Igreja)", (
   });
 
   it("renderiza mobile com alternador de escopo 44px e linhas calmas com status inline", () => {
-    const markup = renderToStaticMarkup(
-      createElement(SettingsView, buildProps()),
-    );
+    const markup = renderSettingsView(buildProps());
 
     expect(markup).toContain("min-h-11");
     expect(markup).toContain("min-h-13.5");
@@ -160,18 +174,13 @@ describe("SettingsView — Opção A (Faixa Superior + Minha Conta / Igreja)", (
   });
 
   it("respeita initialScope=church e initialTab=app, omitindo abas admin para membros", () => {
-    const appTabMarkup = renderToStaticMarkup(
-      createElement(SettingsView, buildProps({ initialTab: "app" })),
-    );
+    const appTabMarkup = renderSettingsView(buildProps({ initialTab: "app" }));
     expect(appTabMarkup).toContain("Aplicativo no Celular (PWA)");
     expect(appTabMarkup).toContain("Modo Offline &amp; Cache Local");
     expect(appTabMarkup).toContain("Estável");
 
-    const adminChurchMarkup = renderToStaticMarkup(
-      createElement(
-        SettingsView,
-        buildProps({ initialScope: "church", initialTab: "whatsapp" }),
-      ),
+    const adminChurchMarkup = renderSettingsView(
+      buildProps({ initialScope: "church", initialTab: "whatsapp" }),
     );
     expect(adminChurchMarkup).toContain("Dados da Igreja");
     expect(adminChurchMarkup).toContain("WhatsApp");
@@ -179,17 +188,14 @@ describe("SettingsView — Opção A (Faixa Superior + Minha Conta / Igreja)", (
     expect(adminChurchMarkup).toContain("Modelos");
     expect(adminChurchMarkup).toContain("Equipes &amp; Permissões");
 
-    const memberMarkup = renderToStaticMarkup(
-      createElement(
-        SettingsView,
-        buildProps({
-          role: "member",
-          isAdmin: false,
-          churchWhatsapp: null,
-          messageTemplates: [],
-          initialScope: "church",
-        }),
-      ),
+    const memberMarkup = renderSettingsView(
+      buildProps({
+        role: "member",
+        isAdmin: false,
+        churchWhatsapp: null,
+        messageTemplates: [],
+        initialScope: "church",
+      }),
     );
     expect(memberMarkup).not.toContain("Igreja (Admin)");
     expect(memberMarkup).not.toContain("WhatsApp (Evolution API)");
