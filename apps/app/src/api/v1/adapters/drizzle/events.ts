@@ -4,7 +4,7 @@ import { and, desc, eq, gte, ilike, inArray, lte } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { validationError, type EventInput, type EventRecord, type EventRepositoryPort } from "@openministry/core";
+import { validationError, type EventInput, type EventPreviewRecord, type EventRecord, type EventRepositoryPort } from "@openministry/core";
 import { escapeLikePattern } from "../../helpers";
 
 function toEvent(
@@ -78,6 +78,75 @@ export function createDrizzleEventRepository(): EventRepositoryPort {
   }
 
   return {
+    async findPreview(organizationId, eventId): Promise<EventPreviewRecord | null> {
+      const row = await db.query.event.findFirst({
+        where: and(eq(schema.event.organizationId, organizationId), eq(schema.event.id, eventId)),
+        columns: { id: true, organizationId: true, title: true, description: true, kind: true, location: true, startsAt: true, endsAt: true },
+        with: {
+          departments: {
+            columns: { departmentId: true },
+            with: { department: { columns: { name: true }, with: { functions: { columns: { id: true } } } } },
+          },
+          functions: { columns: { departmentId: true, functionId: true } },
+          schedule: {
+            columns: { id: true },
+            with: {
+              assignments: {
+                columns: { id: true, departmentId: true, functionId: true },
+                with: {
+                  person: { columns: { name: true, userId: true }, with: { user: { columns: { name: true } } } },
+                  function: { columns: { name: true } },
+                },
+              },
+            },
+          },
+          planItems: {
+            columns: { id: true, order: true, type: true, title: true, description: true, durationSeconds: true, customResponsible: true },
+            orderBy: (items, { asc }) => [asc(items.order)],
+            with: {
+              person: { columns: { name: true }, with: { user: { columns: { name: true } } } },
+              song: { columns: { id: true, title: true, artist: true, tone: true, bpm: true } },
+            },
+          },
+        },
+      });
+      if (!row) return null;
+      return {
+        id: row.id,
+        organizationId: row.organizationId,
+        title: row.title,
+        description: row.description,
+        kind: row.kind as EventPreviewRecord["kind"],
+        location: row.location,
+        startsAt: row.startsAt,
+        endsAt: row.endsAt,
+        departments: row.departments.map((item) => ({
+          id: item.departmentId,
+          name: item.department.name,
+          functions: item.department.functions.map((fn) => ({ id: fn.id })),
+        })),
+        functionRequirements: row.functions.map((item) => ({ departmentId: item.departmentId, functionId: item.functionId })),
+        assignments: row.schedule?.assignments.map((item) => ({
+          id: item.id,
+          departmentId: item.departmentId,
+          functionId: item.functionId,
+          personName: item.person?.user?.name ?? item.person?.name ?? null,
+          personUserId: item.person?.userId ?? null,
+          functionName: item.function?.name ?? null,
+        })) ?? [],
+        planItems: row.planItems.map((item) => ({
+          id: item.id,
+          order: item.order,
+          type: item.type,
+          title: item.title,
+          description: item.description,
+          durationSeconds: item.durationSeconds,
+          personName: item.person?.user?.name ?? item.person?.name ?? null,
+          customResponsible: item.customResponsible,
+          song: item.song ? { id: item.song.id, title: item.song.title, artist: item.song.artist, tone: item.song.tone, bpm: item.song.bpm } : null,
+        })),
+      };
+    },
     async list(organizationId, filter) {
       const conditions = [eq(schema.event.organizationId, organizationId)];
       if (filter.from) conditions.push(gte(schema.event.endsAt, filter.from));

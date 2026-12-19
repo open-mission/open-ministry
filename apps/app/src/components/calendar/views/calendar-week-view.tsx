@@ -35,7 +35,7 @@ type CalendarWeekViewProps = {
   timeZone?: string | null;
   onSelectDate: (date: Date) => void;
   onSelectItem: (item: CalendarItem) => void;
-  onPrefetchItem?: (item: CalendarItem) => void;
+  onPrefetchItem?: (item: CalendarItem | null) => void;
 };
 
 const HOUR_HEIGHT = 60; // Pixels per hour
@@ -343,6 +343,8 @@ export function CalendarWeekView({
                           type="button"
                           onClick={() => onSelectItem(item)}
                           onMouseEnter={() => onPrefetchItem?.(item)}
+                          onMouseLeave={() => onPrefetchItem?.(null)}
+                          onBlur={() => onPrefetchItem?.(null)}
                           onFocus={() => onPrefetchItem?.(item)}
                           style={{
                             top: `${position.top}px`,

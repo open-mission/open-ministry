@@ -3,6 +3,7 @@ import {
   deleteEvent,
   eventSchema,
   getEvent,
+  getEventPreview,
   getPersonalCalendarFeed,
   listEvents,
   listEventsSchema,
@@ -32,12 +33,38 @@ async function sha256Hex(value: string): Promise<string> {
 const idParam = z.object({ id: z.string().min(1) });
 const auth = (options: ApiOptions) => [requireIdentity(options), requireTenant];
 const scopeQuery = z.object({ scope: z.enum(["single", "series"]).optional() });
+const eventPreviewSchema = z.object({
+  eventId: z.string(), kind: z.string(), title: z.string(), startsAt: z.string().datetime(), endsAt: z.string().datetime(),
+  location: z.string().nullable(), description: z.string().nullable(), href: z.string(),
+  coverage: z.object({ assigned: z.number(), total: z.number() }),
+  departmentCoverage: z.array(z.object({ departmentId: z.string(), departmentName: z.string(), assigned: z.number(), total: z.number() })).optional(),
+  assignments: z.array(z.object({ id: z.string(), personName: z.string(), functionName: z.string(), departmentId: z.string().optional(), departmentName: z.string(), isMine: z.boolean() })),
+  songs: z.array(z.object({ id: z.string(), title: z.string(), artist: z.string().nullable(), tone: z.string().nullable(), bpm: z.number().nullable() })),
+  planItems: z.array(z.object({ id: z.string(), order: z.number(), type: z.enum(["header", "item"]), title: z.string(), description: z.string().nullable(), durationSeconds: z.number(), leaderName: z.string().nullable(), song: z.object({ id: z.string(), title: z.string(), artist: z.string().nullable(), tone: z.string().nullable(), bpm: z.number().nullable() }).nullable() })),
+});
 
 export function registerEventRoutes(
   app: OpenAPIHono<ApiEnv>,
   deps: AppDeps,
   options: ApiOptions,
 ): void {
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/events/{eventId}/preview",
+      tags: ["Events"],
+      summary: "Calendar event preview",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: z.object({ eventId: z.string().min(1) }) },
+      responses: {
+        200: { description: "Event preview, or null when unavailable", content: jsonContent(data(eventPreviewSchema.nullable())) },
+        ...errorResponses,
+      },
+    }),
+    async (c) => c.json({ data: await getEventPreview(deps, c.get("identity").actor, c.req.param("eventId")) }),
+  );
+
   app.openapi(
     createRoute({
       method: "get",

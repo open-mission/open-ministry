@@ -14,8 +14,6 @@ mock.module("@/app/actions/calendar", () => ({
     preferences: { weekStartsOn: 0 as const, timezone: "America/Sao_Paulo" },
     canViewTeamAvailability: true,
   }),
-  getCalendarEventPreviewAction: async (): Promise<CalendarEventPreview | null> =>
-    null,
   saveCalendarPreferencesAction: async () => ({ ok: true }),
 }));
 

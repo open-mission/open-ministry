@@ -1,4 +1,4 @@
-const CACHE_NAME = "openministry-offline-v2";
+const CACHE_NAME = "openministry-shell-v3";
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
@@ -24,7 +24,10 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) =>
+              key === "openministry-offline-v2" ||
+              (key.startsWith("openministry-shell-") && key !== CACHE_NAME),
+            )
             .map((key) => caches.delete(key)),
         ),
       )
@@ -42,22 +45,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
 
   if (url.origin !== self.location.origin) {
-    return;
-  }
-
-  // Intercepta rota de dados offline para cachear respostas
-  if (url.pathname === "/api/v1/offline-data") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const clone = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          }
-          return response;
-        })
-        .catch(() => caches.match(request)),
-    );
     return;
   }
 

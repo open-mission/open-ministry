@@ -18,6 +18,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 export function ImpersonatePersonButton({
   userId,
@@ -29,6 +30,7 @@ export function ImpersonatePersonButton({
   const [pending, startTransition] = useTransition();
 
   function handleImpersonate() {
+    clearOfflineCacheForIdentityChange();
     startTransition(async () => {
       const result = await impersonateMemberAction(userId);
 

@@ -29,8 +29,7 @@ export function PlanEditor(props: PlanEditorProps) {
 
   const {
     eventId,
-    people,
-    songs,
+    catalog,
     canManage,
     isMobile,
     isPending,
@@ -101,8 +100,7 @@ export function PlanEditor(props: PlanEditorProps) {
                 </Button>
                 <PlanItemDialog
                   eventId={eventId}
-                  people={people}
-                  songs={songs}
+                  catalog={catalog}
                   mode="create-item"
                   trigger={
                     <Button variant="outline" className="gap-1.5">
@@ -201,8 +199,37 @@ export function PlanEditor(props: PlanEditorProps) {
       {editingItem ? (
         <PlanItemDialog
           eventId={eventId}
-          people={people}
-          songs={songs}
+          catalog={catalog}
+          initialPerson={
+            editingItem.person
+              ? {
+                  id: editingItem.person.id,
+                  name: editingItem.person.name,
+                  avatarUrl:
+                    editingItem.person.avatarUrl ??
+                    editingItem.person.user?.image ??
+                    null,
+                }
+              : null
+          }
+          initialSong={
+            editingItem.song
+              ? {
+                  id: editingItem.song.id,
+                  title: editingItem.song.title,
+                  artist: editingItem.song.artist,
+                  tone: editingItem.song.tone,
+                  capo: editingItem.song.capo,
+                  bpm: editingItem.song.bpm,
+                  timeSignature: editingItem.song.timeSignature,
+                  chords: editingItem.song.chords,
+                  lyrics: editingItem.song.lyrics,
+                  youtubeUrl: editingItem.song.youtubeUrl,
+                  youtubeMusicUrl: editingItem.song.youtubeMusicUrl,
+                  spotifyUrl: editingItem.song.spotifyUrl,
+                }
+              : null
+          }
           mode="edit"
           initialItem={{
             id: editingItem.id,

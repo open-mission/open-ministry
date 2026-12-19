@@ -48,6 +48,7 @@ import { releaseNotesStore } from "@/lib/release-notes-store";
 import { CURRENT_APP_VERSION } from "@/config/release-notes-version";
 import { getInitials, roleLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 const subscribe = () => () => {};
 const getClientSnapshot = () => true;
@@ -124,6 +125,7 @@ export function UserMenuDrawer({
         setSwitching(false);
         return;
       }
+      clearOfflineCacheForIdentityChange();
       toast.success(`Conectado como ${targetName}!`, {
         id: "switch-account-mobile",
       });

@@ -28,8 +28,7 @@ export function PlanEditorDrawer({
   const {
     eventId,
     eventTitle,
-    people,
-    songs,
+    catalog,
     canManage,
     isPending,
     computedItems,
@@ -93,8 +92,7 @@ export function PlanEditorDrawer({
         <div className="flex items-center gap-2 px-4 py-2.5 border-b bg-muted/20 shrink-0 overflow-x-auto no-scrollbar">
           <PlanItemDialog
             eventId={eventId}
-            people={people}
-            songs={songs}
+            catalog={catalog}
             mode="create-item"
             trigger={
               <Button size="sm" className="gap-1.5 h-8 text-xs shrink-0 rounded-lg">
@@ -105,8 +103,7 @@ export function PlanEditorDrawer({
           />
           <PlanItemDialog
             eventId={eventId}
-            people={people}
-            songs={songs}
+            catalog={catalog}
             mode="create-header"
             trigger={
               <Button

@@ -10,10 +10,30 @@ export interface CalendarDeps {
   readonly calendar: CalendarRepositoryPort;
 }
 
-function toTime(value: string | undefined): number | null {
+const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseBound(value: string | undefined, edge: "start" | "end"): number | null {
   if (!value) return null;
-  const time = Date.parse(value);
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+
+  const normalized =
+    DATE_ONLY_PATTERN.test(trimmed) && edge === "end"
+      ? `${trimmed}T23:59:59.999Z`
+      : trimmed;
+
+  const time = Date.parse(normalized);
   return Number.isNaN(time) ? null : time;
+}
+
+export function parseCalendarRangeBounds(range?: CalendarRangeInput): {
+  from: number | null;
+  to: number | null;
+} {
+  return {
+    from: parseBound(range?.from, "start"),
+    to: parseBound(range?.to, "end"),
+  };
 }
 
 /**
@@ -28,10 +48,9 @@ export async function getCalendarBundle(
   requireScope(actor, "agenda:read");
   requireOrganizationId(actor);
   const range = calendarRangeSchema.parse(input ?? {});
-  const bundle = await deps.calendar.getBundle(actor);
+  const bundle = await deps.calendar.getBundle(actor, range);
 
-  const from = toTime(range.from);
-  const to = toTime(range.to);
+  const { from, to } = parseCalendarRangeBounds(range);
   if (from === null && to === null) return bundle;
 
   const items = bundle.items.filter((item) => {

@@ -108,7 +108,7 @@ export async function createV1Context(request: Request): Promise<{
   const memberships = session
     ? await db.query.member.findMany({
         where: eq(schema.member.userId, userId),
-        with: { organization: true },
+        columns: { organizationId: true, role: true },
       })
     : [];
   const selectedMembership =
@@ -127,6 +127,7 @@ export async function createV1Context(request: Request): Promise<{
   let ledDepartmentIds: readonly string[] = bearer?.ledDepartmentIds ?? [];
   if (session && activeOrganizationId) {
     const person = await db.query.person.findFirst({
+      columns: { id: true },
       where: and(
         eq(schema.person.organizationId, activeOrganizationId),
         eq(schema.person.userId, userId),

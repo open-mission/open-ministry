@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -44,6 +45,7 @@ export function ClearPlanDialog({
       if (res.ok) {
         toast.success("Cronograma limpo com sucesso!");
         onOpenChange(false);
+        invalidateEventPreview(eventId);
         router.refresh();
       } else {
         toast.error(res.error || "Erro ao limpar cronograma.");

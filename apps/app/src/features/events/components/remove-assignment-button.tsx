@@ -1,5 +1,6 @@
 "use client";
 
+import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { XIcon } from "lucide-react";
@@ -9,12 +10,14 @@ import { removeScheduleAssignmentAction } from "@/app/actions/events";
 import { toastActionError } from "@/components/ui/feedback-toast";
 
 export function RemoveAssignmentButton({
+  eventId,
   assignmentId,
   userName,
   functionName,
   onRemove,
   onRollback,
 }: {
+  eventId: string;
   assignmentId: string;
   userName: string;
   functionName: string;
@@ -33,6 +36,7 @@ export function RemoveAssignmentButton({
       const result = await removeScheduleAssignmentAction(assignmentId);
 
       if (result.ok) {
+        invalidateEventPreview(eventId);
         toast.success("Pessoa removida da escala.");
         router.refresh();
         return;

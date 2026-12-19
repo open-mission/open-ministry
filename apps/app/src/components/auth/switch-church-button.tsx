@@ -8,6 +8,7 @@ import { toastActionError } from "@/components/ui/feedback-toast";
 import { LoadingButton } from "@/components/ui/loading-state";
 import { getApiV1ErrorMessage } from "@/lib/api-v1/client";
 import { switchOrganizationV1 } from "@/lib/api-v1/core-endpoints";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 type SwitchChurchButtonProps = {
   organizationId: string;
@@ -28,6 +29,7 @@ export function SwitchChurchButton({
     setPending(true);
     try {
       await switchOrganizationV1(organizationId);
+      clearOfflineCacheForIdentityChange();
       router.push("/");
       router.refresh();
     } catch (err) {

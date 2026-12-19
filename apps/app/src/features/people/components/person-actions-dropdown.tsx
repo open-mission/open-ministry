@@ -46,6 +46,7 @@ import {
   personDisplayName,
 } from "@/lib/person-format";
 import type { PersonRecord } from "@/lib/people";
+import { clearOfflineCacheForIdentityChange } from "@/lib/offline-cache-client";
 
 type LinkableMember = {
   id: string;
@@ -76,6 +77,7 @@ export function PersonActionsDropdown({
 
   function handleImpersonate() {
     if (!person.userId) return;
+    clearOfflineCacheForIdentityChange();
     startTransition(async () => {
       const result = await impersonateMemberAction(person.userId!);
       if (!result.ok) {

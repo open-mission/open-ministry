@@ -17,57 +17,22 @@ import {
 import { Button } from "@/components/ui/button";
 import { CreateEventDialog } from "@/components/events/create-event-dialog";
 import { OnboardingChecklistCard } from "@/components/ui/empty-state";
-import { getMyAvailabilityAction } from "@/app/actions/availability";
-import { listTasks } from "@/features/tasks";
-import {
-  getDepartmentAgenda,
-  getPersonMembershipsForUser,
-  getUpcomingAssignments,
-} from "@/lib/agenda";
-import type { MyAvailabilityResult } from "@/lib/availability";
 import {
   buildBirthdayEntries,
   getTodayInSaoPaulo,
 } from "@/lib/birthdays";
-import { listDepartmentOptions } from "@/lib/departments";
-import {
-  listUpcomingEvents,
-  splitEvents,
-} from "@/lib/events";
-import { getLeaderCoverage } from "@/features/home/services/leader-coverage";
+import { splitEvents } from "@/lib/events";
 import { formatHomeDateLabel, getHomeGreeting } from "@/lib/home-greeting";
-import { apiV1Server } from "@/lib/api-v1-server";
-import { getUserAccessibleModuleKeys } from "@/lib/modules/service";
-import { getUnreadAnnouncements } from "@/lib/notifications";
 import { requireOrganizationContext } from "@/lib/organizations";
-import {
-  ensurePersonForUser,
-  findPersonByUserId,
-  getHomePeopleData,
-  personDisplayName,
-} from "@/lib/people";
-import { can } from "@/lib/permissions/service";
+import { personDisplayName } from "@/lib/people";
 import {
   getCachedVerseOfTheDay,
   type VerseOfTheDayData,
 } from "@/lib/youversion";
+import { loadHomeDashboard } from "@/features/home/services/home-dashboard";
 
 export const metadata: Metadata = {
   title: "Início",
-};
-
-type HomeOverview = {
-  nextService: {
-    eventId: string;
-    title: string;
-    startsAt: string;
-    functionsTotal: number;
-    functionsFilled: number;
-    openSlots: number;
-  } | null;
-  team: { personId: string; name: string; role: string; avatarUrl: string | null }[];
-  songs: { songId: string; title: string; key: string | null }[];
-  membership: { joinedAt: string | null };
 };
 
 export default function HomePage() {
@@ -90,30 +55,32 @@ async function HomeContent() {
   // limite de Suspense próprio para não bloquear o restante da home.
   const votdPromise = getCachedVerseOfTheDay();
 
-  const [
-    homeOverview,
+  const {
+    overview: homeOverview,
     homePeople,
-    initialPerson,
+    person,
     unreadAnnouncements,
     events,
     adminDepartments,
     accessibleModuleKeys,
     memberships,
-    manageOwnAvailability,
-  ] = await Promise.all([
-    apiV1Server<HomeOverview>("/home/overview").catch(() => null),
-    getHomePeopleData(organization.id, {
-      userId: session.user.id,
-      isAdmin,
-    }),
-    findPersonByUserId(organization.id, session.user.id),
-    getUnreadAnnouncements(organization.id, session.user.id, 5),
-    listUpcomingEvents(organization.id, 12),
-    isAdmin ? listDepartmentOptions(organization.id) : Promise.resolve([]),
-    getUserAccessibleModuleKeys(organization.id, session.user.id, isAdmin),
-    getPersonMembershipsForUser(organization.id, session.user.id),
-    can("schedules", "manageOwnAvailability"),
-  ]);
+    canManageOwnAvailability,
+    tasks,
+    departmentAgenda,
+    upcomingAssignments,
+    availability,
+    leaderCoverage,
+  } = await loadHomeDashboard({
+    organizationId: organization.id,
+    isAdmin,
+    user: {
+      id: session.user.id,
+      name: session.user.name,
+      email: session.user.email,
+      image: session.user.image ?? null,
+      birthday: session.user.birthday ?? null,
+    },
+  });
 
   const memberDepartmentIds = memberships.map(
     (membership) => membership.departmentId,
@@ -122,55 +89,6 @@ async function HomeContent() {
     .filter((membership) => membership.isLeader)
     .map((membership) => membership.departmentId);
   const canManageSchedules = isAdmin || ledDepartmentIds.length > 0;
-
-  // A cobertura de liderança não depende do cadastro da pessoa: começa já com
-  // os eventos do primeiro lote e roda em paralelo com o restante da home.
-  const leaderCoveragePromise = canManageSchedules
-    ? getLeaderCoverage(
-        organization.id,
-        { isAdmin, ledDepartmentIds },
-        { upcomingEvents: events },
-      ).catch(() => null)
-    : Promise.resolve(null);
-
-  const person =
-    initialPerson ??
-    (await ensurePersonForUser(organization.id, {
-      id: session.user.id,
-      name: session.user.name,
-      email: session.user.email,
-      image: session.user.image ?? null,
-      birthday: session.user.birthday ?? null,
-    }));
-
-  let tasks: Awaited<ReturnType<typeof listTasks>> = [];
-  let departmentAgenda: Awaited<ReturnType<typeof getDepartmentAgenda>> = [];
-  let upcomingAssignments: Awaited<ReturnType<typeof getUpcomingAssignments>> =
-    [];
-  let availability: MyAvailabilityResult | null = null;
-  const canManageOwnAvailability = manageOwnAvailability;
-
-  if (person) {
-    // A disponibilidade é opcional: só é consultada para quem pode gerenciá-la.
-    [tasks, departmentAgenda, upcomingAssignments, availability] =
-      await Promise.all([
-        listTasks({
-          organizationId: organization.id,
-          userId: session.user.id,
-          isAdmin,
-          ledDepartmentIds,
-          memberDepartmentIds,
-          filter: { status: "active", tab: "personal" },
-        }),
-        getDepartmentAgenda(organization.id, person.id, 6),
-        getUpcomingAssignments(organization.id, person.id, 3),
-        canManageOwnAvailability
-          ? getMyAvailabilityAction().catch(() => null)
-          : Promise.resolve(null),
-      ]);
-  }
-
-  const leaderCoverage = await leaderCoveragePromise;
 
   const birthdayEntries = buildBirthdayEntries(homePeople.birthdayPeople, {
     includeAge: false,

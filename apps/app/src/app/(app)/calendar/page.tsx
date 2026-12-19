@@ -7,6 +7,11 @@ import type {
   CalendarItem,
   CalendarPreferences,
 } from "@/lib/calendar";
+import {
+  getCalendarDateFromKey,
+  getCalendarFetchWindow,
+  parseCalendarSearchParams,
+} from "@/lib/calendar-window";
 import { apiV1Server } from "@/lib/api-v1-server";
 import { DomainSubtabs } from "@/components/app/domain-subtabs-server";
 import { NativeCalendar } from "@/components/calendar/native-calendar";
@@ -14,6 +19,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { listDepartmentOptions } from "@/lib/departments";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { can, canAnyDepartment } from "@/lib/permissions/service";
+import { getUserRecord } from "@/lib/user-record";
 
 export const metadata: Metadata = {
   title: "Agenda",
@@ -21,17 +27,21 @@ export const metadata: Metadata = {
     "Acompanhe cultos, escalas e períodos de indisponibilidade em formato de calendário.",
 };
 
-export default function CalendarPage() {
+type CalendarPageProps = {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+};
+
+export default function CalendarPage({ searchParams }: CalendarPageProps) {
   return (
     <Suspense fallback={<CalendarSkeleton />}>
-      <CalendarContent />
+      <CalendarContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CalendarContent() {
+async function CalendarContent({ searchParams }: CalendarPageProps) {
   await connection();
-  const { organization, isAdmin } = await requireOrganizationContext();
+  const { organization, isAdmin, session } = await requireOrganizationContext();
   const hasAccess = await can("agenda", "read");
 
   if (!hasAccess) {
@@ -53,34 +63,63 @@ async function CalendarContent() {
     );
   }
 
-  const [data, departments, canViewSchedules] = await Promise.all([
+  const [resolvedSearchParams, userRow, departments, canViewSchedules] =
+    await Promise.all([
+      searchParams ? searchParams : Promise.resolve({}),
+      getUserRecord(session.user.id),
+      listDepartmentOptions(organization.id),
+      // Checado também no servidor na server action de escalas; aqui apenas
+      // controla a visibilidade do botão "Ver escalas".
+      can("schedules", "read"),
+    ]);
+
+  const departmentIds = departments.map((department) => department.id);
+  const preferences: CalendarPreferences = {
+    weekStartsOn: userRow?.weekStartsOn === 1 ? 1 : 0,
+    timezone: userRow?.timezone || "America/Sao_Paulo",
+  };
+  const parsed = parseCalendarSearchParams(resolvedSearchParams, {
+    allowedDepartmentIds: departmentIds,
+  });
+  const initialAnchorDate = parsed.dateKey
+    ? getCalendarDateFromKey(parsed.dateKey, preferences.timezone)
+    : new Date();
+  const initialWindow = getCalendarFetchWindow(
+    parsed.view ?? "month",
+    initialAnchorDate,
+    preferences.weekStartsOn,
+    preferences.timezone,
+  );
+  const initialQuery = new URLSearchParams({
+    from: initialWindow.from,
+    to: initialWindow.to,
+    view: initialWindow.viewMode,
+  }).toString();
+
+  // The create action is delegable per department, so an admin check is not
+  // enough: a department leader with the grant must see the button too.
+  const [calendarResult, canCreateEvent, canCreateRehearsal] = await Promise.all([
     apiV1Server<{
       items: CalendarItem[];
       preferences: CalendarPreferences;
       canViewTeamAvailability: boolean;
-    }>("/calendar").catch(() => ({
-      items: [] as CalendarItem[],
-      preferences: {
-        weekStartsOn: 0 as const,
-        timezone: "America/Sao_Paulo",
-      },
-      canViewTeamAvailability: false,
-    })),
-    listDepartmentOptions(organization.id),
-    // Checado também no servidor na server action de escalas; aqui apenas
-    // controla a visibilidade do botão "Ver escalas".
-    can("schedules", "read"),
-  ]);
-  const departmentIds = departments.map((department) => department.id);
-
-  // The create action is delegable per department, so an admin check is not
-  // enough: a department leader with the grant must see the button too.
-  const [canCreateEvent, canCreateRehearsal] = await Promise.all([
+    }>(`/calendar?${initialQuery}`).then(
+      (bundle) => ({ data: bundle, initialLoadError: false }),
+      () => ({
+        data: {
+          items: [] as CalendarItem[],
+          preferences,
+          canViewTeamAvailability: false,
+        },
+        initialLoadError: true,
+      }),
+    ),
     isAdmin ? true : canAnyDepartment("agenda", "createEvent", departmentIds),
     isAdmin
       ? true
       : canAnyDepartment("rehearsals", "createRehearsal", departmentIds),
   ]);
+  const { data, initialLoadError } = calendarResult;
 
   return (
     <div
@@ -92,8 +131,15 @@ async function CalendarContent() {
       </div>
 
       <NativeCalendar
+        previewScope={JSON.stringify([organization.id, session.user.id, session.session.id])}
         initialItems={data.items}
         initialPreferences={data.preferences}
+        initialWindowKey={initialWindow.key}
+        initialDateKey={parsed.dateKey ?? undefined}
+        initialViewMode={parsed.view ?? undefined}
+        initialFilterType={parsed.type}
+        initialDepartmentId={parsed.departmentId}
+        initialLoadError={initialLoadError}
         organizationName={organization.name}
         canCreateEvent={canCreateEvent}
         canCreateRehearsal={canCreateRehearsal}

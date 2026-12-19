@@ -12,6 +12,7 @@ import {
   type MyAvailabilityResult,
   type SaveMyAvailabilityResult,
 } from "@/lib/availability";
+import { getWeeklyAvailabilityForPerson } from "@/lib/availability-service";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { ensurePersonForUser } from "@/lib/people";
 import { requirePermission } from "@/lib/permissions/service";
@@ -33,39 +34,7 @@ export async function getMyAvailabilityAction(): Promise<MyAvailabilityResult | 
 
   if (!person) return null;
 
-  const rows = await db.query.personAvailability.findMany({
-    where: and(
-      eq(schema.personAvailability.organizationId, context.organization.id),
-      eq(schema.personAvailability.personId, person.id),
-    ),
-  });
-
-  const dayMap = new Map(rows.map((row) => [row.dayOfWeek, row]));
-
-  const days: DayAvailability[] = DAYS_OF_WEEK.map((day) => {
-    const existing = dayMap.get(day.index);
-    return {
-      dayOfWeek: day.index,
-      periods: (existing?.periods as AvailabilityPeriod[]) || [],
-      notes: existing?.notes || null,
-      informed: Boolean(existing),
-      updatedAt: existing?.updatedAt ?? null,
-    };
-  });
-
-  const generalNotes = rows.find((row) => row.notes)?.notes ?? null;
-  const updatedAt = rows.reduce<Date | null>((latest, row) => {
-    if (!latest || row.updatedAt > latest) return row.updatedAt;
-    return latest;
-  }, null);
-
-  return {
-    personId: person.id,
-    days,
-    notes: generalNotes,
-    hasSaved: rows.length > 0,
-    updatedAt,
-  };
+  return getWeeklyAvailabilityForPerson(context.organization.id, person.id);
 }
 
 export async function saveMyAvailabilityAction(payload: {

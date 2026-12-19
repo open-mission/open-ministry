@@ -21,15 +21,16 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import type { OfflineIdentity } from "@/lib/offline-cache";
 
-export function OfflineCacheCard() {
+export function OfflineCacheCard({ identity }: { identity: OfflineIdentity }) {
   const {
     isOnline,
     offlineData,
     isSyncing,
     syncNow,
     hasCachedData,
-  } = useOfflineSync();
+  } = useOfflineSync(identity);
 
   const handleManualSync = async () => {
     const success = await syncNow();

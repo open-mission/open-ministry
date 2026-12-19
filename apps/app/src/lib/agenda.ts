@@ -140,20 +140,14 @@ export type AgendaEvent = {
   departments: { id: string; name: string }[];
 };
 
-export async function getDepartmentAgenda(
+export async function getAgendaForDepartments(
   organizationId: string,
-  personId: string,
+  departmentIds: string[],
   limit = 6,
 ): Promise<AgendaEvent[]> {
-  const memberships = await db.query.departmentMember.findMany({
-    where: eq(schema.departmentMember.personId, personId),
-    columns: { departmentId: true },
-  });
-  const departmentIds = memberships.map(
-    (membership) => membership.departmentId,
-  );
+  const uniqueDepartmentIds = [...new Set(departmentIds)];
 
-  if (departmentIds.length === 0) {
+  if (uniqueDepartmentIds.length === 0) {
     return [];
   }
 
@@ -179,7 +173,7 @@ export async function getDepartmentAgenda(
       and(
         eq(schema.event.organizationId, organizationId),
         gte(schema.event.endsAt, new Date()),
-        inArray(schema.eventDepartment.departmentId, departmentIds),
+        inArray(schema.eventDepartment.departmentId, uniqueDepartmentIds),
       ),
     )
     .orderBy(asc(schema.event.startsAt))
@@ -209,4 +203,21 @@ export async function getDepartmentAgenda(
   }
 
   return [...byEvent.values()].slice(0, safeLimit);
+}
+
+export async function getDepartmentAgenda(
+  organizationId: string,
+  personId: string,
+  limit = 6,
+): Promise<AgendaEvent[]> {
+  const memberships = await db.query.departmentMember.findMany({
+    where: eq(schema.departmentMember.personId, personId),
+    columns: { departmentId: true },
+  });
+
+  return getAgendaForDepartments(
+    organizationId,
+    memberships.map((membership) => membership.departmentId),
+    limit,
+  );
 }

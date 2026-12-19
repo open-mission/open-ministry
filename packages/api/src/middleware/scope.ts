@@ -41,6 +41,9 @@ export function scopeForRequest(method: string, path: string): string | null {
   }
   if (root === "departments") return write ? "departments:write" : "departments:read";
   if (root === "availability") return write ? "availability:write" : "availability:read";
+  if (root === "events" && segments.length === 3 && segments[2] === "preview") {
+    return write ? "events:write" : "events:read";
+  }
   if (root === "events" || root === "calendar") return write ? "events:write" : "events:read";
   if (root === "schedules") return write ? "schedules:write" : "schedules:read";
   if (root === "plans" || root === "share") return write ? "plans:write" : "plans:read";
