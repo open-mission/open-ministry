@@ -10,6 +10,7 @@ import {
   isNotNull,
   notInArray,
   or,
+  sql,
 } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -33,7 +34,17 @@ const SONG_LIMIT_DEFAULT = 500;
 const SONG_LIMIT_MAX = 1000;
 
 export type SongRecord = typeof schema.song.$inferSelect;
-export type SongWithUsage = SongRecord & { usage: SongUsageSummary };
+export type SongWithUsage = SongRecord & {
+  usage: SongUsageSummary;
+  hasLyrics?: boolean;
+  hasChords?: boolean;
+};
+export type SongSummaryWithUsage = SongWithUsage & {
+  lyrics: null;
+  chords: null;
+  hasLyrics: boolean;
+  hasChords: boolean;
+};
 export type SongWithDetails = NonNullable<Awaited<ReturnType<typeof getSong>>>;
 
 export async function canAccessMusicModule(
@@ -126,6 +137,80 @@ async function getUsageMap(
   organizationId: string,
 ): Promise<Map<string, SongUsageSummary>> {
   return buildSongUsageMap(await listSongUsageRows(organizationId));
+}
+
+const SONG_SUMMARY_COLUMNS = {
+  id: schema.song.id,
+  organizationId: schema.song.organizationId,
+  title: schema.song.title,
+  artist: schema.song.artist,
+  tone: schema.song.tone,
+  capo: schema.song.capo,
+  bpm: schema.song.bpm,
+  timeSignature: schema.song.timeSignature,
+  youtubeUrl: schema.song.youtubeUrl,
+  youtubeMusicUrl: schema.song.youtubeMusicUrl,
+  spotifyUrl: schema.song.spotifyUrl,
+  collection: schema.song.collection,
+  tags: schema.song.tags,
+  sortOrder: schema.song.sortOrder,
+  createdById: schema.song.createdById,
+  createdAt: schema.song.createdAt,
+  updatedAt: schema.song.updatedAt,
+  hasLyrics: sql<boolean>`length(btrim(coalesce(${schema.song.lyrics}, ''))) > 0`,
+  hasChords: sql<boolean>`length(btrim(coalesce(${schema.song.chords}, ''))) > 0`,
+};
+
+export async function listSongsSummary(
+  organizationId: string,
+  search?: string,
+  options?: PaginationOptions,
+): Promise<SongSummaryWithUsage[]> {
+  const cleanSearch = search?.trim();
+  const limit = clampPageLimit(options?.limit, SONG_LIMIT_DEFAULT, SONG_LIMIT_MAX);
+  const offset = clampOffset(options?.offset);
+  const usageMap = await getUsageMap(organizationId);
+
+  const songs = cleanSearch
+    ? await db
+        .select(SONG_SUMMARY_COLUMNS)
+        .from(schema.song)
+        .where(
+          and(
+            eq(schema.song.organizationId, organizationId),
+            or(
+              ilike(schema.song.title, `%${cleanSearch}%`),
+              ilike(schema.song.artist, `%${cleanSearch}%`),
+              ilike(schema.song.tone, `%${cleanSearch}%`),
+            ),
+          ),
+        )
+        .orderBy(asc(schema.song.title))
+        .limit(limit)
+        .offset(offset)
+    : await remember(
+        `org:${organizationId}:songs:all:summary${paginationCacheSuffix(limit, offset, SONG_LIMIT_DEFAULT)}`,
+        60,
+        async () => {
+          return db
+            .select(SONG_SUMMARY_COLUMNS)
+            .from(schema.song)
+            .where(eq(schema.song.organizationId, organizationId))
+            .orderBy(asc(schema.song.title))
+            .limit(limit)
+            .offset(offset);
+        },
+        [`songs:${organizationId}`],
+      );
+
+  return songs.map((song) => ({
+    ...song,
+    lyrics: null,
+    chords: null,
+    hasLyrics: Boolean(song.hasLyrics),
+    hasChords: Boolean(song.hasChords),
+    usage: usageMap.get(song.id) ?? EMPTY_SONG_USAGE,
+  }));
 }
 
 export async function listSongs(
@@ -238,11 +323,11 @@ export async function getSong(organizationId: string, songId: string) {
 }
 
 export async function getSongStats(organizationId: string) {
-  const songs = await listSongs(organizationId);
+  const songs = await listSongsSummary(organizationId);
 
   const total = songs.length;
-  const withChords = songs.filter((s) => Boolean(s.chords?.trim())).length;
-  const withLyrics = songs.filter((s) => Boolean(s.lyrics?.trim())).length;
+  const withChords = songs.filter((s) => s.hasChords).length;
+  const withLyrics = songs.filter((s) => s.hasLyrics).length;
 
   const artistMap = new Map<string, number>();
   for (const s of songs) {
@@ -268,7 +353,7 @@ export async function getSongStats(organizationId: string) {
 export async function listSongCollections(
   organizationId: string,
 ): Promise<string[]> {
-  const songs = await listSongs(organizationId);
+  const songs = await listSongsSummary(organizationId);
   const set = new Set<string>();
   for (const s of songs) {
     if (s.collection?.trim()) {

@@ -16,6 +16,7 @@ import {
 import { toast } from "sonner";
 
 import { addSongToNextServiceAction } from "@/app/actions/songs";
+import { ResponsiveDialog } from "@/components/app/responsive-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,7 +30,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { songKeys } from "@/hooks/use-songs";
+import { songKeys, useSongQuery } from "@/hooks/use-songs";
 import { useSongsQueryScope } from "@/hooks/songs-query-scope";
 import { formatDate } from "@/lib/format";
 import { isStreamingSearchUrl } from "@/lib/music/lyrics-service";
@@ -67,8 +68,18 @@ export function SongCard({
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [groupOpen, setGroupOpen] = useState(false);
 
-  const hasChords = Boolean(song.chords?.trim());
-  const hasLyrics = Boolean(song.lyrics?.trim());
+  const hasChords = song.hasChords ?? Boolean(song.chords?.trim());
+  const hasLyrics = song.hasLyrics ?? Boolean(song.lyrics?.trim());
+  const needsFullSongForEdit =
+    editOpen &&
+    ((hasChords && !song.chords) || (hasLyrics && !song.lyrics));
+  const {
+    data: fullSongData,
+    isError: isFullSongError,
+    refetch: refetchFullSong,
+  } = useSongQuery(needsFullSongForEdit ? song.id : "");
+  const editableSong = fullSongData?.song ?? song;
+  const isWaitingForFullSong = needsFullSongForEdit && !fullSongData?.song;
   const streamingLinks = getStreamingLinks(song);
   const searchLinks = streamingLinks.filter((link) =>
     isStreamingSearchUrl(link.url),
@@ -306,7 +317,49 @@ export function SongCard({
         </div>
       </div>
 
-      {editOpen && (
+      {editOpen && isWaitingForFullSong ? (
+        <ResponsiveDialog
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          title="Editar música"
+          description={song.title}
+        >
+          {isFullSongError ? (
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-santuario-linha bg-santuario-cartao p-6 text-center">
+              <p className="text-sm font-medium text-santuario-tinta">
+                Não foi possível carregar a letra e a cifra desta música.
+              </p>
+              <p className="text-xs text-santuario-tinta-suave">
+                Tente novamente para editar sem perder o conteúdo salvo.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-11"
+                onClick={() => void refetchFullSong()}
+              >
+                Tentar novamente
+              </Button>
+            </div>
+          ) : (
+            <div
+              role="status"
+              aria-label="Carregando dados completos da música"
+              className="flex flex-col gap-3 py-2"
+            >
+              <div className="h-9 w-2/3 animate-pulse rounded-lg bg-santuario-areia" />
+              <div className="h-9 w-full animate-pulse rounded-lg bg-santuario-areia" />
+              <div className="h-28 w-full animate-pulse rounded-lg bg-santuario-areia" />
+              <p className="text-xs text-santuario-tinta-suave">
+                Carregando letra e cifra…
+              </p>
+            </div>
+          )}
+        </ResponsiveDialog>
+      ) : null}
+
+      {editOpen && !isWaitingForFullSong ? (
         <SongFormDialog
           open={editOpen}
           onOpenChange={setEditOpen}
@@ -314,23 +367,23 @@ export function SongCard({
           canUpdate={Boolean(canManage)}
           existingCollections={existingCollections}
           initialData={{
-            title: song.title,
-            artist: song.artist ?? "",
-            tone: song.tone ?? "",
-            capo: song.capo,
-            bpm: song.bpm,
-            timeSignature: song.timeSignature ?? "4/4",
-            lyrics: song.lyrics ?? "",
-            chords: song.chords ?? "",
-            youtubeUrl: song.youtubeUrl ?? "",
-            youtubeMusicUrl: song.youtubeMusicUrl ?? "",
-            spotifyUrl: song.spotifyUrl ?? "",
-            collection: song.collection ?? "",
-            tags: song.tags ?? [],
+            title: editableSong.title,
+            artist: editableSong.artist ?? "",
+            tone: editableSong.tone ?? "",
+            capo: editableSong.capo,
+            bpm: editableSong.bpm,
+            timeSignature: editableSong.timeSignature ?? "4/4",
+            lyrics: editableSong.lyrics ?? "",
+            chords: editableSong.chords ?? "",
+            youtubeUrl: editableSong.youtubeUrl ?? "",
+            youtubeMusicUrl: editableSong.youtubeMusicUrl ?? "",
+            spotifyUrl: editableSong.spotifyUrl ?? "",
+            collection: editableSong.collection ?? "",
+            tags: editableSong.tags ?? [],
           }}
           onSongUpdated={onSongUpdated}
         />
-      )}
+      ) : null}
 
       {deleteOpen && (
         <DeleteSongDialog

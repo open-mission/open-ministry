@@ -1,6 +1,7 @@
 import "server-only";
 
 import { apiV1Server } from "@/lib/api-v1-server";
+import { remember } from "@/lib/cache";
 import {
   getAgendaForDepartments,
   getPersonMembershipsForUser,
@@ -115,9 +116,18 @@ export async function loadHomeDashboard(
     image: user.image ?? null,
     birthday: user.birthday ?? null,
   });
-  const overviewPromise = apiV1Server<HomeOverview>("/home/overview").catch(
-    () => null,
-  );
+  const overviewPromise = remember(
+    `org:${organizationId}:home:overview:u:${userId}`,
+    30,
+    () => apiV1Server<HomeOverview>("/home/overview"),
+    [
+      `events:${organizationId}`,
+      `schedules:${organizationId}`,
+      `songs:${organizationId}`,
+      `departments:${organizationId}`,
+      `people:${organizationId}`,
+    ],
+  ).catch(() => null);
   const homePeoplePromise = getHomePeopleData(organizationId, { userId, isAdmin });
   const unreadAnnouncementsPromise = getUnreadAnnouncements(organizationId, userId, 5);
   const adminDepartmentsPromise = isAdmin
@@ -134,20 +144,45 @@ export async function loadHomeDashboard(
   // lidera) e da agenda. A carga mensal interna começa assim que o serviço é
   // acionado, em paralelo com os eventos ainda pendentes.
   const leaderCoveragePromise: Promise<LeaderCoverageData | null> = isAdmin
-    ? getLeaderCoverage(
-        organizationId,
-        { isAdmin: true, ledDepartmentIds: [] },
-        { upcomingEvents: eventsPromise },
+    ? remember(
+        `org:${organizationId}:home:leader-coverage:admin`,
+        30,
+        () =>
+          getLeaderCoverage(
+            organizationId,
+            { isAdmin: true, ledDepartmentIds: [] },
+            { upcomingEvents: eventsPromise },
+          ),
+        [
+          `events:${organizationId}`,
+          `schedules:${organizationId}`,
+          `departments:${organizationId}`,
+          `people:${organizationId}`,
+          `availability:${organizationId}`,
+        ],
       ).catch(() => null)
     : membershipsPromise.then((memberships) => {
         const ledIds = ledDepartmentIds(memberships);
         if (ledIds.length === 0) {
           return null;
         }
-        return getLeaderCoverage(
-          organizationId,
-          { isAdmin: false, ledDepartmentIds: ledIds },
-          { upcomingEvents: eventsPromise },
+        const scopeKey = [...ledIds].sort().join(",");
+        return remember(
+          `org:${organizationId}:home:leader-coverage:leader:${scopeKey}`,
+          30,
+          () =>
+            getLeaderCoverage(
+              organizationId,
+              { isAdmin: false, ledDepartmentIds: ledIds },
+              { upcomingEvents: eventsPromise },
+            ),
+          [
+            `events:${organizationId}`,
+            `schedules:${organizationId}`,
+            `departments:${organizationId}`,
+            `people:${organizationId}`,
+            `availability:${organizationId}`,
+          ],
         ).catch(() => null);
       });
 
@@ -185,7 +220,14 @@ export async function loadHomeDashboard(
   // Próximo compromisso/escala: começa assim que a pessoa (ou seu cadastro
   // garantido) resolve, sem ficar atrás de overview, pessoas ou avisos.
   const upcomingAssignmentsPromise = personPromise.then((person) =>
-    person ? getHomeUpcomingAssignments(organizationId, person.id, 3) : [],
+    person
+      ? remember(
+          `org:${organizationId}:home:upcoming-assignments:${person.id}:3`,
+          30,
+          () => getHomeUpcomingAssignments(organizationId, person.id, 3),
+          [`events:${organizationId}`, `schedules:${organizationId}`],
+        )
+      : [],
   );
 
   // Disponibilidade é opcional e só existe para quem tem a permissão; usa o

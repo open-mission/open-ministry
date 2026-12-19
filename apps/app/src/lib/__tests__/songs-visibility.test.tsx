@@ -10,6 +10,15 @@ const passthrough = ({ children }: { children?: ReactNode }) =>
   createElement(Fragment, null, children);
 
 mock.module("@tanstack/react-query", () => ({
+  keepPreviousData: undefined,
+  queryOptions: (options: unknown) => options,
+  useMutation: () => ({ mutateAsync: async () => undefined, isPending: false }),
+  useQuery: () => ({
+    data: undefined,
+    isPending: false,
+    isError: false,
+    refetch: async () => undefined,
+  }),
   useQueryClient: () => ({ invalidateQueries: async () => undefined }),
 }));
 mock.module("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
