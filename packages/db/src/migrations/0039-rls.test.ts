@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
 const migration = await Bun.file(
-  new URL("./0039_user_api_preference.sql", import.meta.url).pathname,
+  new URL("./0039_user_api_preference.sql", import.meta.url),
 ).text();
 
 describe("0039 user_api_preference migration", () => {

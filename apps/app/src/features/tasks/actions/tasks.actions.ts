@@ -1,6 +1,5 @@
 "use server";
 
-import * as Sentry from "@sentry/nextjs";
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -11,7 +10,7 @@ import { getPersonMembershipsForUser } from "@/lib/agenda";
 import { dispatchNotification } from "@/lib/notification-service";
 import { requireOrganizationContext } from "@/lib/organizations";
 import { can } from "@/lib/permissions/service";
-import { sentryLogger } from "@/lib/telemetry/sentry";
+import { appLogger } from "@/lib/telemetry/logger";
 import {
   resolveTaskCapabilities,
   type TaskPermissionContext,
@@ -97,12 +96,6 @@ export async function createTaskAction(
     const { organization, session } = await requireOrganizationContext();
     const userId = session.user.id;
 
-    sentryLogger.setScopeContext({
-      action: "createTaskAction",
-      organizationId: organization.id,
-      userId,
-    });
-
     const parsed = createTaskSchema.safeParse(rawInput);
     if (!parsed.success) {
       return {
@@ -157,7 +150,7 @@ export async function createTaskAction(
       },
     );
 
-    sentryLogger.info("Tarefa criada com sucesso", {
+    appLogger.info("Tarefa criada com sucesso", {
       taskId: primaryTask.id,
       userId,
       organizationId: organization.id,
@@ -186,7 +179,7 @@ export async function createTaskAction(
           personId: m.personId ?? undefined,
           channels: ["in_app", "push"],
         }).catch((err) => {
-          sentryLogger.warn("Falha ao enviar notificação de tarefa delegada", {
+          appLogger.warn("Falha ao enviar notificação de tarefa delegada", {
             error: String(err),
           });
         });
@@ -231,8 +224,7 @@ export async function createTaskAction(
     revalidatePath("/");
     return { ok: true, data: { id: primaryTask.id, createdCount, task: primaryTask } };
   } catch (error) {
-    Sentry.captureException(error);
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       action: "createTaskAction",
     });
     return {
@@ -252,13 +244,6 @@ export async function updateTaskAction(
   try {
     const { organization, session, isAdmin } = await requireOrganizationContext();
     const userId = session.user.id;
-
-    sentryLogger.setScopeContext({
-      action: "updateTaskAction",
-      organizationId: organization.id,
-      userId,
-      taskId,
-    });
 
     const parsed = updateTaskSchema.safeParse(rawInput);
     if (!parsed.success) {
@@ -336,7 +321,7 @@ export async function updateTaskAction(
           : undefined,
     });
 
-    sentryLogger.info("Tarefa atualizada com sucesso", {
+    appLogger.info("Tarefa atualizada com sucesso", {
       taskId: updated.id,
       userId,
       organizationId: organization.id,
@@ -359,7 +344,7 @@ export async function updateTaskAction(
         personId: data.assigneePersonId ?? undefined,
         channels: ["in_app", "push"],
       }).catch((err) => {
-        sentryLogger.warn("Falha ao enviar notificação de tarefa atribuída", {
+        appLogger.warn("Falha ao enviar notificação de tarefa atribuída", {
           error: String(err),
         });
       });
@@ -369,8 +354,7 @@ export async function updateTaskAction(
     revalidatePath("/");
     return { ok: true, data: { id: updated.id, task: updated } };
   } catch (error) {
-    Sentry.captureException(error);
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       action: "updateTaskAction",
       taskId,
     });
@@ -391,13 +375,6 @@ export async function updateTaskStatusAction(
   try {
     const { organization, session, isAdmin } = await requireOrganizationContext();
     const userId = session.user.id;
-
-    sentryLogger.setScopeContext({
-      action: "updateTaskStatusAction",
-      organizationId: organization.id,
-      userId,
-      taskId,
-    });
 
     const existing = await getTaskForAuth(organization.id, taskId);
     if (!existing) {
@@ -428,7 +405,7 @@ export async function updateTaskStatusAction(
       status,
     );
 
-    sentryLogger.info("Status da tarefa atualizado", {
+    appLogger.info("Status da tarefa atualizado", {
       taskId: updated.id,
       status,
       userId,
@@ -442,8 +419,7 @@ export async function updateTaskStatusAction(
       data: { id: updated.id, status: updated.status as TaskStatus, task: updated },
     };
   } catch (error) {
-    Sentry.captureException(error);
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       action: "updateTaskStatusAction",
       taskId,
     });
@@ -464,12 +440,6 @@ export async function reorderTasksAction(
   try {
     const { organization, session, isAdmin } = await requireOrganizationContext();
     const userId = session.user.id;
-
-    sentryLogger.setScopeContext({
-      action: "reorderTasksAction",
-      organizationId: organization.id,
-      userId,
-    });
 
     const uniqueIds = Array.from(new Set(orderedTaskIds.filter(Boolean)));
     if (uniqueIds.length === 0) {
@@ -504,8 +474,7 @@ export async function reorderTasksAction(
     revalidatePath("/tasks");
     return { ok: true, data: undefined };
   } catch (error) {
-    Sentry.captureException(error);
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       action: "reorderTasksAction",
     });
     return {
@@ -553,7 +522,6 @@ export async function toggleTaskPinAction(
     revalidatePath("/");
     return { ok: true, data: { isPinned } };
   } catch (error) {
-    Sentry.captureException(error);
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Falha ao fixar tarefa.",
@@ -570,13 +538,6 @@ export async function deleteTaskAction(
   try {
     const { organization, session, isAdmin } = await requireOrganizationContext();
     const userId = session.user.id;
-
-    sentryLogger.setScopeContext({
-      action: "deleteTaskAction",
-      organizationId: organization.id,
-      userId,
-      taskId,
-    });
 
     const existing = await getTaskForAuth(organization.id, taskId);
     if (!existing) {
@@ -602,14 +563,13 @@ export async function deleteTaskAction(
 
     await deleteTask(organization.id, userId, taskId);
 
-    sentryLogger.info(`Tarefa excluída com sucesso`, { taskId });
+    appLogger.info(`Tarefa excluída com sucesso`, { taskId });
 
     revalidatePath("/tasks");
     revalidatePath("/");
     return { ok: true, data: undefined };
   } catch (error) {
-    Sentry.captureException(error);
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       action: "deleteTaskAction",
       taskId,
     });
@@ -655,7 +615,6 @@ export async function getTaskAuditHistoryAction(
     const logs = await getTaskAuditHistory(organization.id, taskId);
     return { ok: true, data: logs };
   } catch (error) {
-    Sentry.captureException(error);
     return {
       ok: false,
       error: error instanceof Error ? error.message : "Falha ao carregar histórico.",

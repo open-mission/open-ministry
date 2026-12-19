@@ -42,8 +42,8 @@ mock.module("@/lib/notification-service", () => ({
   },
 }));
 
-mock.module("@/lib/telemetry/sentry", () => ({
-  sentryLogger: {
+mock.module("@/lib/telemetry/logger", () => ({
+  appLogger: {
     setScopeContext: () => {},
     error: () => {},
     info: () => {},

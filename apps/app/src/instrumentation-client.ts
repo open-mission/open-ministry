@@ -1,4 +1,3 @@
-import "../sentry.client.config";
-import * as Sentry from "@sentry/nextjs";
+import { installBrowserExtensionErrorGuard } from "./lib/browser-extension-error";
 
-export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;
+installBrowserExtensionErrorGuard();

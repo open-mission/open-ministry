@@ -3,7 +3,6 @@ import { describe, expect, it } from "bun:test";
 import {
   installBrowserExtensionErrorGuard,
   isBrowserExtensionError,
-  isSentryBrowserExtensionEvent,
 } from "../browser-extension-error";
 
 describe("Browser extension error guard", () => {
@@ -46,39 +45,6 @@ describe("Browser extension error guard", () => {
     );
     expect(isBrowserExtensionError(prodError)).toBe(false);
     expect(isBrowserExtensionError(new Error("No extension URL"))).toBe(false);
-  });
-
-  it("filters Sentry events originating solely from browser extension frames", () => {
-    expect(
-      isSentryBrowserExtensionEvent({
-        exception: {
-          values: [
-            {
-              stacktrace: {
-                frames: [{ filename: "webkit-masked-url://hidden/" }],
-              },
-            },
-          ],
-        },
-      }),
-    ).toBe(true);
-
-    expect(
-      isSentryBrowserExtensionEvent({
-        exception: {
-          values: [
-            {
-              stacktrace: {
-                frames: [
-                  { filename: "webkit-masked-url://hidden/" },
-                  { filename: "https://app.openministry.online/_next/static/chunks/main.js" },
-                ],
-              },
-            },
-          ],
-        },
-      }),
-    ).toBe(false);
   });
 
   it("blocks extension unhandledrejection/error listeners downstream while allowing app errors", () => {

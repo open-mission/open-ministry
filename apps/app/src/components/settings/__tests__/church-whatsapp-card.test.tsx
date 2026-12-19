@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it, mock } from "bun:test";
-import { createElement } from "react";
+import { createElement, Fragment, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 mock.module("server-only", () => ({}));
@@ -15,6 +15,20 @@ mock.module("@/components/settings/evolution-message-logs", () => ({
 mock.module("@/hooks/use-device-sessions", () => ({
   useDeviceSessions: () => ({ sessions: [] }),
 }));
+mock.module("@/components/ui/dropdown-menu", () => {
+  const passthrough = ({ children }: { children?: ReactNode }) =>
+    createElement(Fragment, null, children);
+
+  return {
+    DropdownMenu: passthrough,
+    DropdownMenuContent: passthrough,
+    DropdownMenuGroup: passthrough,
+    DropdownMenuItem: passthrough,
+    DropdownMenuLabel: passthrough,
+    DropdownMenuSeparator: () => null,
+    DropdownMenuTrigger: passthrough,
+  };
+});
 
 afterAll(() => {
   mock.restore();

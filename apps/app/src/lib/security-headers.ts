@@ -120,8 +120,7 @@ function buildCsp(options: BuildOptions, realtimeSources: string[]): string {
     "img-src 'self' data: blob: https:",
     "font-src 'self'",
     `connect-src ${uniqueConnectSources.join(" ")}`,
-    // blob: é usado pelo worker instanciado pelo Sentry.replayIntegration.
-    "worker-src 'self' blob:",
+    "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

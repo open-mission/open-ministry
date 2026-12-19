@@ -45,7 +45,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { useDeviceSessions } from "@/hooks/use-device-sessions";
 import { releaseNotesStore } from "@/lib/release-notes-store";
-import { CURRENT_APP_VERSION } from "@/config/release-notes";
+import { CURRENT_APP_VERSION } from "@/config/release-notes-version";
 import { getInitials, roleLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 

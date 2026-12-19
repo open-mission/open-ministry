@@ -1,3 +1,7 @@
+import { CURRENT_APP_VERSION } from "@/config/release-notes-version";
+
+export { CURRENT_APP_VERSION } from "@/config/release-notes-version";
+
 export interface ReleaseFeature {
   title: string;
   description: string;
@@ -31,11 +35,9 @@ export interface ReleaseNote {
   moduleGroups: ReleaseModuleGroup[];
 }
 
-export const CURRENT_APP_VERSION = "1.18.3";
-
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
-    version: "1.18.3",
+    version: CURRENT_APP_VERSION,
     title: "Avisos de Escala no WhatsApp",
     subtitle:
       "Quem é escalado recebe a mensagem de novo: a posse da instância deixou de ser recusada por engano, o aviso sai pela fila com intervalo e a tela mostra \"digitando\" antes de enviar.",
@@ -89,7 +91,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
           {
             title: "Monitoramento só em produção",
             description:
-              "O Sentry deixou de inicializar no desenvolvimento, o que reduzia memória e ruído ao rodar o projeto localmente. Em produção o monitoramento continua igual.",
+              "O monitoramento foi desativado durante o desenvolvimento para reduzir o uso de memória e o volume de registros locais.",
             iconName: "SparklesIcon",
             badge: "Ferramentas",
           },

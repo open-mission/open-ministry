@@ -11,7 +11,6 @@ import {
   HomeAwareHeaderFallback,
 } from "@/components/app/home-header-slot";
 import { DashboardOnboardingLoader } from "@/components/onboarding/dashboard-onboarding-loader";
-import { SentryUserLoader } from "@/components/app/sentry-user-loader";
 import { ImpersonationBannerLoader } from "@/components/app/impersonation-banner-loader";
 import {
   MobileHeaderLeadingFallback,
@@ -91,7 +90,6 @@ export default function DashboardLayout({
               </Suspense>
               <OfflineBanner />
               <Suspense fallback={null}>
-                <SentryUserLoader />
               </Suspense>
               <Suspense fallback={null}>
                 <ImpersonationBannerLoader />

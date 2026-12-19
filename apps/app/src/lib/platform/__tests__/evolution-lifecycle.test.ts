@@ -571,15 +571,4 @@ describe("nível de log do QR (observabilidade)", () => {
     }
   });
 
-  it("Sentry só converte console.error em evento (warn fica como log)", async () => {
-    const { readFileSync } = await import("node:fs");
-    const { join } = await import("node:path");
-    for (const configFile of ["sentry.server.config.ts", "sentry.client.config.ts"]) {
-      const source = readFileSync(join(process.cwd(), configFile), "utf8");
-      const captureBlock = source.slice(source.indexOf("captureConsoleIntegration"));
-      const levels = captureBlock.slice(0, 120);
-      expect(levels, configFile).toContain('levels: ["error"]');
-      expect(levels, configFile).not.toContain('"warn"');
-    }
-  });
 });

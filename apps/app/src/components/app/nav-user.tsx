@@ -40,7 +40,7 @@ import {
 } from "@/components/ui/sidebar";
 import { authClient } from "@/lib/auth-client";
 import { releaseNotesStore } from "@/lib/release-notes-store";
-import { CURRENT_APP_VERSION } from "@/config/release-notes";
+import { CURRENT_APP_VERSION } from "@/config/release-notes-version";
 import { useDeviceSessions } from "@/hooks/use-device-sessions";
 import { getInitials, roleLabel } from "@/lib/format";
 

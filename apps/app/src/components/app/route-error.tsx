@@ -1,11 +1,11 @@
 "use client";
 
-import * as Sentry from "@sentry/nextjs";
 import Link from "next/link";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
+import { appLogger } from "@/lib/telemetry/logger";
 
 export function RouteError({
   error,
@@ -15,7 +15,7 @@ export function RouteError({
   retry: () => void;
 }) {
   useEffect(() => {
-    Sentry.captureException(error);
+    appLogger.error(error);
   }, [error]);
 
   return (

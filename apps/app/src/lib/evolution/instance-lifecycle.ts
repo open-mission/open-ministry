@@ -391,7 +391,7 @@ function wait(ms: number): Promise<void> {
  * Falhas esperadas do `/instance/qr` que não são erro de aplicação:
  * - 400 "session already logged in": o QR foi renovado com o WhatsApp já pareado;
  * - 400 de passkey em andamento: o pareamento exige autenticação no navegador.
- * Esses casos vão para `console.warn` (breadcrumb/log no Sentry), não para
+ * Esses casos vão para `console.warn` (log operacional), não para
  * `console.error` — assim não viram issue e não escondem erro real.
  */
 const EXPECTED_QR_400_DETAILS = [/session already logged in/i, /passkey/i];
