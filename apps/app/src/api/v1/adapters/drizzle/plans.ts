@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -19,21 +19,27 @@ async function assertPlanRefs(
   personId: string | null | undefined,
   songId: string | null | undefined,
 ): Promise<void> {
-  if (personId) {
-    const rows = await db
-      .select({ id: schema.person.id })
-      .from(schema.person)
-      .where(and(eq(schema.person.organizationId, organizationId), eq(schema.person.id, personId)))
-      .limit(1);
-    if (!rows[0]) throw validationError("Responsible does not belong to the active organization.");
+  const [personRows, songRows] = await Promise.all([
+    personId
+      ? db
+          .select({ id: schema.person.id })
+          .from(schema.person)
+          .where(and(eq(schema.person.organizationId, organizationId), eq(schema.person.id, personId)))
+          .limit(1)
+      : Promise.resolve(null),
+    songId
+      ? db
+          .select({ id: schema.song.id })
+          .from(schema.song)
+          .where(and(eq(schema.song.organizationId, organizationId), eq(schema.song.id, songId)))
+          .limit(1)
+      : Promise.resolve(null),
+  ]);
+  if (personId && !personRows?.[0]) {
+    throw validationError("Responsible does not belong to the active organization.");
   }
-  if (songId) {
-    const rows = await db
-      .select({ id: schema.song.id })
-      .from(schema.song)
-      .where(and(eq(schema.song.organizationId, organizationId), eq(schema.song.id, songId)))
-      .limit(1);
-    if (!rows[0]) throw validationError("Song does not belong to the active organization.");
+  if (songId && !songRows?.[0]) {
+    throw validationError("Song does not belong to the active organization.");
   }
 }
 
@@ -90,13 +96,8 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
       const event = await ownedEvent(organizationId, eventId);
       if (!event) throw new Error("Event not found in organization.");
       await assertPlanRefs(organizationId, input.personId, input.songId);
-      const rows = await db
-        .select({ order: schema.eventPlanItem.order })
-        .from(schema.eventPlanItem)
-        .where(eq(schema.eventPlanItem.eventId, eventId));
-      const next = Math.max(-1, ...rows.map((row) => row.order)) + 1;
       const id = crypto.randomUUID();
-      await db.insert(schema.eventPlanItem).values({
+      const rows = await db.insert(schema.eventPlanItem).values({
         id,
         eventId,
         sectionId: input.sectionId ?? null,
@@ -106,27 +107,12 @@ export function createDrizzlePlanRepository(): PlanRepositoryPort {
         passage: input.passage ?? null,
         passageNote: input.passageNote ?? null,
         durationSeconds: input.durationSeconds ?? 0,
-        order: next,
+        order: sql<number>`coalesce((select max(${schema.eventPlanItem.order}) + 1 from ${schema.eventPlanItem} where ${schema.eventPlanItem.eventId} = ${eventId}), 0)`,
         personId: input.personId ?? null,
         customResponsible: input.customResponsible ?? null,
         songId: input.songId ?? null,
-      });
-      return {
-        id,
-        organizationId,
-        eventId,
-        sectionId: input.sectionId ?? null,
-        type: input.type,
-        title: input.title,
-        description: input.description ?? null,
-        passage: input.passage ?? null,
-        passageNote: input.passageNote ?? null,
-        durationSeconds: input.durationSeconds ?? 0,
-        order: next,
-        personId: input.personId ?? null,
-        customResponsible: input.customResponsible ?? null,
-        songId: input.songId ?? null,
-      };
+      }).returning();
+      return toItem(rows[0]!, organizationId);
     },
     async updateItem(organizationId, itemId, patch) {
       const existing = await this.findItem(organizationId, itemId);

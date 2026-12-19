@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 
-import { verifyQueueEndpointAuth } from "@/lib/queue";
+import { getQStashReceiver, isQStashConfigured, verifyQueueEndpointAuth } from "@/lib/queue";
 
 function request(headers: Record<string, string>): Request {
   return new Request("https://app.test/api/webhooks/qstash/notification", {
@@ -14,6 +14,9 @@ function fakeReceiver(valid: boolean) {
 }
 
 const savedCronSecret = process.env.CRON_SECRET;
+const savedCurrentSigningKey = process.env.QSTASH_CURRENT_SIGNING_KEY;
+const savedNextSigningKey = process.env.QSTASH_NEXT_SIGNING_KEY;
+const savedQStashToken = process.env.QSTASH_TOKEN;
 
 afterEach(() => {
   if (savedCronSecret === undefined) {
@@ -21,6 +24,12 @@ afterEach(() => {
   } else {
     process.env.CRON_SECRET = savedCronSecret;
   }
+  if (savedCurrentSigningKey === undefined) delete process.env.QSTASH_CURRENT_SIGNING_KEY;
+  else process.env.QSTASH_CURRENT_SIGNING_KEY = savedCurrentSigningKey;
+  if (savedNextSigningKey === undefined) delete process.env.QSTASH_NEXT_SIGNING_KEY;
+  else process.env.QSTASH_NEXT_SIGNING_KEY = savedNextSigningKey;
+  if (savedQStashToken === undefined) delete process.env.QSTASH_TOKEN;
+  else process.env.QSTASH_TOKEN = savedQStashToken;
 });
 
 describe("verifyQueueEndpointAuth", () => {
@@ -88,6 +97,20 @@ describe("verifyQueueEndpointAuth", () => {
     );
 
     expect(result).toEqual({ ok: false, reason: "unconfigured" });
+  });
+
+  it("fails closed in production when QStash signing configuration is incomplete", async () => {
+    process.env.QSTASH_TOKEN = "qstash-token";
+    process.env.QSTASH_CURRENT_SIGNING_KEY = "current-key";
+    delete process.env.QSTASH_NEXT_SIGNING_KEY;
+
+    // Token alone supports other QStash uses; notification publishing separately
+    // falls back inline when verification keys are missing.
+    expect(isQStashConfigured()).toBe(true);
+    expect(getQStashReceiver()).toBeNull();
+    await expect(
+      verifyQueueEndpointAuth(request({}), "{}", "production"),
+    ).resolves.toEqual({ ok: false, reason: "unconfigured" });
   });
 
   it("allows a valid CRON_SECRET bearer token even without QStash, in production", async () => {

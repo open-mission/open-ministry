@@ -19,6 +19,7 @@ import type {
 const PEOPLE_PAGE_SIZE = 100;
 const SONGS_PAGE_SIZE = 100;
 const MAX_CATALOG_PAGES = 10;
+const SONGS_REVALIDATE_AFTER_MS = 15_000;
 
 function mapSongToOption(
   song: V1Song,
@@ -122,6 +123,7 @@ export function usePlanCatalog({
 
   const [fetchedPeople, setFetchedPeople] = useState<PersonOption[]>([]);
   const [fetchedSongs, setFetchedSongs] = useState<SongOption[]>([]);
+  const [hasFetchedSongs, setHasFetchedSongs] = useState(false);
   const [hasLoadedPeople, setHasLoadedPeople] = useState(hasInitialPeople);
   const [hasLoadedSongs, setHasLoadedSongs] = useState(hasInitialSongs);
   const [isLoadingPeople, setIsLoadingPeople] = useState(false);
@@ -135,18 +137,14 @@ export function usePlanCatalog({
   const songsInFlightRef = useRef<Promise<void> | null>(null);
   const peopleResolvedRef = useRef(hasInitialPeople);
   const songsResolvedRef = useRef(hasInitialSongs);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
+  const songsInvalidatedRef = useRef(false);
+  const catalogUsedRef = useRef(false);
+  const songsLoadedAtRef = useRef<number | null>(null);
 
   const loadPeople = useCallback(
     (force = false) => {
       if (!canManage || hasInitialPeople) return;
-      if (!force && (peopleResolvedRef.current || peopleInFlightRef.current)) {
+      if (peopleInFlightRef.current || (!force && peopleResolvedRef.current)) {
         return;
       }
 
@@ -192,20 +190,22 @@ export function usePlanCatalog({
     [canManage, hasInitialPeople],
   );
 
-  const loadSongs = useCallback(
-    (force = false) => {
-      if (!canManage || hasInitialSongs) return;
-      if (!force && (songsResolvedRef.current || songsInFlightRef.current)) {
+  const loadSongs = useCallback(function refreshSongs(force = false) {
+      if (!canManage || (hasInitialSongs && !force)) return;
+      if (songsInFlightRef.current || (!force && songsResolvedRef.current)) {
         return;
       }
 
       setIsLoadingSongs(true);
       setSongsError(null);
+      songsInvalidatedRef.current = false;
 
       const request = fetchAllSongsV1()
         .then((result) => {
           if (!mountedRef.current) return;
           songsResolvedRef.current = true;
+          setHasFetchedSongs(true);
+          songsLoadedAtRef.current = Date.now();
           setFetchedSongs(result);
           setHasLoadedSongs(true);
           setSongsForbidden(false);
@@ -221,6 +221,7 @@ export function usePlanCatalog({
               error.status === 404)
           ) {
             songsResolvedRef.current = true;
+            setHasFetchedSongs(true);
             setFetchedSongs([]);
             setHasLoadedSongs(true);
             setSongsForbidden(true);
@@ -238,18 +239,39 @@ export function usePlanCatalog({
           songsInFlightRef.current = null;
           if (mountedRef.current) {
             setIsLoadingSongs(false);
+            if (songsInvalidatedRef.current) refreshSongs(true);
           }
         });
 
       songsInFlightRef.current = request;
-    },
-    [canManage, hasInitialSongs],
-  );
+    }, [canManage, hasInitialSongs]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const onCatalogInvalidated = () => {
+      songsInvalidatedRef.current = true;
+      if (catalogUsedRef.current) loadSongs(true);
+    };
+    const onWindowFocus = () => {
+      if (catalogUsedRef.current) loadSongs(true);
+    };
+    window.addEventListener("openministry:song-catalog-invalidated", onCatalogInvalidated);
+    window.addEventListener("focus", onWindowFocus);
+    return () => {
+      mountedRef.current = false;
+      window.removeEventListener("openministry:song-catalog-invalidated", onCatalogInvalidated);
+      window.removeEventListener("focus", onWindowFocus);
+    };
+  }, [loadSongs]);
 
   const ensureLoaded = useCallback(() => {
     if (!canManage) return;
+    catalogUsedRef.current = true;
     loadPeople(false);
-    loadSongs(false);
+    const stale =
+      songsLoadedAtRef.current === null ||
+      Date.now() - songsLoadedAtRef.current >= SONGS_REVALIDATE_AFTER_MS;
+    loadSongs(songsInvalidatedRef.current || stale);
   }, [canManage, loadPeople, loadSongs]);
 
   const retryPeople = useCallback(() => {
@@ -261,14 +283,14 @@ export function usePlanCatalog({
   }, [loadSongs]);
 
   const people = initialPeople ?? fetchedPeople;
-  const songs = initialSongs ?? fetchedSongs;
+  const songs = hasFetchedSongs ? fetchedSongs : initialSongs ?? fetchedSongs;
 
   return useMemo(
     () => ({
       people,
       songs,
       isLoadingPeople: hasInitialPeople ? false : isLoadingPeople,
-      isLoadingSongs: hasInitialSongs ? false : isLoadingSongs,
+      isLoadingSongs: hasInitialSongs || hasFetchedSongs ? false : isLoadingSongs,
       hasLoadedPeople: hasInitialPeople ? true : hasLoadedPeople,
       hasLoadedSongs: hasInitialSongs ? true : hasLoadedSongs,
       peopleError,
@@ -281,6 +303,7 @@ export function usePlanCatalog({
     [
       people,
       songs,
+      hasFetchedSongs,
       hasInitialPeople,
       hasInitialSongs,
       isLoadingPeople,

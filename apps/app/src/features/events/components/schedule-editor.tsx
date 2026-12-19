@@ -1,7 +1,7 @@
 "use client";
 
 import { invalidateSchedule } from "@/features/events/components/invalidate-event-preview";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   CopyIcon,
@@ -17,6 +17,10 @@ import {
 } from "@/app/actions/events";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { getQueryClient } from "@/components/providers/query-provider";
+import { whatsappLogKeys } from "@/hooks/use-whatsapp-logs";
+import { ResponsiveAlertDialog } from "@/components/app/responsive-alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -75,6 +79,11 @@ export function ScheduleEditor({
   const [sendingDepartmentId, setSendingDepartmentId] = useState<
     string | null
   >(null);
+  const [confirmDepartmentId, setConfirmDepartmentId] = useState<string | null>(
+    null,
+  );
+  const sendingDepartmentRef = useRef<string | null>(null);
+  const [includePreviousRecipients, setIncludePreviousRecipients] = useState(false);
 
   const handleCopyLastScale = async (departmentId: string) => {
     setCopyingDepartmentId(departmentId);
@@ -97,6 +106,7 @@ export function ScheduleEditor({
       }
 
       invalidateSchedule(eventId);
+      void getQueryClient().invalidateQueries({ queryKey: whatsappLogKeys.all });
       const copiedCount = result.copiedCount ?? result.assignments.length;
       toast.success(
         copiedCount === 1
@@ -109,34 +119,41 @@ export function ScheduleEditor({
   };
 
   const handleSendMessages = async (departmentId: string) => {
+    if (sendingDepartmentRef.current) return;
+    const mode = includePreviousRecipients ? "all" : "pending";
+    sendingDepartmentRef.current = departmentId;
     setSendingDepartmentId(departmentId);
+    setConfirmDepartmentId(null);
+    setIncludePreviousRecipients(false);
 
     try {
       const result = await sendDepartmentScheduleMessagesAction(
         eventId,
         departmentId,
+        mode,
       );
+
+      void getQueryClient().invalidateQueries({ queryKey: whatsappLogKeys.all });
 
       if (!result.ok) {
         toast.error(result.error ?? "Não foi possível enfileirar as mensagens.");
         return;
       }
 
-      if (result.queued === 0) {
-        toast.info(
-          result.skipped
-            ? "Todo mundo desta equipe já recebeu a mensagem deste culto."
-            : "Ninguém desta equipe tem WhatsApp cadastrado.",
-        );
-        return;
-      }
-
-      toast.success(
-        result.queued === 1
-          ? "1 mensagem na fila. O envio começa em instantes."
-          : `${result.queued} mensagens na fila, uma de cada vez.`,
+      const queued = result.queued ?? 0;
+      const skipped = result.skipped ?? 0;
+      const failed = result.failed ?? 0;
+      const missingPhone = result.missingPhone ?? 0;
+      const summary = `${queued} na fila · ${skipped} ignoradas · ${failed} falhas (${missingPhone} sem telefone)`;
+      if (failed > 0) toast.error(`Resultado do reenvio: ${summary}.`);
+      else if (queued === 0) toast.info(`Resultado do reenvio: ${summary}.`);
+      else toast.success(`Resultado do reenvio: ${summary}. O envio começa em instantes.`);
+    } catch {
+      toast.error(
+        "N\u00e3o foi poss\u00edvel reenviar as mensagens pendentes. Tente novamente.",
       );
     } finally {
+      sendingDepartmentRef.current = null;
       setSendingDepartmentId(null);
     }
   };
@@ -207,26 +224,60 @@ export function ScheduleEditor({
               {canManage && department.functions.length > 0 ? (
                 <div className="flex items-center gap-1">
                   {departmentAssignments.length > 0 ? (
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="h-11 gap-1 px-2 text-[0.8125rem] sm:h-8"
-                      title="Salvar a escala e enviar o WhatsApp para as pessoas escaladas, uma mensagem de cada vez"
-                      disabled={isSending}
-                      onClick={() => handleSendMessages(department.id)}
-                    >
-                      {isSending ? (
-                        <Loader2Icon className="size-3.5 animate-spin" />
-                      ) : (
-                        <SendIcon className="size-3.5" />
-                      )}
-                      <span className="hidden sm:inline">
-                        {isSending ? "Enviando" : "Salvar"}
-                      </span>
-                      <span className="sr-only sm:hidden">
-                        Salvar e enviar mensagens da escala
-                      </span>
-                    </Button>
+                    <ResponsiveAlertDialog
+                      open={confirmDepartmentId === department.id}
+                      onOpenChange={(open) => {
+                        setIncludePreviousRecipients(false);
+                        setConfirmDepartmentId(open ? department.id : null);
+                      }}
+                      trigger={
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-11 min-h-11 gap-1 px-2 text-[0.8125rem] sm:h-8 sm:min-h-8"
+                          aria-label={`Reenviar mensagens via WhatsApp para ${department.name}`}
+                          disabled={Boolean(sendingDepartmentId)}
+                        >
+                          {isSending ? (
+                            <Loader2Icon className="size-3.5 animate-spin" />
+                          ) : (
+                            <SendIcon className="size-3.5" />
+                          )}
+                          <span>{isSending ? "Enviando" : "Reenviar"}</span>
+                        </Button>
+                      }
+                      icon={<SendIcon className="size-5" />}
+                      title={`Reenviar mensagens de ${department.name}?`}
+                      description={
+                        <span className="block space-y-3">
+                          <span className="block">
+                            {includePreviousRecipients
+                              ? "Todas as pessoas da equipe que têm telefone podem receber a mensagem novamente. Quem está na fila ou com envio em andamento será ignorado."
+                              : "Vamos reenviar apenas para quem ainda não recebeu ou teve falha. Quem já recebeu, está na fila ou com envio em andamento será ignorado."}{" "}
+                            As mensagens selecionadas serão enviadas novamente.
+                          </span>
+                          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-santuario-linha px-3 text-sm text-santuario-tinta">
+                            <Checkbox
+                              checked={includePreviousRecipients}
+                              onCheckedChange={(checked) =>
+                                setIncludePreviousRecipients(checked === true)
+                              }
+                              aria-label="Incluir pessoas que já receberam"
+                              disabled={isSending}
+                            />
+                            Incluir quem já recebeu
+                          </label>
+                        </span>
+                      }
+                      cancelLabel="Cancelar"
+                      confirmLabel={
+                        includePreviousRecipients
+                          ? "Reenviar para todos"
+                          : "Reenviar pendentes"
+                      }
+                      pending={isSending}
+                      onConfirm={() => void handleSendMessages(department.id)}
+                    />
                   ) : null}
 
                   <Button
