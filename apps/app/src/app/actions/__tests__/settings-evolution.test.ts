@@ -88,6 +88,7 @@ function resetServiceCalls() {
 }
 
 mock.module("@/lib/notification-service", () => ({
+  getOrganizationEvolutionConfig: async () => ({ channel: null, config: null }),
   listEvolutionMessageLogs: async (
     organizationId: string,
     options?: Record<string, unknown>,
@@ -112,6 +113,7 @@ mock.module("@/lib/notification-service", () => ({
 mock.module("@/lib/people", () => ({
   syncPersonProfile: async () => {},
   listPeople: async () => [],
+  findPersonByUserId: async () => null,
 }));
 
 let mockIsLeader = false;

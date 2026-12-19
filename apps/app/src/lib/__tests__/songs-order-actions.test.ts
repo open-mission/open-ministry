@@ -72,6 +72,7 @@ mock.module("@/lib/organizations", () => {
   };
 });
 mock.module("@/lib/permissions/service", () => ({
+  isOrganizationModuleEnabled: async () => true,
   can: async (moduleKey: string, action: string) =>
     moduleKey === "music" &&
     state.permissions[action as keyof typeof state.permissions] === true,

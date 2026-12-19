@@ -6,7 +6,7 @@ import { sendNotification, setVapidDetails } from "web-push";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { sentryLogger } from "@/lib/telemetry/sentry";
+import { appLogger } from "@/lib/telemetry/logger";
 import { getPlatformWebPushConfig } from "@/lib/platform/integrations-config";
 
 export function getVapidConfig() {
@@ -154,7 +154,7 @@ export async function sendWebPushToUser(
   }
 
   if (!isVapidConfigured(config)) {
-    sentryLogger.error(
+    appLogger.error(
       "Web push não enviado: chaves VAPID não configuradas no servidor",
       { userId },
     );
@@ -224,7 +224,7 @@ export async function sendWebPushToUser(
         "[push-notifications] Falha ao enviar web push:",
         safeDetails,
       );
-      sentryLogger.warn("Falha ao enviar web push", safeDetails);
+      appLogger.warn("Falha ao enviar web push", safeDetails);
     }
   }
 

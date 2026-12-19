@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sheet";
 import { useMounted } from "@/hooks/use-mounted";
 import { useStableIsMobile } from "@/hooks/use-stable-is-mobile";
-import { telemetryMetrics } from "@/lib/telemetry/sentry";
+import { telemetryMetrics } from "@/lib/telemetry/logger";
 import {
   WELCOME_GUIDE_CHAPTERS,
   WelcomeGuideContent,

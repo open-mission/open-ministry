@@ -29,7 +29,7 @@ import {
   buildBirthdayEntries,
   getTodayInSaoPaulo,
 } from "@/lib/birthdays";
-import { listDepartments } from "@/lib/departments";
+import { listDepartmentOptions } from "@/lib/departments";
 import {
   listUpcomingEvents,
   splitEvents,
@@ -43,7 +43,7 @@ import { requireOrganizationContext } from "@/lib/organizations";
 import {
   ensurePersonForUser,
   findPersonByUserId,
-  listPeopleSummary,
+  getHomePeopleData,
   personDisplayName,
 } from "@/lib/people";
 import { can } from "@/lib/permissions/service";
@@ -85,16 +85,14 @@ async function HomeContent() {
   const today = getTodayInSaoPaulo();
   const greeting = getHomeGreeting();
   const dateLabel = formatHomeDateLabel();
-  const homeOverview = await apiV1Server<HomeOverview>("/home/overview").catch(
-    () => null,
-  );
 
   // Inicia a busca do versículo cedo, mas a renderização acontece em um
   // limite de Suspense próprio para não bloquear o restante da home.
   const votdPromise = getCachedVerseOfTheDay();
 
   const [
-    people,
+    homeOverview,
+    homePeople,
     initialPerson,
     unreadAnnouncements,
     events,
@@ -103,15 +101,37 @@ async function HomeContent() {
     memberships,
     manageOwnAvailability,
   ] = await Promise.all([
-    listPeopleSummary(organization.id),
+    apiV1Server<HomeOverview>("/home/overview").catch(() => null),
+    getHomePeopleData(organization.id, {
+      userId: session.user.id,
+      isAdmin,
+    }),
     findPersonByUserId(organization.id, session.user.id),
     getUnreadAnnouncements(organization.id, session.user.id, 5),
-    listUpcomingEvents(organization.id, 8),
-    isAdmin ? listDepartments(organization.id) : Promise.resolve([]),
+    listUpcomingEvents(organization.id, 12),
+    isAdmin ? listDepartmentOptions(organization.id) : Promise.resolve([]),
     getUserAccessibleModuleKeys(organization.id, session.user.id, isAdmin),
     getPersonMembershipsForUser(organization.id, session.user.id),
     can("schedules", "manageOwnAvailability"),
   ]);
+
+  const memberDepartmentIds = memberships.map(
+    (membership) => membership.departmentId,
+  );
+  const ledDepartmentIds = memberships
+    .filter((membership) => membership.isLeader)
+    .map((membership) => membership.departmentId);
+  const canManageSchedules = isAdmin || ledDepartmentIds.length > 0;
+
+  // A cobertura de liderança não depende do cadastro da pessoa: começa já com
+  // os eventos do primeiro lote e roda em paralelo com o restante da home.
+  const leaderCoveragePromise = canManageSchedules
+    ? getLeaderCoverage(
+        organization.id,
+        { isAdmin, ledDepartmentIds },
+        { upcomingEvents: events },
+      ).catch(() => null)
+    : Promise.resolve(null);
 
   const person =
     initialPerson ??
@@ -122,13 +142,6 @@ async function HomeContent() {
       image: session.user.image ?? null,
       birthday: session.user.birthday ?? null,
     }));
-
-  const memberDepartmentIds = memberships.map(
-    (membership) => membership.departmentId,
-  );
-  const ledDepartmentIds = memberships
-    .filter((membership) => membership.isLeader)
-    .map((membership) => membership.departmentId);
 
   let tasks: Awaited<ReturnType<typeof listTasks>> = [];
   let departmentAgenda: Awaited<ReturnType<typeof getDepartmentAgenda>> = [];
@@ -157,19 +170,9 @@ async function HomeContent() {
       ]);
   }
 
-  // Preserva a privacidade dos membros: administradores veem todas as pessoas,
-  // demais perfis veem a si mesmos e pessoas dos seus departamentos.
-  const visiblePeople = isAdmin
-    ? people
-    : people.filter(
-        (personRecord) =>
-          personRecord.id === person?.id ||
-          personRecord.memberships.some((membership) =>
-            memberDepartmentIds.includes(membership.departmentId),
-          ),
-      );
+  const leaderCoverage = await leaderCoveragePromise;
 
-  const birthdayEntries = buildBirthdayEntries(visiblePeople, {
+  const birthdayEntries = buildBirthdayEntries(homePeople.birthdayPeople, {
     includeAge: false,
     today,
   });
@@ -178,17 +181,7 @@ async function HomeContent() {
     id: membership.departmentId,
     name: membership.department.name,
   }));
-  const taskMembers = visiblePeople
-    .filter((personRecord) =>
-      Boolean(personRecord.userId || personRecord.user?.id),
-    )
-    .map((personRecord) => ({
-      id: personRecord.id,
-      userId: personRecord.userId ?? personRecord.user?.id ?? "",
-      personId: personRecord.id,
-      name: personDisplayName(personRecord),
-      email: personRecord.email ?? personRecord.user?.email ?? null,
-    }));
+  const taskMembers = homePeople.taskMembers;
 
   const { upcoming } = splitEvents(events);
   const featuredEvent = upcoming[0] ?? null;
@@ -215,7 +208,7 @@ async function HomeContent() {
     {
       id: "add-people",
       label: "2. Convidar primeiros voluntários",
-      done: people.length > 0,
+      done: homePeople.hasPeople,
       action: (
         <Link
           href="/members"
@@ -262,14 +255,6 @@ async function HomeContent() {
     }));
 
   const nextAssignment = upcomingAssignments[0] ?? null;
-
-  const canManageSchedules = isAdmin || ledDepartmentIds.length > 0;
-  const leaderCoverage = canManageSchedules
-    ? await getLeaderCoverage(organization.id, {
-        isAdmin,
-        ledDepartmentIds,
-      }).catch(() => null)
-    : null;
 
   // "Meu serviço" da chave Meu/Líder: as escalas da própria pessoa.
   const myServices = upcomingAssignments.map((assignment) => ({

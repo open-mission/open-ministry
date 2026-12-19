@@ -43,6 +43,13 @@ const { buildDepartmentSections, DepartmentScheduleCollapsible } = await import(
   "@/components/calendar/event-detail-dialog"
 );
 
+async function readNormalizedSource(path: string): Promise<string> {
+  return (await Bun.file(new URL(path, import.meta.url)).text()).replaceAll(
+    "\r\n",
+    "\n",
+  );
+}
+
 describe("Calendar integration", () => {
 
   it("renders CalendarHeader with Desktop order (Mês..Ano) and Mobile order (Agenda..Ano)", () => {
@@ -152,15 +159,9 @@ describe("Calendar integration", () => {
 
     const [layoutSource, nativeCalendarSource, calendarPageSource] =
       await Promise.all([
-        Bun.file(
-          new URL("../../../app/(app)/layout.tsx", import.meta.url),
-        ).text(),
-        Bun.file(
-          new URL("../native-calendar.tsx", import.meta.url),
-        ).text(),
-        Bun.file(
-          new URL("../../../app/(app)/calendar/page.tsx", import.meta.url),
-        ).text(),
+        readNormalizedSource("../../../app/(app)/layout.tsx"),
+        readNormalizedSource("../native-calendar.tsx"),
+        readNormalizedSource("../../../app/(app)/calendar/page.tsx"),
       ]);
 
     const hiddenSlotStart = layoutSource.indexOf("<CalendarHiddenSlot>");
@@ -175,8 +176,8 @@ describe("Calendar integration", () => {
 
   it("renders dedicated MobileAgendaView for all 4 wireframe views (Agenda, Semana, Mês, Ano) with header and navigator", async () => {
     const [nativeCalendarSource, actionsSource] = await Promise.all([
-      Bun.file(new URL("../native-calendar.tsx", import.meta.url)).text(),
-      Bun.file(new URL("../calendar-actions.tsx", import.meta.url)).text(),
+      readNormalizedSource("../native-calendar.tsx"),
+      readNormalizedSource("../calendar-actions.tsx"),
     ]);
 
     expect(nativeCalendarSource).toContain("<MobileAgendaView");
@@ -281,20 +282,12 @@ describe("Calendar integration", () => {
       agendaSource,
       yearSource,
     ] = await Promise.all([
-      Bun.file(new URL("../../../app/(app)/layout.tsx", import.meta.url)).text(),
-      Bun.file(new URL("../native-calendar.tsx", import.meta.url)).text(),
-      Bun.file(
-        new URL("../views/calendar-month-view.tsx", import.meta.url),
-      ).text(),
-      Bun.file(
-        new URL("../views/calendar-week-view.tsx", import.meta.url),
-      ).text(),
-      Bun.file(
-        new URL("../views/calendar-agenda-view.tsx", import.meta.url),
-      ).text(),
-      Bun.file(
-        new URL("../views/calendar-year-view.tsx", import.meta.url),
-      ).text(),
+      readNormalizedSource("../../../app/(app)/layout.tsx"),
+      readNormalizedSource("../native-calendar.tsx"),
+      readNormalizedSource("../views/calendar-month-view.tsx"),
+      readNormalizedSource("../views/calendar-week-view.tsx"),
+      readNormalizedSource("../views/calendar-agenda-view.tsx"),
+      readNormalizedSource("../views/calendar-year-view.tsx"),
     ]);
 
     expect(layoutSource).toContain(
@@ -321,16 +314,10 @@ describe("Calendar integration", () => {
       weekSource,
       yearSource,
     ] = await Promise.all([
-      Bun.file(new URL("../native-calendar.tsx", import.meta.url)).text(),
-      Bun.file(
-        new URL("../views/calendar-month-view.tsx", import.meta.url),
-      ).text(),
-      Bun.file(
-        new URL("../views/calendar-week-view.tsx", import.meta.url),
-      ).text(),
-      Bun.file(
-        new URL("../views/calendar-year-view.tsx", import.meta.url),
-      ).text(),
+      readNormalizedSource("../native-calendar.tsx"),
+      readNormalizedSource("../views/calendar-month-view.tsx"),
+      readNormalizedSource("../views/calendar-week-view.tsx"),
+      readNormalizedSource("../views/calendar-year-view.tsx"),
     ]);
 
     expect(nativeCalendarSource).toContain(
@@ -363,19 +350,15 @@ describe("Calendar integration", () => {
       previewPageExists,
       dialogSource,
     ] = await Promise.all([
-      Bun.file(
-        new URL("../../../app/(app)/calendar/page.tsx", import.meta.url),
-      ).text(),
-      Bun.file(new URL("../../../../next.config.ts", import.meta.url)).text(),
+      readNormalizedSource("../../../app/(app)/calendar/page.tsx"),
+      readNormalizedSource("../../../../next.config.ts"),
       Bun.file(
         new URL(
           "../../../app/(app)/calendar/preview/page.tsx",
           import.meta.url,
         ),
       ).exists(),
-      Bun.file(
-        new URL("../event-detail-dialog.tsx", import.meta.url),
-      ).text(),
+      readNormalizedSource("../event-detail-dialog.tsx"),
     ]);
 
     expect(calendarPageSource).toContain("data-calendar-container");
@@ -396,9 +379,7 @@ describe("Calendar integration", () => {
   });
 
   it("uses a half-width desktop sheet and a Drawer on mobile for event details", async () => {
-    const source = await Bun.file(
-      new URL("../event-detail-dialog.tsx", import.meta.url),
-    ).text();
+    const source = await readNormalizedSource("../event-detail-dialog.tsx");
 
     expect(source).toContain("data-[side=right]:md:w-1/2! data-[side=right]:md:max-w-[50vw]!");
     expect(source).not.toContain("sm:max-w-md md:max-w-lg");
@@ -409,21 +390,10 @@ describe("Calendar integration", () => {
   it("gates the Ver escalas button behind the server-provided permission", async () => {
     const [pageSource, panelSource, actionSource, eventsPageSource] =
       await Promise.all([
-        Bun.file(
-          new URL("../../../app/(app)/calendar/page.tsx", import.meta.url),
-        ).text(),
-        Bun.file(
-          new URL("../schedules-panel.tsx", import.meta.url),
-        ).text(),
-        Bun.file(
-          new URL("../../../app/actions/schedules.ts", import.meta.url),
-        ).text(),
-        Bun.file(
-          new URL(
-            "../../../app/(app)/events/page.tsx",
-            import.meta.url,
-          ),
-        ).text(),
+        readNormalizedSource("../../../app/(app)/calendar/page.tsx"),
+        readNormalizedSource("../schedules-panel.tsx"),
+        readNormalizedSource("../../../app/actions/schedules.ts"),
+        readNormalizedSource("../../../app/(app)/events/page.tsx"),
       ]);
 
     expect(pageSource).toContain('can("schedules", "read")');
@@ -561,9 +531,7 @@ describe("Calendar integration", () => {
       "Nenhuma pessoa escalada neste departamento.",
     );
 
-    const dialogSource = await Bun.file(
-      new URL("../event-detail-dialog.tsx", import.meta.url),
-    ).text();
+    const dialogSource = await readNormalizedSource("../event-detail-dialog.tsx");
     expect(dialogSource).toContain("defaultOpen={departmentSections.length === 1}");
   });
 });

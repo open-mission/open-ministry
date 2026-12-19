@@ -23,7 +23,7 @@ import { getSession } from "@/lib/session";
 import { buildWhatsAppShareUrl } from "@/lib/message-templates";
 import { renderOrganizationMessageText } from "@/lib/message-templates-server";
 import { getOrganizationEvolutionConfig } from "@/lib/notification-service";
-import { sentryLogger } from "@/lib/telemetry/sentry";
+import { appLogger } from "@/lib/telemetry/logger";
 
 export type InviteFormState =
   | {
@@ -128,12 +128,6 @@ export async function inviteMemberAction(
   try {
     const orgId = session.session.activeOrganizationId;
 
-    sentryLogger.setScopeContext({
-      action: "inviteMemberAction",
-      organizationId: orgId,
-      inviterUserId: session.user.id,
-    });
-
     await ensurePersonForEmail({
       organizationId: orgId,
       email: parsed.data.email,
@@ -196,7 +190,7 @@ export async function inviteMemberAction(
     revalidatePath("/");
     revalidatePath("/members");
 
-    sentryLogger.info("Convite emitido com sucesso", {
+    appLogger.info("Convite emitido com sucesso", {
       organizationId: orgId,
       invitationId: invitation.id,
       role: parsed.data.role,
@@ -219,7 +213,7 @@ export async function inviteMemberAction(
       },
     };
   } catch (error) {
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       action: "inviteMemberAction",
       organizationId: session.session.activeOrganizationId,
     });

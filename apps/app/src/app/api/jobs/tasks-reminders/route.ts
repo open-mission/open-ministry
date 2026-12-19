@@ -1,13 +1,12 @@
 import { NextResponse } from "next/server";
 import { and, inArray, or, sql } from "drizzle-orm";
-import * as Sentry from "@sentry/nextjs";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { parseRecurrenceRule } from "@/features/tasks/lib/task-helpers";
 import { verifyQueueEndpointAuth } from "@/lib/queue";
 import { dispatchNotification } from "@/lib/notification-service";
-import { sentryLogger } from "@/lib/telemetry/sentry";
+import { appLogger } from "@/lib/telemetry/logger";
 
 const SAO_PAULO_TZ = "America/Sao_Paulo";
 
@@ -74,10 +73,6 @@ async function handleTasksReminders(req: Request) {
         { status: 401 },
       );
     }
-
-    sentryLogger.setScopeContext({
-      job: "tasks-reminders",
-    });
 
     const url = new URL(req.url);
     const mode = url.searchParams.get("mode"); // "daily" ignora filtro estrito por hora
@@ -161,7 +156,7 @@ async function handleTasksReminders(req: Request) {
           personId: task.assigneePersonId ?? undefined,
           channels: ["in_app", "push"],
         }).catch((err) => {
-          sentryLogger.warn("Falha no disparo do lembrete de tarefa", {
+          appLogger.warn("Falha no disparo do lembrete de tarefa", {
             taskId: task.id,
             error: String(err),
           });
@@ -171,7 +166,7 @@ async function handleTasksReminders(req: Request) {
       }
     }
 
-    sentryLogger.info(`Lembretes de tarefas processados com sucesso`, {
+    appLogger.info(`Lembretes de tarefas processados com sucesso`, {
       processedCount: candidateTasks.length,
       sentCount,
     });
@@ -182,8 +177,7 @@ async function handleTasksReminders(req: Request) {
       sent: sentCount,
     });
   } catch (error) {
-    Sentry.captureException(error);
-    sentryLogger.error(error instanceof Error ? error : String(error), {
+    appLogger.error(error instanceof Error ? error : String(error), {
       job: "tasks-reminders",
     });
     return NextResponse.json(

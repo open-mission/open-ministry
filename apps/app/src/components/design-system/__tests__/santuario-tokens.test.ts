@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, relative, resolve, sep } from "node:path";
 
 import {
   SANTUARIO_CONTRAST,
@@ -64,7 +64,7 @@ function collectHexColors(root: string): Map<string, string[]> {
       if (!matches) {
         continue;
       }
-      const key = relative(REPO_ROOT, fullPath);
+      const key = relative(REPO_ROOT, fullPath).split(sep).join("/");
       found.set(
         key,
         [...new Set(matches.map((hex) => hex.toUpperCase()))].sort(),

@@ -77,6 +77,7 @@ function resetServiceCalls() {
 }
 
 mock.module("@/lib/email/service", () => ({
+  buildAppEmailBrandAssets: () => ({}),
   listEmailMessageLogs: async (
     organizationId: string,
     options?: Record<string, unknown>,
@@ -93,6 +94,7 @@ mock.module("@/lib/email/service", () => ({
     return { ok: true };
   },
   sendTestEmail: async () => ({ ok: true }),
+  normalizeEmailAssetUrl: (url: string | null | undefined) => url ?? null,
 }));
 
 const { listEmailLogsAction, resendEmailAction } = await import(

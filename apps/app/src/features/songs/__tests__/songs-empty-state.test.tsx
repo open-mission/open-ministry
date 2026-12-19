@@ -1,9 +1,16 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+
+mock.module("next/navigation", () => ({
+  useRouter: () => ({ push: () => undefined, refresh: () => undefined }),
+  usePathname: () => "/songs",
+  useSearchParams: () => new URLSearchParams(),
+  redirect: () => undefined,
+}));
 
 const { SongsEmptyState } = await import(
   "@/features/songs/components/songs-list/songs-empty-state"

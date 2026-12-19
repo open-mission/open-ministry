@@ -48,63 +48,6 @@ export function isBrowserExtensionError(
   );
 }
 
-type SentryExceptionFrame = {
-  filename?: string;
-};
-
-type SentryLikeEvent = {
-  message?: string;
-  exception?: {
-    values?: Array<{
-      stacktrace?: {
-        frames?: SentryExceptionFrame[];
-      };
-    }>;
-  };
-};
-
-/**
- * Checks whether a Sentry event originates exclusively from a browser extension.
- */
-export function isSentryBrowserExtensionEvent(
-  event: SentryLikeEvent,
-  originalException?: unknown,
-): boolean {
-  if (isBrowserExtensionError(originalException)) {
-    return true;
-  }
-
-  if (
-    typeof event.message === "string" &&
-    EXTENSION_URL_IN_TEXT_RE.test(event.message) &&
-    !APP_CODE_FRAME_RE.test(event.message)
-  ) {
-    return true;
-  }
-
-  const frames =
-    event.exception?.values?.flatMap(
-      (value) => value.stacktrace?.frames ?? [],
-    ) ?? [];
-
-  let hasExtensionFrame = false;
-
-  for (const frame of frames) {
-    const filename = frame.filename;
-    if (!filename) {
-      continue;
-    }
-    if (APP_CODE_FRAME_RE.test(filename)) {
-      return false;
-    }
-    if (EXTENSION_URL_IN_TEXT_RE.test(filename)) {
-      hasExtensionFrame = true;
-    }
-  }
-
-  return hasExtensionFrame;
-}
-
 type EventTargetLike = {
   addEventListener: (
     type: string,
@@ -114,8 +57,8 @@ type EventTargetLike = {
 };
 
 /**
- * Registers capture-phase listeners ahead of dev overlays and error trackers so
- * uncaught errors injected solely by browser extensions do not hijack the UI.
+ * Registers capture-phase listeners so uncaught errors injected solely by
+ * browser extensions do not hijack the UI.
  */
 export function installBrowserExtensionErrorGuard(
   target: EventTargetLike | undefined = typeof window !== "undefined"
