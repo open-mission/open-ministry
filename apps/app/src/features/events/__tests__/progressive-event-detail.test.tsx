@@ -1,4 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
+import { QueryClient, QueryClientProvider, HydrationBoundary, dehydrate } from "@tanstack/react-query";
+import { teamKey } from "../components/event-team-query";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Fragment, createElement, type ReactNode } from "react";
@@ -96,7 +98,7 @@ mock.module("@/hooks/use-stable-is-mobile", () => ({
   useStableIsMobile: () => false,
 }));
 
-const { EventTabs, PlanTabSkeleton, TeamsTabSkeleton } = await import(
+const { EventTabs, EventTeamQuery, PlanTabSkeleton, TeamsTabSkeleton } = await import(
   "@/features/events/components/event-tabs"
 );
 const { PlanEditor } = await import(
@@ -262,4 +264,26 @@ describe("progressive event detail loading", () => {
     expect(dialogSource).toContain("Carregando músicas do repertório...");
     expect(dialogSource).toContain("Tentar novamente");
   });
+});
+
+it("renders a direct team link from server data and isolates other sessions", () => {
+  const server = new QueryClient();
+  const scope = ["church", "user", "session"] as const;
+  server.setQueryData(teamKey(scope, "event"), {
+    currentUserId: "user", isAdmin: false, departments: [], assignments: [],
+    unavailablePeopleMap: {},
+  });
+  const render = (session: string) => {
+    const client = new QueryClient();
+    return renderToStaticMarkup(
+      <QueryClientProvider client={client}>
+        <HydrationBoundary state={dehydrate(server)}>
+          <EventTeamQuery scope={["church", "user", session]} eventId="event" />
+        </HydrationBoundary>
+      </QueryClientProvider>,
+    );
+  };
+  expect(render("session")).toContain("Nenhum departamento atuando");
+  expect(render("other")).toContain("Carregando escala e equipes");
+  server.clear();
 });

@@ -7,6 +7,7 @@ type EventDetailTimingOperation =
   | "permission.rehearsalActions"
   | "permission.headerActions"
   | "permission.plan"
+  | "event.teams"
   | "event.plan"
   | "event.assignments"
   | "event.departments"

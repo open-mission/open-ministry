@@ -1,3 +1,6 @@
+import { dehydrate, HydrationBoundary, QueryClient } from "@tanstack/react-query";
+import type { EventTeamsData } from "@openministry/core";
+import { teamKey, teamPath, type TeamScope } from "@/features/events/components/event-team-query";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { measureEventDetail } from "@/features/events/event-detail-timing";
 import {
   EventTabs,
-  EventTeamsPanel,
+  EventTeamQuery,
   PlanTabSkeleton,
   TeamsTabSkeleton,
 } from "@/features/events/components/event-tabs";
@@ -22,20 +25,9 @@ import {
   getOrSeedDepartmentAlertRules,
   getRehearsalById,
 } from "@/features/rehearsals/services/rehearsals-service";
-import { apiV1Server } from "@/lib/api-v1-server";
+import { ApiV1Error, apiV1Server } from "@/lib/api-v1-server";
 import type { V1AttendanceRecord } from "@/lib/api-v1/worship-types";
-import {
-  formatDateToYYYYMMDD,
-  getPeriodFromDate,
-} from "@/lib/availability";
-import {
-  listDepartmentOptions,
-  listDepartmentsByIds,
-} from "@/lib/departments";
-import {
-  buildEventUnavailability,
-  type TeamAvailabilityEntry,
-} from "@/lib/event-unavailability";
+import { listDepartmentOptions } from "@/lib/departments";
 import { eventKindLabels, type EventKind } from "@/lib/event-options";
 import {
   eventDateParts,
@@ -48,10 +40,8 @@ import {
   toInputTime,
 } from "@/lib/events";
 import {
-  filterEventActingDepartments,
   getEventDetailHeader,
   getEventPlanItems,
-  getEventScheduleAssignments,
   type EventDetailHeaderRecord,
 } from "@/lib/events/detail-queries";
 import { requireOrganizationContext } from "@/lib/organizations";
@@ -81,20 +71,6 @@ export default function EventPage({
   );
 }
 
-async function fetchEventUnavailabilityMap(startsAt: Date) {
-  const dateKey = formatDateToYYYYMMDD(startsAt);
-  return apiV1Server<TeamAvailabilityEntry[]>(
-    `/availability/team?from=${dateKey}&to=${dateKey}`,
-  )
-    .then((entries) =>
-      buildEventUnavailability(entries, {
-        date: dateKey,
-        period: getPeriodFromDate(startsAt),
-      }),
-    )
-    .catch(() => ({}));
-}
-
 async function EventContent({
   params,
   searchParams,
@@ -105,7 +81,7 @@ async function EventContent({
   await connection();
 
   const [{ eventId }, query] = await Promise.all([params, searchParams]);
-  const { organization, session, isAdmin } =
+  const { organization, session } =
     await measureEventDetail("auth.organizationContext", () =>
       requireOrganizationContext(),
     );
@@ -224,6 +200,7 @@ async function EventContent({
   }
 
   const parts = eventDateParts(event.startsAt);
+  const teamScope: TeamScope = [organization.id, session.user.id, session.session.id];
   const defaultTab = query.tab === "teams" ? "teams" : "order";
   const functionCoverage = summarizeFunctionCoverage(
     event.schedule?.assignments ?? [],
@@ -250,6 +227,8 @@ async function EventContent({
       />
 
       <EventTabs
+        key={JSON.stringify([...teamScope, event.id])}
+        teamScope={teamScope}
         defaultTab={defaultTab}
         eventId={event.id}
         planItemsCount={event.planItemsCount}
@@ -271,15 +250,7 @@ async function EventContent({
         teams={
           defaultTab === "teams" ? (
             <Suspense fallback={<TeamsTabSkeleton />}>
-              <EventTeamsSection
-                organizationId={organization.id}
-                eventId={event.id}
-                startsAt={event.startsAt}
-                actingDepartmentIds={actingDepartmentIds}
-                eventFunctions={event.functions ?? []}
-                currentUserId={session.user.id}
-                isAdmin={isAdmin}
-              />
+              <EventTeamsSection scope={teamScope} eventId={event.id} />
             </Suspense>
           ) : null
         }
@@ -388,66 +359,27 @@ async function EventPlanSection({
   );
 }
 
-async function EventTeamsSection({
-  organizationId,
-  eventId,
-  startsAt,
-  actingDepartmentIds,
-  eventFunctions,
-  currentUserId,
-  isAdmin,
-}: {
-  organizationId: string;
-  eventId: string;
-  startsAt: Date;
-  actingDepartmentIds: string[];
-  eventFunctions: readonly { departmentId: string; functionId: string }[];
-  currentUserId: string;
-  isAdmin: boolean;
-}) {
-  const departmentsPromise = measureEventDetail("event.departments", () =>
-    listDepartmentsByIds(organizationId, actingDepartmentIds),
-  );
-  // Leadership depends only on department membership, not on the full roster.
-  const availabilityPromise = isAdmin
-    ? measureEventDetail("event.availability", () =>
-        fetchEventUnavailabilityMap(startsAt),
-      )
-    : departmentsPromise.then((departments) => {
-        const leadsTeam = departments.some((department) =>
-          department.members.some(
-            (member) => member.person?.userId === currentUserId && member.isLeader,
-          ),
-        );
-        return leadsTeam
-          ? measureEventDetail("event.availability", () =>
-              fetchEventUnavailabilityMap(startsAt),
-            )
-          : {};
-      });
-
-  const [actingDepartments, assignments, unavailablePeopleMap] = await Promise.all([
-    departmentsPromise,
-    measureEventDetail("event.assignments", () =>
-      getEventScheduleAssignments(organizationId, eventId),
-    ),
-    availabilityPromise,
-  ]);
-
-  const eventActingDepartments = filterEventActingDepartments(
-    actingDepartments,
-    eventFunctions,
-  );
-
+async function EventTeamsSection({ scope, eventId }: { scope: TeamScope; eventId: string }) {
+  // Seed the browser cache only for a direct link to Teams.
+  const client = new QueryClient();
+  try {
+    const data = await measureEventDetail("event.teams", () =>
+      apiV1Server<EventTeamsData>(teamPath(eventId)),
+    );
+    if (!data || data.currentUserId !== scope[1]) notFound();
+    client.setQueryData(teamKey(scope, eventId), data);
+  } catch (error) {
+    if (!(error instanceof ApiV1Error)) throw error;
+    if (["UNAUTHENTICATED", "FORBIDDEN", "SCOPE_REQUIRED", "TENANT_REQUIRED",
+      "TENANT_MISMATCH", "NOT_FOUND"].includes(error.code ?? "")) {
+      notFound();
+    }
+    // A transient failure can be retried from the panel.
+  }
   return (
-    <EventTeamsPanel
-      eventId={eventId}
-      departments={eventActingDepartments}
-      assignments={assignments}
-      currentUserId={currentUserId}
-      isAdmin={isAdmin}
-      unavailablePeopleMap={unavailablePeopleMap}
-    />
+    <HydrationBoundary state={dehydrate(client)}>
+      <EventTeamQuery scope={scope} eventId={eventId} />
+    </HydrationBoundary>
   );
 }
 

@@ -20,14 +20,27 @@ export function createInMemoryEventRepository(): EventRepositoryPort {
         organizationId,
         title: event.title,
         description: event.description,
-        kind: event.kind,
         location: event.location,
         startsAt: event.startsAt,
+        kind: event.kind,
         endsAt: event.endsAt,
         departments: [],
         functionRequirements: [],
         assignments: [],
         planItems: [],
+      };
+    },
+    async findTeams(organizationId, eventId) {
+      const event = scoped(organizationId, eventId);
+      if (!event) return null;
+      return {
+        id: event.id,
+        organizationId,
+        startsAt: event.startsAt,
+        kind: event.kind,
+        departments: [],
+        functionRequirements: [],
+        assignments: [],
       };
     },
     async list(organizationId, filter) {

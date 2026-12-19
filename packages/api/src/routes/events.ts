@@ -3,6 +3,7 @@ import {
   deleteEvent,
   eventSchema,
   getEvent,
+  getEventTeams,
   getEventPreview,
   getPersonalCalendarFeed,
   listEvents,
@@ -42,12 +43,55 @@ const eventPreviewSchema = z.object({
   songs: z.array(z.object({ id: z.string(), title: z.string(), artist: z.string().nullable(), tone: z.string().nullable(), bpm: z.number().nullable() })),
   planItems: z.array(z.object({ id: z.string(), order: z.number(), type: z.enum(["header", "item"]), title: z.string(), description: z.string().nullable(), durationSeconds: z.number(), leaderName: z.string().nullable(), song: z.object({ id: z.string(), title: z.string(), artist: z.string().nullable(), tone: z.string().nullable(), bpm: z.number().nullable() }).nullable() })),
 });
+const eventTeamsPersonSchema = z.object({
+  name: z.string(),
+  email: z.string().nullable(),
+  image: z.string().nullable(),
+  birthday: z.null(),
+  userId: z.string().nullable(),
+});
+const eventTeamsSchema = z.object({
+  departments: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    members: z.array(z.object({ personId: z.string(), isLeader: z.boolean(), person: eventTeamsPersonSchema })),
+    functions: z.array(z.object({ id: z.string(), name: z.string() })),
+  })),
+  assignments: z.array(z.object({
+    id: z.string(),
+    departmentId: z.string(),
+    functionId: z.string(),
+    personId: z.string(),
+    person: eventTeamsPersonSchema,
+    function: z.object({ name: z.string() }),
+  })),
+  unavailablePeopleMap: z.record(z.string(), z.object({ isBlocked: z.boolean(), reason: z.string().nullable() })),
+  currentUserId: z.string(),
+  isAdmin: z.boolean(),
+});
 
 export function registerEventRoutes(
   app: OpenAPIHono<ApiEnv>,
   deps: AppDeps,
   options: ApiOptions,
 ): void {
+  app.openapi(
+    createRoute({
+      method: "get",
+      path: "/events/{id}/teams",
+      tags: ["Events"],
+      summary: "Event teams and assignments",
+      security: dualSecurity,
+      middleware: auth(options),
+      request: { params: idParam },
+      responses: { 200: { description: "Event teams", content: jsonContent(data(eventTeamsSchema)) }, ...errorResponses },
+    }),
+    async (c) => {
+      c.header("cache-control", "private, no-store");
+      return c.json({ data: await getEventTeams(deps, c.get("identity").actor, c.req.param("id")) });
+    },
+  );
+
   app.openapi(
     createRoute({
       method: "get",

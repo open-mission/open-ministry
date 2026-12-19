@@ -1,4 +1,4 @@
-﻿import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "bun:test";
 import { canWarmTeams, scheduleTeamPrefetch } from "../components/event-team-prefetch";
 import { OFFLINE_IDENTITY_KEY } from "@/lib/offline-cache";
 
@@ -22,7 +22,7 @@ describe("event team prefetch", () => {
         setTimeout: (fn: () => void) => { tick = fn; return 1; },
         clearTimeout: () => {},
       }),
-      document: { hidden: false },
+      document: Object.assign(new EventTarget(), { hidden: false }),
       navigator: { onLine: true },
     };
     const original = Object.getOwnPropertyDescriptors(globalThis);
@@ -30,29 +30,27 @@ describe("event team prefetch", () => {
       for (const [key, value] of Object.entries(globals)) {
         Object.defineProperty(globalThis, key, { configurable: true, value });
       }
-      const requests: string[] = [];
-      let invalidate: (() => void) | undefined;
-      const href = "/events/one?tab=teams";
-      const task = scheduleTeamPrefetch({
-        prefetch(url, options) {
-          requests.push(url);
-          expect(String(options?.kind)).toBe("full");
-          invalidate = options?.onInvalidate;
-        },
-      }, href);
+      let requests = 0;
+      const task = scheduleTeamPrefetch(() => { requests++; });
       task.warm();
       tick();
       task.warm();
-      expect(requests).toEqual([href]);
-      invalidate?.();
-      task.warm();
-      expect(requests).toEqual([href, href]);
-      invalidate?.();
-      target.dispatchEvent(Object.assign(new Event("storage"), { key: OFFLINE_IDENTITY_KEY }));
-      task.warm();
-      tick();
-      expect(requests).toHaveLength(2);
+      expect(requests).toBe(1);
       task.stop();
+      globals.document.hidden = true;
+      const deferred = scheduleTeamPrefetch(() => { requests++; });
+      tick();
+      expect(requests).toBe(1);
+      globals.document.hidden = false;
+      globals.document.dispatchEvent(new Event("visibilitychange"));
+      expect(requests).toBe(2);
+      deferred.stop();
+      const pending = scheduleTeamPrefetch(() => { requests++; });
+      target.dispatchEvent(Object.assign(new Event("storage"), { key: OFFLINE_IDENTITY_KEY }));
+      pending.warm();
+      tick();
+      expect(requests).toBe(2);
+      pending.stop();
     } finally {
       for (const key of Object.keys(globals)) {
         const previous = Reflect.get(original, key);

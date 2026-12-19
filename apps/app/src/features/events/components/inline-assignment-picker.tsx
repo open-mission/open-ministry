@@ -1,6 +1,6 @@
 "use client";
 
-import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
+import { invalidateSchedule } from "@/features/events/components/invalidate-event-preview";
 import { useMemo, useState, useTransition } from "react";
 import { AlertTriangleIcon, Loader2Icon, PlusIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -118,7 +118,7 @@ export function InlineAssignmentPicker({
           },
           function: { name: functionName },
         });
-        invalidateEventPreview(eventId);
+        invalidateSchedule(eventId);
         toast.success("Pessoa escalada.");
         setOpen(false);
         setTerm("");

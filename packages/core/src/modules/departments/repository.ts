@@ -91,6 +91,9 @@ export function createInMemoryDepartmentRepository(
       if (!member || !find(organizationId, departmentId)) return;
       member.isLeader = isLeader;
     },
+    async hasModuleInAny(organizationId, departmentIds, moduleKey) {
+      return departmentIds.some((id) => find(organizationId, id) && modules.get(id)?.has(moduleKey));
+    },
     async listModules(organizationId, departmentId) {
       if (!find(organizationId, departmentId)) return [];
       return [...(modules.get(departmentId) ?? [])].map(

@@ -49,6 +49,7 @@ export interface DepartmentRepositoryPort {
   addMember(organizationId: string, departmentId: string, personId: string, isLeader: boolean): Promise<void>;
   removeMember(organizationId: string, departmentId: string, personId: string): Promise<void>;
   setLeader(organizationId: string, departmentId: string, personId: string, isLeader: boolean): Promise<void>;
+  hasModuleInAny(organizationId: string, departmentIds: readonly string[], moduleKey: string): Promise<boolean>;
   listModules(organizationId: string, departmentId: string): Promise<readonly DepartmentModuleRecord[]>;
   setModule(organizationId: string, departmentId: string, moduleKey: string, enabled: boolean): Promise<void>;
   listFunctions(organizationId: string, departmentId: string): Promise<readonly { readonly id: string; readonly name: string }[]>;
