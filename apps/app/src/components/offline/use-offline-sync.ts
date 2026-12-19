@@ -149,7 +149,7 @@ export function useOfflineSync(
         getQueryClient().clear();
         localStorage.removeItem(OFFLINE_STORAGE_KEY);
         localStorage.removeItem(OFFLINE_LAST_SYNC_KEY);
-      } else if (!storedBundle && localStorage.getItem(OFFLINE_STORAGE_KEY)) {
+      } else if (!storedBundle) {
         localStorage.removeItem(OFFLINE_STORAGE_KEY);
         localStorage.removeItem(OFFLINE_LAST_SYNC_KEY);
       }

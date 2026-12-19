@@ -211,6 +211,7 @@ export async function getOfflineBundle(
     const deptMembers = await db.query.departmentMember.findMany({
       where: and(
         eq(schema.departmentMember.isLeader, true),
+        isAdmin ? undefined : inArray(schema.departmentMember.departmentId, [...ledDeptIds]),
         inArray(
           schema.departmentMember.departmentId,
           db
@@ -229,6 +230,7 @@ export async function getOfflineBundle(
     const contactMap = new Map<string, OfflineContact>();
 
     for (const dm of deptMembers) {
+      if (dm.person.organizationId !== organizationId) continue;
       const phone = dm.person.phone ?? dm.person.user?.phone ?? null;
 
       contactMap.set(dm.person.id, {
@@ -241,9 +243,17 @@ export async function getOfflineBundle(
       });
     }
 
-    // Adicionar administradores
+    // Leaders can only take contacts from their own departments offline.
     const allPeople = await db.query.person.findMany({
-      where: eq(schema.person.organizationId, organizationId),
+      where: and(
+        eq(schema.person.organizationId, organizationId),
+        isAdmin ? undefined : inArray(
+          schema.person.id,
+          db.select({ id: schema.departmentMember.personId })
+            .from(schema.departmentMember)
+            .where(inArray(schema.departmentMember.departmentId, [...ledDeptIds])),
+        ),
+      ),
       with: { user: true },
       limit: 500,
     });

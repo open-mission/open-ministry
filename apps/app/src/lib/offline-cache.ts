@@ -1,9 +1,10 @@
 import type { OfflinePayload } from "@/lib/offline-types";
 
-export const OFFLINE_STORAGE_KEY = "openministry_offline_bundle_v2";
+export const OFFLINE_STORAGE_KEY = "openministry_offline_bundle_v3";
 export const OFFLINE_IDENTITY_KEY = "openministry_offline_identity_v2";
 export const OFFLINE_LAST_SYNC_KEY = "openministry_offline_last_sync_v2";
 export const LEGACY_OFFLINE_KEYS = [
+  "openministry_offline_bundle_v2",
   "openministry_offline_bundle",
   "openministry_offline_last_sync",
 ] as const;
