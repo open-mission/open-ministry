@@ -48,6 +48,38 @@ export interface EventPreviewRecord {
   }[];
 }
 
+export interface EventTeamsRecord {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly startsAt: Date;
+  readonly kind: EventRecord["kind"];
+  readonly departments: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly members: readonly { readonly personId: string; readonly isLeader: boolean; readonly person: EventTeamsPersonRecord | null }[];
+    readonly functions: readonly { readonly id: string; readonly name: string }[];
+  }[];
+  readonly functionRequirements: readonly { readonly departmentId: string; readonly functionId: string }[];
+  readonly assignments: readonly {
+    readonly id: string;
+    readonly departmentId: string;
+    readonly functionId: string;
+    readonly personId: string;
+    readonly person: EventTeamsPersonRecord | null;
+    readonly functionName: string | null;
+  }[];
+}
+
+export interface EventTeamsPersonRecord {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string | null;
+  readonly image: string | null;
+  readonly userId: string | null;
+  readonly userName: string | null;
+  readonly userImage: string | null;
+}
+
 export interface CalendarEventPreview {
   eventId: string;
   kind: string;
@@ -99,6 +131,7 @@ export interface CalendarFeedPort {
 
 export interface EventRepositoryPort {
   findPreview(organizationId: string, eventId: string): Promise<EventPreviewRecord | null>;
+  findTeams(organizationId: string, eventId: string): Promise<EventTeamsRecord | null>;
   list(organizationId: string, filter: {
     from?: Date;
     to?: Date;

@@ -10,7 +10,6 @@ let mockEventHeaderRow: Record<string, unknown> | null = null;
 let mockPlanItemSongRows: Array<{ songId: string | null }> = [];
 let mockOwnedEventRows: Array<{ id: string }> = [];
 let mockPlanItemRows: Array<Record<string, unknown>> = [];
-let mockScheduleRow: { id: string; assignments: Array<Record<string, unknown>> } | null = null;
 
 mock.module("@/db", () => ({
   db: {
@@ -27,7 +26,7 @@ mock.module("@/db", () => ({
             return mockEventHeaderRow && { ...mockEventHeaderRow, planItems: mockPlanItemSongRows };
           }
           if (!mockOwnedEventRows.some((row) => row.id === params[0])) return null;
-          return { ...mockOwnedEventRows[0], planItems: mockPlanItemRows, schedule: mockScheduleRow };
+          return { ...mockOwnedEventRows[0], planItems: mockPlanItemRows };
         },
       },
     },
@@ -35,10 +34,8 @@ mock.module("@/db", () => ({
 }));
 
 const {
-  filterEventActingDepartments,
   getEventDetailHeader,
   getEventPlanItems,
-  getEventScheduleAssignments,
 } = await import("@/lib/events/detail-queries");
 
 describe("dedicated event detail queries", () => {
@@ -116,39 +113,5 @@ describe("dedicated event detail queries", () => {
     const items = await getEventPlanItems("org-1", "event-1");
     expect(items).toHaveLength(1);
     expect(items[0]?.person?.avatarUrl).toBe("/user.png");
-  });
-
-  it("getEventScheduleAssignments enforces organization ownership", async () => {
-    mockOwnedEventRows = [];
-    mockScheduleRow = {
-      id: "sched-1",
-      assignments: [{ id: "assign-1" }],
-    };
-    expect(await getEventScheduleAssignments("org-1", "foreign-event")).toEqual([]);
-
-    mockOwnedEventRows = [{ id: "event-1" }];
-    const assignments = await getEventScheduleAssignments("org-1", "event-1");
-    expect(assignments).toHaveLength(1);
-    expect(assignments[0]?.id).toBe("assign-1");
-  });
-
-  it("filterEventActingDepartments keeps only configured functions when specified", () => {
-    const departments = [
-      {
-        id: "dept-music",
-        functions: [{ id: "fn-1" }, { id: "fn-2" }, { id: "fn-3" }],
-      },
-      {
-        id: "dept-media",
-        functions: [{ id: "fn-4" }, { id: "fn-5" }],
-      },
-    ];
-
-    const filtered = filterEventActingDepartments(departments, [
-      { departmentId: "dept-music", functionId: "fn-2" },
-    ]);
-
-    expect(filtered[0]?.functions.map((f) => f.id)).toEqual(["fn-2"]);
-    expect(filtered[1]?.functions.map((f) => f.id)).toEqual(["fn-4", "fn-5"]);
   });
 });

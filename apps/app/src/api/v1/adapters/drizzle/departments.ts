@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
@@ -145,6 +145,20 @@ export function createDrizzleDepartmentRepository(): DepartmentRepositoryPort {
         .update(schema.departmentMember)
         .set({ isLeader })
         .where(and(eq(schema.departmentMember.id, member.id), eq(schema.departmentMember.departmentId, departmentId)));
+    },
+    async hasModuleInAny(organizationId, departmentIds, moduleKey) {
+      if (!departmentIds.length) return false;
+      const [match] = await db
+        .select({ id: schema.department.id })
+        .from(schema.departmentModule)
+        .innerJoin(schema.department, eq(schema.department.id, schema.departmentModule.departmentId))
+        .where(and(
+          eq(schema.department.organizationId, organizationId),
+          inArray(schema.department.id, [...departmentIds]),
+          eq(schema.departmentModule.moduleKey, moduleKey),
+        ))
+        .limit(1);
+      return Boolean(match);
     },
     async listModules(organizationId, departmentId): Promise<readonly DepartmentModuleRecord[]> {
       await assertDepartment(organizationId, departmentId);

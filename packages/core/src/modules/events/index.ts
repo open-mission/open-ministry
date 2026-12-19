@@ -7,6 +7,7 @@ export * from "./use-cases/types";
 export * from "./use-cases/list-events";
 export * from "./use-cases/get-event";
 export * from "./use-cases/get-event-preview";
+export * from "./use-cases/get-event-teams";
 export * from "./use-cases/create-event";
 export * from "./use-cases/update-event";
 export * from "./use-cases/delete-event";

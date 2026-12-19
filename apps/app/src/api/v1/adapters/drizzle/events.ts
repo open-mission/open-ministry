@@ -4,7 +4,7 @@ import { and, desc, eq, gte, ilike, inArray, lte } from "drizzle-orm";
 
 import { db } from "@/db";
 import * as schema from "@/db/schema";
-import { validationError, type EventInput, type EventPreviewRecord, type EventRecord, type EventRepositoryPort } from "@openministry/core";
+import { validationError, type EventInput, type EventPreviewRecord, type EventRecord, type EventRepositoryPort, type EventTeamsRecord } from "@openministry/core";
 import { escapeLikePattern } from "../../helpers";
 
 function toEvent(
@@ -145,6 +145,94 @@ export function createDrizzleEventRepository(): EventRepositoryPort {
           customResponsible: item.customResponsible,
           song: item.song ? { id: item.song.id, title: item.song.title, artist: item.song.artist, tone: item.song.tone, bpm: item.song.bpm } : null,
         })),
+      };
+    },
+    async findTeams(organizationId, eventId): Promise<EventTeamsRecord | null> {
+      const row = await db.query.event.findFirst({
+        where: and(eq(schema.event.organizationId, organizationId), eq(schema.event.id, eventId)),
+        columns: { id: true, organizationId: true, startsAt: true, kind: true },
+        with: {
+          departments: {
+            columns: { departmentId: true },
+            with: {
+              department: {
+                columns: { id: true, name: true, organizationId: true },
+                with: {
+                  functions: { columns: { id: true, name: true }, orderBy: (fn, { asc }) => [asc(fn.createdAt)] },
+                  members: {
+                    columns: { personId: true, isLeader: true },
+                    with: {
+                      person: {
+                        columns: { id: true, organizationId: true, name: true, email: true, image: true, userId: true },
+                        with: { user: { columns: { name: true, image: true } } },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+          functions: { columns: { departmentId: true, functionId: true } },
+          schedule: {
+            columns: { id: true },
+            with: {
+              assignments: {
+                columns: { id: true, departmentId: true, functionId: true, personId: true },
+                orderBy: (items, { asc }) => [asc(items.createdAt)],
+                with: {
+                  person: {
+                    columns: { id: true, organizationId: true, name: true, email: true, image: true, userId: true },
+                    with: { user: { columns: { name: true, image: true } } },
+                  },
+                  function: { columns: { name: true, departmentId: true } },
+                },
+              },
+            },
+          },
+        },
+      });
+      if (!row) return null;
+      const departments = row.departments
+        .filter(({ department }) => department.organizationId === organizationId)
+        .sort((a, b) => a.department.name.localeCompare(b.department.name, "pt-BR"));
+      const actingIds = new Set(departments.map(({ department }) => department.id));
+      const person = (item: NonNullable<typeof row.departments[number]["department"]["members"][number]["person"]>) => ({
+        id: item.id,
+        name: item.user?.name ?? item.name,
+        email: item.email,
+        image: item.user?.image ?? item.image,
+        userId: item.userId,
+        userName: item.user?.name ?? null,
+        userImage: item.user?.image ?? null,
+      });
+      return {
+        id: row.id,
+        organizationId: row.organizationId,
+        startsAt: row.startsAt,
+        kind: row.kind as EventTeamsRecord["kind"],
+        departments: departments.map(({ department }) => ({
+          id: department.id,
+          name: department.name,
+          functions: department.functions.map(({ id, name }) => ({ id, name })),
+          members: department.members.filter((member) => member.person?.organizationId === organizationId).map(({ person: memberPerson, personId, isLeader }) => ({
+            personId,
+            isLeader,
+            person: memberPerson ? person(memberPerson) : null,
+          })),
+        })),
+        functionRequirements: row.functions.map(({ departmentId, functionId }) => ({ departmentId, functionId })),
+        assignments: row.schedule?.assignments.filter((assignment) =>
+          actingIds.has(assignment.departmentId) &&
+          assignment.person?.organizationId === organizationId &&
+          assignment.function?.departmentId === assignment.departmentId
+        ).map((assignment) => ({
+          id: assignment.id,
+          departmentId: assignment.departmentId,
+          functionId: assignment.functionId,
+          personId: assignment.personId,
+          person: assignment.person ? person(assignment.person) : null,
+          functionName: assignment.function?.name ?? null,
+        })) ?? [],
       };
     },
     async list(organizationId, filter) {

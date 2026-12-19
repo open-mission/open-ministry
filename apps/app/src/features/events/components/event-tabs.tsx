@@ -2,7 +2,6 @@
 
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -10,6 +9,10 @@ import {
   useTransition,
   type ReactNode,
 } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { getQueryClient } from "@/components/providers/query-provider";
+import { type TeamScope, teamOptions, teamAccessDenied } from "./event-team-query";
 import { scheduleTeamPrefetch } from "./event-team-prefetch";
 import { useRouter } from "next/navigation";
 import {
@@ -29,7 +32,7 @@ import {
   ScheduleEditor,
   type ScheduleAssignment,
 } from "@/features/events/components/schedule-editor";
-import type { DepartmentRecord } from "@/lib/departments";
+import type { EventTeamsData } from "@openministry/core";
 
 type EventTabsContextValue = {
   setLiveCoveredFunctions: (count: number | null) => void;
@@ -135,8 +138,8 @@ export function EventTeamsPanel({
   unavailablePeopleMap,
 }: {
   eventId: string;
-  departments: DepartmentRecord[];
-  assignments: ScheduleAssignment[];
+  departments: EventTeamsData["departments"];
+  assignments: readonly ScheduleAssignment[];
   currentUserId: string;
   isAdmin: boolean;
   unavailablePeopleMap?: Record<
@@ -144,18 +147,14 @@ export function EventTeamsPanel({
     { isBlocked: boolean; reason?: string | null }
   >;
 }) {
-  const tabsContext = useContext(EventTabsContext);
+  const setCoverage = useContext(EventTabsContext)?.setLiveCoveredFunctions;
   const [assignments, setAssignments] =
-    useState<ScheduleAssignment[]>(initialAssignments);
+    useState<readonly ScheduleAssignment[]>(initialAssignments);
   const [previousInitial, setPreviousInitial] = useState(initialAssignments);
 
   if (initialAssignments !== previousInitial) {
     setPreviousInitial(initialAssignments);
     setAssignments(initialAssignments);
-    tabsContext?.setLiveCoveredFunctions(
-      new Set(initialAssignments.map((assignment) => assignment.functionId))
-        .size,
-    );
   }
 
   const totalFunctions = departments.reduce(
@@ -169,21 +168,12 @@ export function EventTeamsPanel({
     assignments.map((assignment) => assignment.personId),
   ).size;
 
-  const updateAssignments = useCallback(
-    (updater: (current: ScheduleAssignment[]) => ScheduleAssignment[]) => {
-      setAssignments((current) => {
-        const next = updater(current);
-        tabsContext?.setLiveCoveredFunctions(
-          new Set(next.map((assignment) => assignment.functionId)).size,
-        );
-        return next;
-      });
-    },
-    [tabsContext],
-  );
+  useEffect(() => {
+    setCoverage?.(coveredFunctions);
+  }, [coveredFunctions, setCoverage]);
 
   const addAssignment = (assignment: ScheduleAssignment) => {
-    updateAssignments((current) => [
+    setAssignments((current) => [
       ...current.filter(
         (item) =>
           !(
@@ -197,13 +187,13 @@ export function EventTeamsPanel({
   };
 
   const removeAssignment = (assignmentId: string) => {
-    updateAssignments((current) =>
+    setAssignments((current) =>
       current.filter((assignment) => assignment.id !== assignmentId),
     );
   };
 
   const restoreAssignment = (assignment: ScheduleAssignment) => {
-    updateAssignments((current) =>
+    setAssignments((current) =>
       current.some((item) => item.id === assignment.id)
         ? current
         : [...current, assignment],
@@ -262,6 +252,7 @@ export function EventTeamsPanel({
 }
 
 export function EventTabs({
+  teamScope,
   defaultTab,
   plan,
   teams,
@@ -269,12 +260,8 @@ export function EventTabs({
   eventId,
   totalFunctions: initialTotalFunctions,
   coveredFunctions: initialCoveredFunctions,
-  departments,
-  assignments,
-  currentUserId,
-  isAdmin,
-  unavailablePeopleMap,
 }: {
+  teamScope?: TeamScope;
   defaultTab: "order" | "teams";
   plan?: ReactNode;
   teams?: ReactNode;
@@ -282,14 +269,6 @@ export function EventTabs({
   eventId: string;
   totalFunctions?: number;
   coveredFunctions?: number;
-  departments?: DepartmentRecord[];
-  assignments?: ScheduleAssignment[];
-  currentUserId?: string;
-  isAdmin?: boolean;
-  unavailablePeopleMap?: Record<
-    string,
-    { isBlocked: boolean; reason?: string | null }
-  >;
 }) {
   const router = useRouter();
   const [, startTransition] = useTransition();
@@ -312,46 +291,21 @@ export function EventTabs({
     setLiveCoveredFunctions(null);
   }
 
-  const totalFunctions =
-    initialTotalFunctions ??
-    (departments
-      ? departments.reduce(
-          (total, department) => total + department.functions.length,
-          0,
-        )
-      : 0);
-  const baseCoveredFunctions =
-    initialCoveredFunctions ??
-    (assignments
-      ? new Set(assignments.map((assignment) => assignment.functionId)).size
-      : 0);
-  const coveredFunctions = liveCoveredFunctions ?? baseCoveredFunctions;
-
-  const fallbackTeamsContent =
-    departments && assignments && currentUserId !== undefined && isAdmin !== undefined ? (
-      <EventTeamsPanel
-        eventId={eventId}
-        departments={departments}
-        assignments={assignments}
-        currentUserId={currentUserId}
-        isAdmin={isAdmin}
-        unavailablePeopleMap={unavailablePeopleMap}
-      />
-    ) : null;
-
-  const resolvedTeams = teams ?? fallbackTeamsContent;
-
+  const totalFunctions = initialTotalFunctions ?? 0;
+  const coveredFunctions = liveCoveredFunctions ?? initialCoveredFunctions ?? 0;
   const prefetch = useRef<ReturnType<typeof scheduleTeamPrefetch> | null>(null);
-  const needsTeams = activeTab === "order" && !resolvedTeams;
+  const needsTeams = activeTab === "order" && !teams;
   useEffect(() => {
-    if (!needsTeams) return;
-    const task = scheduleTeamPrefetch(router, buildEventTabHref(eventId, "teams"));
+    if (!needsTeams || !teamScope) return;
+    const task = scheduleTeamPrefetch(() => {
+      void getQueryClient().prefetchQuery(teamOptions(teamScope, eventId));
+    });
     prefetch.current = task;
     return () => {
       task.stop();
       prefetch.current = null;
     };
-  }, [eventId, needsTeams, router]);
+  }, [eventId, needsTeams, teamScope]);
 
   const handleTabChange = (nextValue: string) => {
     const nextTab: "order" | "teams" =
@@ -360,9 +314,11 @@ export function EventTabs({
     setActiveTab(nextTab);
 
     const hasTargetContent =
-      nextTab === "order" ? Boolean(plan) : Boolean(resolvedTeams);
+      nextTab === "order" ? Boolean(plan) : Boolean(teams);
 
-    if (!hasTargetContent) {
+    if (teamScope && (nextTab === "teams" || hasTargetContent)) {
+      window.history.replaceState(null, "", buildEventTabHref(eventId, nextTab));
+    } else if (!hasTargetContent) {
       startTransition(() => {
         router.replace?.(buildEventTabHref(eventId, nextTab), {
           scroll: false,
@@ -415,9 +371,40 @@ export function EventTabs({
         <TabsContent value="order">{plan ?? <PlanTabSkeleton />}</TabsContent>
 
         <TabsContent value="teams">
-          {resolvedTeams ?? <TeamsTabSkeleton />}
+          {teams ?? (teamScope && activeTab === "teams" ? (
+            <EventTeamQuery scope={teamScope} eventId={eventId} />
+          ) : <TeamsTabSkeleton />)}
         </TabsContent>
       </Tabs>
     </EventTabsContext.Provider>
+  );
+}
+
+export function EventTeamQuery({ scope, eventId }: { scope: TeamScope; eventId: string }) {
+  const query = useQuery(teamOptions(scope, eventId));
+  const denied = teamAccessDenied(query.error);
+  if (denied || (!query.data && (query.isError || query.isPaused))) {
+    return (
+      <div role="alert" className="space-y-3 text-sm text-santuario-tinta">
+        <p>{denied ? "Você não tem acesso a esta escala."
+          : query.isPaused ? "Conecte-se à internet para carregar a escala."
+          : "Não foi possível carregar a escala."}</p>
+        {!denied && <Button variant="outline" onClick={() => void query.refetch()}>
+          Tentar novamente
+        </Button>}
+      </div>
+    );
+  }
+  if (!query.data) return <TeamsTabSkeleton />;
+  return (
+    <>
+      {(query.isError || query.isPaused) && (
+        <p role="status" className="text-sm text-santuario-tinta-suave">
+          A escala pode estar desatualizada.
+          <Button variant="link" onClick={() => void query.refetch()}>Atualizar</Button>
+        </p>
+      )}
+      <EventTeamsPanel eventId={eventId} {...query.data} />
+    </>
   );
 }

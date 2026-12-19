@@ -1,5 +1,6 @@
 "use client";
 
+import { refreshEventTeams } from "./event-team-query";
 import { getQueryClient } from "@/components/providers/query-provider";
 
 export function invalidateEventPreview(eventId: string) {
@@ -8,4 +9,9 @@ export function invalidateEventPreview(eventId: string) {
     queryKey: ["calendar", "event-preview"],
     predicate: (query) => query.queryKey[3] === eventId,
   });
+}
+
+export function invalidateSchedule(eventId: string) {
+  invalidateEventPreview(eventId);
+  void refreshEventTeams(getQueryClient(), eventId);
 }

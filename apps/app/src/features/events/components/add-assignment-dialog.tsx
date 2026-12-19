@@ -1,6 +1,6 @@
 "use client";
 
-import { invalidateEventPreview } from "@/features/events/components/invalidate-event-preview";
+import { invalidateSchedule } from "@/features/events/components/invalidate-event-preview";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { AlertTriangleIcon, UserPlusIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -209,7 +209,7 @@ function AssignmentForm({
     if (state?.success) {
       lastTempIdRef.current = null;
       formRef.current?.reset();
-      invalidateEventPreview(eventId);
+      invalidateSchedule(eventId);
       toast.success("Pessoa escalada.");
     } else if (state?.error) {
       if (lastTempIdRef.current) {
